@@ -83,8 +83,7 @@ internal class SearchAction(BotOwner bot) : BotAction(bot, "Search"), IBotAction
 
             if (!isBeingStealthy && !Bot.Suppression.TrySuppressAnyEnemy(_searchTarget, KnownEnemies))
             {
-                // SPT 5.0: idle weapon checks time out on SAIN bots after the first one (see SkipIdleMagazineCheckPatch).
-                //checkWeapon();
+                checkWeapon();
                 Bot.Steering.LookToLastKnownEnemyPosition(_searchTarget);
             }
             else
@@ -169,10 +168,10 @@ internal class SearchAction(BotOwner bot) : BotAction(bot, "Search"), IBotAction
 
     private void checkWeapon()
     {
-        if (_nextCheckWeaponTime < Time.time)
+        // SPT 5.0: a check started in patrol stance never completes (see SAINMoverClass.ReadyForWeaponCheck).
+        if (_nextCheckWeaponTime < Time.time && _searchTarget.TimeSinceLastKnownUpdated > 30f && Bot.Mover.ReadyForWeaponCheck())
         {
             _nextCheckWeaponTime = Time.time + 180f * Random.Range(0.5f, 1.5f);
-            if (_searchTarget.TimeSinceLastKnownUpdated > 30f)
             {
                 // SPT 5.0: real hands operations, not bare animator triggers (see Firemode.TryCheckWeapon).
                 if (Bot.Player.HandsController is Player.FirearmController firearm)

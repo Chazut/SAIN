@@ -40,9 +40,7 @@ public class Firemode
                     return;
                 }
 
-                // SPT 5.0: idle weapon checks removed for SAIN bots. After a bot's first check, every later one times out
-                // (see SkipIdleMagazineCheckPatch), leaving the hands busy for 2.5 s.
-                //TryCheckWeapon(player, bot.GoalEnemy);
+                TryCheckWeapon(bot, player, bot.GoalEnemy);
             }
         }
     }
@@ -113,10 +111,16 @@ public class Firemode
         return weaponInfo?.CurrentWeapon != null && weaponInfo.HasFireMode(fireMode) && !weaponInfo.IsFireModeSet(fireMode);
     }
 
-    private void TryCheckWeapon(Player player, Enemy currentEnemy)
+    private void TryCheckWeapon(BotComponent bot, Player player, Enemy currentEnemy)
     {
         if (currentEnemy == null)
         {
+            bool due = NextCheckTimer < Time.time && (CheckMagTimer < Time.time || CheckChamberTimer < Time.time);
+            // SPT 5.0: a check started in patrol stance never completes (see SAINMoverClass.ReadyForWeaponCheck).
+            if (!due || !bot.Mover.ReadyForWeaponCheck())
+            {
+                return;
+            }
             if (CheckMagTimer < Time.time && NextCheckTimer < Time.time)
             {
                 NextCheckTimer = Time.time + 30f;

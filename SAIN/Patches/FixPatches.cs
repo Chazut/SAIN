@@ -186,12 +186,10 @@ internal class MaxBulletCountNoMagazinePatch : ModulePatch
     }
 }
 
-// SPT 5.0: on SAIN bots, idle weapon checks (check-ammo / check-chamber) only complete the first time. Every later one
-// waits for an animation event that never arrives, then times out after 2.5 s with "UtilityOperationEvent not found on
-// <weapon model>", and the bot's hands stay busy the whole time [game, 6 Shoreline raids]. Vanilla bots of the same role
-// complete every check. No aim, light, inventory or pose call was seen during a failing check, so the root cause is still
-// open. Vanilla BotMagazineChecker (run from patrol about every 30 s) is skipped for SAIN bots.
-internal class SkipIdleMagazineCheckPatch : ModulePatch
+// SPT 5.0: vanilla BotMagazineChecker (run from patrol about every 30 s) starts a check-ammo operation. On a SAIN bot in
+// SAIN's patrol stance that check can never complete (see SAINMoverClass.ReadyForWeaponCheck). Hold the check until the
+// bot has left patrol stance and the animator has settled; the checker's timer isn't advanced, so it runs once ready.
+internal class MagazineCheckPatrolStancePatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
     {
@@ -201,7 +199,16 @@ internal class SkipIdleMagazineCheckPatch : ModulePatch
     [PatchPrefix]
     public static bool Patch(BotMagazineChecker __instance)
     {
-        return SAINEnableClass.IsSAINDisabledForBot(__instance._owner);
+        BotOwner owner = __instance._owner;
+        if (owner == null || __instance._nextPosibleCheckMagazine >= Time.time || !owner.Settings.FileSettings.Patrol.CAN_CHECK_MAGAZINE)
+        {
+            return true;
+        }
+        if (!SAINEnableClass.GetSAIN(owner.GetPlayer, out BotComponent bot) || bot?.Mover == null)
+        {
+            return true;
+        }
+        return bot.Mover.ReadyForWeaponCheck();
     }
 }
 

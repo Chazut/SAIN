@@ -382,8 +382,50 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
             && (Player.HandsController is Player.FirearmController fireCont && !fireCont.IsInRemoveOperation()); // Gets stuck indefinitely in operation
     }
 
+    // SPT 5.0 (game 1.3.5) [game]: a weapon check (check-ammo / check-chamber) started in patrol stance (animator Patrol=1)
+    // sends the weapon animator's base layer into a looping state that has no UtilityOperationStart event and no exit while
+    // Patrol stays 1. The check times out after 2.5 s ("UtilityOperationEvent not found on <weapon model>"), and every later
+    // check fails the same way while the bot keeps patrolling. With patrol stance blocked, every check completed (4.35 s).
+    // So a check waits until patrol stance is dropped and the animator has settled, and the stance stays off until it ends.
+    private const float WEAPON_CHECK_SETTLE_TIME = 0.6f;
+    private const float WEAPON_CHECK_HOLD_TIME = 2f;
+    private float _holdPatrolStanceUntil;
+    private float _patrolDroppedForCheckAt = -100f;
+
+    /// <summary>
+    /// True when a weapon check can start now. If the bot is in patrol stance, drops it and returns false until the
+    /// animator has settled; patrol stance is held off meanwhile and while the check runs.
+    /// </summary>
+    public bool ReadyForWeaponCheck()
+    {
+        float now = Time.time;
+        MovementContext movementContext = Player.MovementContext;
+        if (movementContext == null)
+        {
+            return true;
+        }
+        _holdPatrolStanceUntil = now + WEAPON_CHECK_HOLD_TIME;
+        if (movementContext._isInPatrol)
+        {
+            movementContext.SetPatrol(false);
+            _patrolDroppedForCheckAt = now;
+            return false;
+        }
+        return now - _patrolDroppedForCheckAt >= WEAPON_CHECK_SETTLE_TIME;
+    }
+
+    private static bool InWeaponCheck(Player.FirearmController firearmController)
+    {
+        return firearmController.CurrentHandsOperation?.TryCast<Player.FirearmController.UtilityOperation>() != null;
+    }
+
     private bool CanSetPatrol()
     {
+        if (Time.time < _holdPatrolStanceUntil)
+        {
+            return false;
+        }
+
         if (BotOwner.WeaponManager?.Reload?.Reloading == true)
         {
             return false;
@@ -403,6 +445,7 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
             && !firearmController.IsInInteractionStrictCheck()
             && !firearmController.IsInSpawnOperation()
             && !firearmController.IsHandsProcessing()
+            && !InWeaponCheck(firearmController)
         )
         {
             return true;
