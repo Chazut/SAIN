@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
 
 namespace SAIN.SAINComponent.SubComponents.CoverFinder;
@@ -9,7 +10,8 @@ public class SainBotCoverData()
     public List<SainBotColliderData> ValidCollidersList { get; } = [];
 
     private const int PRELLOCATED_SIZE = 500;
-    private readonly Collider[] _preAllocatedColliderArray = new Collider[PRELLOCATED_SIZE];
+    // SPT 5.0 port: Il2Cpp array, a managed Collider[] is copied on the way in and the hits are lost.
+    private readonly Il2CppReferenceArray<Collider> _preAllocatedColliderArray = new(PRELLOCATED_SIZE);
     private readonly HashSet<Collider> validCollidersHashSet = [];
 
     //private readonly HashSet<Collider> _preAllocColliderHashSet = [];
@@ -28,8 +30,10 @@ public class SainBotCoverData()
         );
         int validColliderCount = Filter(hits, _preAllocatedColliderArray, parameters.minColliderSize, parameters.maxColliderSize);
 
-        foreach (Collider collider in _preAllocatedColliderArray)
+        // SPT 5.0 port: only the first `hits` slots can hold results; skip walking all 500 interop slots.
+        for (int i = 0; i < hits; i++)
         {
+            Collider collider = _preAllocatedColliderArray[i];
             if (collider != null && validCollidersHashSet.Add(collider))
             {
                 ValidCollidersList.Add(new SainBotColliderData(collider));
@@ -90,7 +94,7 @@ public class SainBotCoverData()
         list.Sort((x, y) => x.SqrMagnitude.CompareTo(y.SqrMagnitude));
     }
 
-    private static void ClearColliderArray(Collider[] array)
+    private static void ClearColliderArray(Il2CppReferenceArray<Collider> array)
     {
         for (int i = 0; i < array.Length; i++)
         {
@@ -98,7 +102,7 @@ public class SainBotCoverData()
         }
     }
 
-    private static int Filter(int hits, Collider[] array, Vector3 minSize, Vector3 maxSize)
+    private static int Filter(int hits, Il2CppReferenceArray<Collider> array, Vector3 minSize, Vector3 maxSize)
     {
         int validCount = 0;
         for (int i = 0; i < hits; i++)

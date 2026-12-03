@@ -1,8 +1,7 @@
 ﻿using System.Collections.Generic;
 using EFT;
 using SAIN.SAINComponent.Classes.EnemyClasses;
-using Unity.Collections;
-using Unity.Jobs;
+using SAIN.ManagedJobs;
 using UnityEngine;
 
 namespace SAIN.Types.Jobs;
@@ -52,7 +51,7 @@ public struct RaycastJob : IRaycastJob, IBotRaycastJobSingleOwner, IBotRaycastJo
 
     public JobHandle Schedule(int MaxCommandsPerJob = 32)
     {
-        Handle = RaycastCommand.ScheduleBatch(Commands, Hits, MaxCommandsPerJob);
+        Handle = ManagedRaycast.ScheduleBatch(Commands, Hits, MaxCommandsPerJob);
         _IsScheduled = true;
         return Handle;
     }

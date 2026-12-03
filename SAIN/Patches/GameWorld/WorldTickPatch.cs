@@ -1,7 +1,7 @@
 ﻿using System.Reflection;
 using HarmonyLib;
 using SAIN.Components;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 
 namespace SAIN.Patches.GameWorld;
 

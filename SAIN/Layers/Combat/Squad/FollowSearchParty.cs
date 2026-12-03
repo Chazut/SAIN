@@ -94,7 +94,7 @@ internal class FollowSearchParty(BotOwner bot) : BotAction(bot, nameof(FollowSea
             Vector3 leadDir = Bot.Position - leadHit.position;
             leadDir.y = 0;
             leadDir = leadDir.normalized * 2f;
-            if (NavMesh.Raycast(leadHit.position, (leadDir + leadHit.position), out var rayHit, -1))
+            if (SAIN.Helpers.NavMeshCompat.Raycast( /* SPT 5.0: NavMesh.Raycast is a dead icall here */ leadHit.position, (leadDir + leadHit.position), out var rayHit, -1))
             {
                 result = rayHit.position;
             }

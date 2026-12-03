@@ -15,7 +15,6 @@ public class ExtractPositionFinder
     public bool ValidPathFound { get; private set; } = false;
     public Vector3? ExtractPosition { get; private set; } = null;
 
-    private static FieldInfo colliderField = AccessTools.Field(typeof(ExfiltrationPoint), "_collider");
 
     // Parameters to determine the range of how dense the 3D mesh in the extract collider will be. Denser meshes have a higher
     // chance of finding valid NavMesh points, but performance will be worse.
@@ -191,7 +190,7 @@ public class ExtractPositionFinder
             return;
         }
 
-        BoxCollider collider = (BoxCollider)colliderField.GetValue(ex);
+        BoxCollider collider = ex._collider; // SPT 5.0: interop fields are properties
         if (collider == null)
         {
 #if DEBUG

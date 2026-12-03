@@ -13,6 +13,10 @@ namespace SAIN.Components;
 
 public class GameWorldComponent : MonoBehaviour
 {
+    // SPT 5.0: injected IL2CPP type; Il2CppInterop builds the managed side through this constructor.
+    public GameWorldComponent(System.IntPtr pointer)
+        : base(pointer) { }
+
     public static bool TryGetPlayerComponent(IPlayer Player, out PlayerComponent PlayerComponent)
     {
         if (Player == null)

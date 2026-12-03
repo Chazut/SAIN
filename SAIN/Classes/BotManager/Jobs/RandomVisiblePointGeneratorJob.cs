@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using SAIN.Components.PlayerComponentSpace;
 using SAIN.Helpers;
 using SAIN.Types.Jobs;
-using Unity.Collections;
+using SAIN.ManagedJobs;
 using UnityEngine;
 using UnityEngine.AI;
 

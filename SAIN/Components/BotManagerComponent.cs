@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using Comfort.Common;
 using EFT;
@@ -12,6 +12,10 @@ namespace SAIN.Components;
 
 public class BotManagerComponent : MonoBehaviour
 {
+    // SPT 5.0: injected IL2CPP type; Il2CppInterop builds the managed side through this constructor.
+    public BotManagerComponent(System.IntPtr pointer)
+        : base(pointer) { }
+
     public static BotManagerComponent Instance { get; private set; }
 
     public Dictionary<string, BotComponent> Bots
@@ -24,6 +28,9 @@ public class BotManagerComponent : MonoBehaviour
         get { return SAINGameWorld.GameWorld; }
     }
 
+    // SPT 5.0: interop-interface-typed members make Il2CppInterop's class injection throw (NRE in ConvertMethodInfo);
+    // keep this one managed-only.
+    [Il2CppInterop.Runtime.Attributes.HideFromIl2Cpp]
     public IBotGame BotGame
     {
         get { return Singleton<IBotGame>.Instance; }
@@ -47,6 +54,8 @@ public class BotManagerComponent : MonoBehaviour
 
     private GlobalEventDispatcher _eventHandler;
 
+    // SPT 5.0: managed-only members (HideFromIl2Cpp) keep class injection from tripping on SAIN's own injected types.
+    [Il2CppInterop.Runtime.Attributes.HideFromIl2Cpp]
     public GameWorldComponent SAINGameWorld { get; private set; }
     public BotsController DefaultController { get; set; }
 
@@ -75,6 +84,7 @@ public class BotManagerComponent : MonoBehaviour
         SAINGameWorld.PlayerTracker.GetPlayerComponent(profileID)?.AIData.PlayerLocation.UpdateEnvironment(trigger);
     }
 
+    [Il2CppInterop.Runtime.Attributes.HideFromIl2Cpp]
     public void Activate(GameWorldComponent gameWorldComp)
     {
         Instance = this;
@@ -101,12 +111,28 @@ public class BotManagerComponent : MonoBehaviour
         HashSet<BotComponent> BotsArray = BotSpawnController.SAINBots;
         foreach (BotComponent BotComponent in BotsArray)
         {
-            if (BotComponent != null)
+            if (BotComponent == null)
+            {
+                continue;
+            }
+            // SPT 5.0: a native exception (Il2CppException) thrown inside one bot's update used to unwind through
+            // DoWorldTick and skip every bot after it that frame. Contain it to the bot, log each kind once.
+            try
             {
                 BotComponent.ManualUpdate(currentTime, deltaTime);
             }
+            catch (System.Exception ex)
+            {
+                string key = ex.GetType().Name + ex.Message;
+                if (_botUpdateFaults.Add(key))
+                {
+                    Logger.LogError($"[{BotComponent.name}] bot update failed (logged once per kind): {ex}");
+                }
+            }
         }
     }
+
+    private static readonly HashSet<string> _botUpdateFaults = [];
 
     public void Dispose()
     {
@@ -140,6 +166,7 @@ public class BotManagerComponent : MonoBehaviour
         Destroy(this);
     }
 
+    [Il2CppInterop.Runtime.Attributes.HideFromIl2Cpp]
     public bool GetSAIN(BotOwner botOwner, out BotComponent bot)
     {
         bot = BotSpawnController.GetSAIN(botOwner);

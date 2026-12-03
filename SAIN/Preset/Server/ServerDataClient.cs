@@ -1,5 +1,5 @@
-using SPT.Common.Http;
-using SPT.Common.Utils;
+using SPTushonka.Common.Http;
+using SAIN.Helpers;
 
 namespace SAIN.Preset.Server;
 
@@ -7,14 +7,14 @@ public static class ServerDataClient
 {
     public static string Get(string key)
     {
-        string body = Json.Serialize(new KeyBody { Name = key });
+        string body = SAINJson.Serialize(new KeyBody { Name = key });
         string json = RequestHandler.PutJson("/sain/data/get", body);
         return json == "null" ? null : json;
     }
 
     public static void Save(string key, string json)
     {
-        string body = Json.Serialize(new SaveBody { Name = key, PresetJson = json });
+        string body = SAINJson.Serialize(new SaveBody { Name = key, PresetJson = json });
         RequestHandler.PutJson("/sain/data/save", body);
     }
 

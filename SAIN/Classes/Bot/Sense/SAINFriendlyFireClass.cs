@@ -1,4 +1,5 @@
 using EFT;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using SAIN.Components;
 using SAIN.Preset.Shared.Enums;
 using UnityEngine;
@@ -83,7 +84,7 @@ public class SAINFriendlyFireClass : BotComponentClassBase
         {
             return FriendlyFireStatus.None;
         }
-        RaycastHit[] hits = _sphereCastHits;
+        Il2CppStructArray<RaycastHit> hits = _sphereCastHits;
 
         for (int i = 0; i < count; i++)
         {
@@ -112,7 +113,8 @@ public class SAINFriendlyFireClass : BotComponentClassBase
         return FriendlyFireStatus.Clear;
     }
 
-    private static readonly RaycastHit[] _sphereCastHits = new RaycastHit[32];
+    // SPT 5.0 port: Il2Cpp array, a managed RaycastHit[] is copied on the way in and the hits are lost.
+    private static readonly Il2CppStructArray<RaycastHit> _sphereCastHits = new(32);
 
     private static int SphereCastNonAlloc(Vector3 weaponFirePort, float targetDistance, Vector3 weaponPointDirection)
     {

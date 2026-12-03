@@ -10,7 +10,7 @@ using SAIN.Preset.Shared.BotSettings.SAINSettings.Categories;
 using SAIN.Preset.Shared.GlobalSettings;
 using SAIN.SAINComponent.Classes.EnemyClasses;
 using SAIN.SAINComponent.SubComponents.CoverFinder;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace SAIN.Patches.Shoot.Aim;
@@ -18,6 +18,9 @@ namespace SAIN.Patches.Shoot.Aim;
 /// <summary>
 /// This method is usually called by NodeUpdate, we want to remove a few function calls from the original method.
 /// </summary>
+// SPT 5.0: BotAimingData.LookTo shares its native code with UnderbarrelLauncherBotAiming.LookTo (same field layout,
+// unrelated class), so the prefix checks the native class first and lets the launcher call run untouched.
+[SAIN.Plugin.SharedCodeSafe(1)]
 internal class BotAimSteerPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
@@ -28,7 +31,7 @@ internal class BotAimSteerPatch : ModulePatch
     [PatchPrefix]
     public static bool Patch(BotAimingData __instance, Vector3 dir)
     {
-        if (!SAINEnableClass.IsBotInCombat(__instance._owner))
+        if (!SAIN.Plugin.NativeClass.Is<BotAimingData>(__instance) || !SAINEnableClass.IsBotInCombat(__instance._owner))
         {
             return true;
         }
@@ -127,7 +130,7 @@ internal class HitAffectApplyPatch : ModulePatch
         {
             return true;
         }
-        if (SAINEnableClass.GetSAIN(__instance._owner.ProfileId, out var bot))
+        if (SAINEnableClass.GetSAIN(__instance._owner, out var bot))
         {
             __result = bot.Medical.HitReaction.AimHitEffect.ApplyEffect(dir);
             return false;
@@ -150,7 +153,7 @@ internal class DoHitAffectPatch : ModulePatch
         {
             return true;
         }
-        if (SAINEnableClass.GetSAIN(__instance._owner.ProfileId, out _))
+        if (SAINEnableClass.GetSAIN(__instance._owner, out _))
         {
             return false;
         }
@@ -160,12 +163,20 @@ internal class DoHitAffectPatch : ModulePatch
 
 internal class AimOffsetPatch : ModulePatch
 {
+    // SPT 5.0: UpdateEndTargetPoint is CallerCount(0) on 1.3.5 (inlined into its one caller, CheckDistAndRecalc), so a
+    // prefix on it never fires. It only writes EndTargetPoint, as the last step of CheckDistAndRecalc, so a postfix
+    // there that overwrites EndTargetPoint gives the same result.
     protected override MethodBase GetTargetMethod()
     {
-        return AccessTools.Method(typeof(BotAimingData), nameof(BotAimingData.UpdateEndTargetPoint));
+        return AccessTools.Method(typeof(BotAimingData), nameof(BotAimingData.CheckDistAndRecalc));
     }
 
-    [PatchPrefix]
+    [PatchPostfix]
+    public static void PatchPostfix(BotAimingData __instance)
+    {
+        PatchPrefix(__instance);
+    }
+
     public static bool PatchPrefix(BotAimingData __instance)
     {
         if (!SAINEnableClass.IsBotInCombat(__instance._owner))
@@ -206,7 +217,7 @@ public class AimTimePatch : ModulePatch
     [PatchPrefix]
     public static bool PatchPrefix(BotAimingData __instance, float dist, float ang, ref float __result)
     {
-        if (!SAINEnableClass.GetSAIN(__instance._owner.ProfileId, out var bot))
+        if (!SAINEnableClass.GetSAIN(__instance._owner, out var bot))
         {
             return true;
         }

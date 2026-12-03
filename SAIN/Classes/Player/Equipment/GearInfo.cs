@@ -155,6 +155,7 @@ public class GearInfo
         return findMaxAC(item);
     }
 
-    private readonly List<FaceShieldComponent> _faceShieldComponents = new();
-    private readonly List<ArmorComponent> _armorList = new();
+    // SPT 5.0: IL2CPP list, filled in place by the game.
+    private readonly Il2CppSystem.Collections.Generic.List<FaceShieldComponent> _faceShieldComponents = new();
+    private readonly Il2CppSystem.Collections.Generic.List<ArmorComponent> _armorList = new();
 }

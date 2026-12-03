@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using EFT;
-using JetBrains.Annotations;
 using SAIN.Preset.Shared.Enums;
 using SAIN.SAINComponent.Classes.Mover;
 using UnityEngine;
@@ -9,7 +8,7 @@ namespace SAIN.Helpers;
 
 public static class Extensions
 {
-    public static float CalcPathLength([NotNull] this List<BotPathCorner> path)
+    public static float CalcPathLength(this List<BotPathCorner> path)
     {
         float result = 0;
         for (int i = 0; i < path.Count; i++)

@@ -100,7 +100,7 @@ internal static class Logger
     private static string CreateErrorMessage(object data)
     {
         StackTrace stackTrace = new();
-        int max = Mathf.Clamp(stackTrace.FrameCount, 0, 10);
+        int max = Math.Clamp(stackTrace.FrameCount, 0, 10);
         for (int i = 0; i < max; i++)
         {
             MethodBase method = stackTrace.GetFrame(i)?.GetMethod();
@@ -123,7 +123,8 @@ internal static class Logger
         {
             int max = GetMaxFrames(level);
             StackTrace stackTrace = new(2);
-            max = Mathf.Clamp(max, 0, stackTrace.FrameCount);
+            // SPT 5.0: plain C# maths, so logging stays safe from worker threads (Mathf is an IL2CPP call).
+            max = Math.Clamp(max, 0, stackTrace.FrameCount);
             for (int i = 0; i < max; i++)
             {
                 var method = stackTrace.GetFrame(i).GetMethod();
@@ -153,14 +154,6 @@ internal static class Logger
         if (SAINLogger == null)
         {
             SAINLogger = BepInEx.Logging.Logger.CreateLogSource("SAIN");
-        }
-        if (level == LogLevel.Error || level == LogLevel.Fatal)
-        {
-            //NotifyError(data);
-            if (MonoBehaviourSingleton<PreloaderUI>.Instance?.Console != null)
-            {
-                //ConsoleScreen.LogError(data.ToString());
-            }
         }
         SAINLogger.Log(level, result);
     }

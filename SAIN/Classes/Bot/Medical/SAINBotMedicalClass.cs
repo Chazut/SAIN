@@ -23,7 +23,8 @@ public class SAINBotMedicalClass : BotComponentClassBase
     public SAINBotHitReaction HitReaction { get; private set; }
     public BotHitByEnemyClass HitByEnemy { get; private set; }
 
-    private static readonly EquipmentSlot[] allSlots =
+    // SPT 5.0: IL2CPP list, filled in place by the game.
+    private static readonly Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<EquipmentSlot> allSlots = (EquipmentSlot[])
     [
         EquipmentSlot.Pockets,
         EquipmentSlot.TacticalVest,
@@ -38,7 +39,7 @@ public class SAINBotMedicalClass : BotComponentClassBase
             _nextFullRefreshTime = Time.time + _fullRefreshFreq;
             Meds.Clear();
             _availableHealingItems.Clear();
-            botOwner.GetPlayer.InventoryController.GetAcceptableItemsNonAlloc(allSlots, _availableHealingItems);
+            botOwner.GetPlayer.InventoryController.GetAcceptableItemsNonAlloc<Meds>(allSlots, _availableHealingItems.Cast<Il2CppSystem.Collections.Generic.IList<Meds>>(), null, null);
         }
         UpdateAvailableMeds(botOwner);
     }
@@ -57,7 +58,7 @@ public class SAINBotMedicalClass : BotComponentClassBase
         }
         BotOwner.Medecine.FirstAid.CurUsingMeds = item;
         BotOwner.Medecine.FirstAid._bodyPartToHeal = EBodyPart.Chest;
-        BotOwner.Medecine.FirstAid.ApplyToSelf();
+        BotOwner.Medecine.FirstAid.ApplyToSelf(new Il2CppSystem.Nullable<int>()); /* SPT 5.0: optional Il2CppSystem.Nullable params default to null, which throws; pass an empty one */
         return true;
     }
 
@@ -163,7 +164,7 @@ public class SAINBotMedicalClass : BotComponentClassBase
 
     public Dictionary<EDamageEffectType, Meds> Meds { get; } = [];
 
-    private readonly List<Meds> _availableHealingItems = [];
+    private readonly Il2CppSystem.Collections.Generic.List<Meds> _availableHealingItems = new();
 
     public void TryCancelHeal()
     {

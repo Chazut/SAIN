@@ -40,7 +40,9 @@ public class Firemode
                     return;
                 }
 
-                TryCheckWeapon(player, bot.GoalEnemy);
+                // SPT 5.0: idle weapon checks removed for SAIN bots. After a bot's first check, every later one times out
+                // (see SkipIdleMagazineCheckPatch), leaving the hands busy for 2.5 s.
+                //TryCheckWeapon(player, bot.GoalEnemy);
             }
         }
     }
@@ -119,13 +121,16 @@ public class Firemode
             {
                 NextCheckTimer = Time.time + 30f;
                 CheckMagTimer = Time.time + 360f * Random.Range(0.5f, 1.5f);
-                player.HandsController.FirearmsAnimator.CheckAmmo();
+                // SPT 5.0: start the real hands operation, as vanilla BotMagazineChecker does. A bare animator trigger
+                // plays the animation with no UtilityOperation, and the next vanilla check on that weapon then waits for an
+                // animation event that never comes ("UtilityOperationEvent not found", 2.5 s of busy hands) [game].
+                (player.HandsController as Player.FirearmController)?.CheckAmmo();
             }
             else if (CheckChamberTimer < Time.time && NextCheckTimer < Time.time)
             {
                 NextCheckTimer = Time.time + 30f;
                 CheckChamberTimer = Time.time + 360f * Random.Range(0.5f, 1.5f);
-                player.HandsController.FirearmsAnimator.CheckChamber();
+                (player.HandsController as Player.FirearmController)?.CheckChamber();
             }
         }
     }

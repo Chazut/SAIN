@@ -2,7 +2,7 @@
 using EFT;
 using HarmonyLib;
 using SAIN.Components;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 
 namespace SAIN.Patches.GameWorld;
 
@@ -13,7 +13,7 @@ public class ActivateBotComponentPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
     {
-        return AccessTools.Method(typeof(BotOwner), nameof(BotOwner.method_10));
+        return AccessTools.Method(typeof(BotOwner), nameof(BotOwner.Activate)); // SPT 5.0: 4.1 method_10 (activates the bot's sub-systems, called once from FixedUpdate);
     }
 
     [PatchPostfix]

@@ -1,8 +1,7 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
 using SAIN.SAINComponent.Classes.EnemyClasses;
-using Unity.Collections;
-using Unity.Jobs;
+using SAIN.ManagedJobs;
 using UnityEngine;
 
 namespace SAIN.Components;
@@ -171,7 +170,7 @@ public class EnemyPlaceRaycastJob : BotManagerBase
                 _commands[i] = new RaycastCommand(HeadPosition, PlacePosition - HeadPosition, new QueryParameters { layerMask = Mask }, 1f);
             }
 
-            RaycastJobHandle = RaycastCommand.ScheduleBatch(_commands, _hits, 32);
+            RaycastJobHandle = ManagedRaycast.ScheduleBatch(_commands, _hits, 32);
 
             yield return null;
 

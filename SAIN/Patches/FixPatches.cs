@@ -1,11 +1,12 @@
 ﻿using System.Reflection;
 using EFT;
+using EFT.InventoryLogic;
 using HarmonyLib;
 using SAIN.Components;
 using SAIN.Extensions;
 using SAIN.Models.Enums;
 using SAIN.SAINComponent.Classes.EnemyClasses;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace SAIN.Patches.Generic.Fixes;
@@ -20,7 +21,7 @@ internal class RunToEnemyUpdatePatch : ModulePatch
     [PatchPrefix]
     public static bool Patch(BotMeleeWeaponData __instance)
     {
-        if (SAINEnableClass.GetSAIN(__instance._owner.ProfileId, out BotComponent bot) && bot.SAINLayersActive)
+        if (SAINEnableClass.GetSAIN(__instance._owner, out BotComponent bot) && bot.SAINLayersActive)
         {
             Enemy enemy = bot.GoalEnemy;
             if (enemy == null)
@@ -86,7 +87,7 @@ internal class RunToEnemyUpdatePatch : ModulePatch
                                 : ((goalEnemy.Distance > __instance.MID_DIST) ? __instance.midRecalc : __instance.closeRecalc);
                     }
                     __instance._runPathCheck = Time.time + num;
-                    if (!__instance.CanRunToEnemyToHit(goalEnemy, out Vector3[] way))
+                    if (!__instance.CanRunToEnemyToHit(goalEnemy, out var way))
                     {
                         __instance.ShallEndRun = true;
                         return false;
@@ -103,7 +104,7 @@ internal class RunToEnemyUpdatePatch : ModulePatch
             }
             else
             {
-                if (!__instance.CanRunToEnemyToHit(goalEnemy, out Vector3[] way2))
+                if (!__instance.CanRunToEnemyToHit(goalEnemy, out var way2))
                 {
                     __instance.ShallEndRun = true;
                     return false;
@@ -161,6 +162,49 @@ internal class FightShallReloadFixPatch : ModulePatch
     }
 }
 
+// SPT 5.0: vanilla BotReload.MaxBulletCount reads ShootController.Item.GetCurrentMagazine().MaxCount with no null check,
+// so it throws a native NRE while the magazine is out (mid-reload, dropped). It has 8 native callers (vanilla layers,
+// targeting, FightShallReload), and the NRE unwound through SAIN's world tick. With no magazine, answer 0, as vanilla
+// itself does with no weapon in hand.
+internal class MaxBulletCountNoMagazinePatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.PropertyGetter(typeof(BotReload), nameof(BotReload.MaxBulletCount));
+    }
+
+    [PatchPrefix]
+    public static bool Patch(BotReload __instance, ref int __result)
+    {
+        var item = __instance.ShootController?.Item;
+        if (item != null && item.ReloadMode != Weapon.EReloadMode.OnlyBarrel && item.GetCurrentMagazine() == null)
+        {
+            __result = 0;
+            return false;
+        }
+        return true;
+    }
+}
+
+// SPT 5.0: on SAIN bots, idle weapon checks (check-ammo / check-chamber) only complete the first time. Every later one
+// waits for an animation event that never arrives, then times out after 2.5 s with "UtilityOperationEvent not found on
+// <weapon model>", and the bot's hands stay busy the whole time [game, 6 Shoreline raids]. Vanilla bots of the same role
+// complete every check. No aim, light, inventory or pose call was seen during a failing check, so the root cause is still
+// open. Vanilla BotMagazineChecker (run from patrol about every 30 s) is skipped for SAIN bots.
+internal class SkipIdleMagazineCheckPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(BotMagazineChecker), nameof(BotMagazineChecker.ManualUpdate));
+    }
+
+    [PatchPrefix]
+    public static bool Patch(BotMagazineChecker __instance)
+    {
+        return SAINEnableClass.IsSAINDisabledForBot(__instance._owner);
+    }
+}
+
 //Todo: Still necessary?
 internal class FixItemTakerPatch : ModulePatch
 {
@@ -212,13 +256,15 @@ internal class BotGroupAddEnemyPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
     {
-        return AccessTools.Method(typeof(BotsGroup), nameof(BotsGroup.AddEnemy));
+        // SPT 5.0: group enemies moved to BotsGroup.BotGroupHostility; 4.1 BotsGroup.AddEnemy(person, cause) maps to
+        // AddEnemyAction(player, info). Unproven that it is the same choke point: 1.3.5 reworked hostility.
+        return AccessTools.Method(typeof(BotGroupHostility), nameof(BotGroupHostility.AddEnemyAction));
     }
 
     [PatchPrefix]
-    public static bool PatchPrefix(IPlayer person)
+    public static bool PatchPrefix(IPlayer player)
     {
-        if (person == null || person.IsAI && person.AIData?.BotOwner?.GetPlayer == null)
+        if (player == null || player.IsAI && player.AIData?.BotOwner?.GetPlayer == null)
         {
             return false;
         }
@@ -231,7 +277,8 @@ internal class BotMemoryAddEnemyPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
     {
-        return AccessTools.Method(typeof(BotMemory), nameof(BotMemory.AddEnemy));
+        // SPT 5.0: 4.1 AddEnemy is now AddEnemyInfo(enemy, groupInfo, onActivation).
+        return AccessTools.Method(typeof(BotMemory), nameof(BotMemory.AddEnemyInfo));
     }
 
     [PatchPrefix]

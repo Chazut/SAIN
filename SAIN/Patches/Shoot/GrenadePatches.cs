@@ -3,7 +3,8 @@ using EFT.InventoryLogic;
 using HarmonyLib;
 using SAIN.Components;
 using SAIN.Preset.Shared.GlobalSettings;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
+using UnityEngine;
 
 namespace SAIN.Patches.Shoot.Grenades;
 
@@ -48,47 +49,76 @@ public class ResetGrenadePatch : ModulePatch
     }
 }
 
+// SPT 5.0: 4.1 hooked the BotGrenadeController.HaveGrenade getter. On 1.3.5 that getter (grenade != null) shares its
+// native code with 6 unrelated getters, so patching it would run this for them too. The same rules now gate the two
+// places a throw actually starts: DoThrow (CallerCount 9) and CanThrowGrenade(from, target) (CallerCount 2).
 public class DisableGrenadesPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
     {
-        return AccessTools.PropertyGetter(typeof(BotGrenadeController), nameof(BotGrenadeController.HaveGrenade));
+        return AccessTools.Method(typeof(BotGrenadeController), nameof(BotGrenadeController.DoThrow));
     }
 
-    [PatchPostfix]
-    public static void Patch(BotGrenadeController __instance, ref bool __result)
+    [PatchPrefix]
+    public static bool Patch(BotGrenadeController __instance, ref bool __result)
     {
-        if (!__result)
+        if (GrenadeAllowed(__instance))
         {
-            return;
+            return true;
         }
+        __result = false;
+        return false;
+    }
 
+    public static bool GrenadeAllowed(BotGrenadeController grenades)
+    {
         var settings = GlobalSettingsClass.Instance.General;
         if (!settings.BotsUseGrenades)
         {
-            __result = false;
-            return;
+            return false;
         }
 
-        if (SAINEnableClass.GetSAIN(__instance._owner.ProfileId, out BotComponent bot))
+        if (SAINEnableClass.GetSAIN(grenades._owner, out BotComponent bot))
         {
             if (!bot.Info.FileSettings.Core.CanGrenade)
             {
-                __result = false;
-                return;
+                return false;
             }
 
             var goalEnemy = bot.EnemyController.GoalEnemy;
             if (goalEnemy == null)
             {
-                __result = false;
-                return;
+                return false;
             }
 
             if (!settings.BotVsBotGrenade && goalEnemy.IsAI)
             {
-                __result = false;
+                return false;
             }
         }
+        return true;
+    }
+}
+
+public class DisableGrenadesPatch2 : ModulePatch
+{
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(
+            typeof(BotGrenadeController),
+            nameof(BotGrenadeController.CanThrowGrenade),
+            [typeof(Vector3), typeof(Vector3)]
+        );
+    }
+
+    [PatchPrefix]
+    public static bool Patch(BotGrenadeController __instance, ref bool __result)
+    {
+        if (DisableGrenadesPatch.GrenadeAllowed(__instance))
+        {
+            return true;
+        }
+        __result = false;
+        return false;
     }
 }

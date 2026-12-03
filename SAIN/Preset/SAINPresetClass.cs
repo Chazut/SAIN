@@ -57,6 +57,7 @@ public class SAINPresetClass
         GlobalSettings.Init();
         BotSettings.Init();
         PersonalityManager.Init();
+        ClaimGlobalInstance();
     }
 
     public void UpdateDefaults(SAINPresetClass preset = null)
@@ -64,6 +65,18 @@ public class SAINPresetClass
         GlobalSettings.UpdateDefaults(preset?.GlobalSettings);
         BotSettings.UpdateDefaults(preset?.BotSettings);
         PersonalityManager.UpdateDefaults(preset?.PersonalityManager);
+        ClaimGlobalInstance();
+    }
+
+    // SPT 5.0 port fix: GlobalSettingsClass's constructor sets Instance = this, and
+    // the server defaults list deserializes one per difficulty. Instance then
+    // pointed at the last bundle in that list, not the loaded preset, so bots
+    // read another preset's global settings. Only the loaded preset is
+    // Init'ed, so it takes the singleton back here.
+    private void ClaimGlobalInstance()
+    {
+        if (GlobalSettings != null)
+            GlobalSettingsClass.Instance = GlobalSettings;
     }
 
     public static void ExportAll(SAINPresetClass preset)

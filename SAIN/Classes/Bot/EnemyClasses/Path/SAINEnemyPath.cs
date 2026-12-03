@@ -107,13 +107,8 @@ public class SAINEnemyPath(EnemyData enemyData) : EnemyBase(enemyData, enemyData
 
     private void CacheCorners()
     {
-        int count = PathToEnemy.GetCornersNonAlloc(_pathCorners);
-        while (count == _pathCorners.Length && _pathCorners.Length < MAX_PATH_CORNERS)
-        {
-            _pathCorners = new Vector3[_pathCorners.Length * 2];
-            count = PathToEnemy.GetCornersNonAlloc(_pathCorners);
-        }
-        PathCornerCount = count;
+        // SPT 5.0: GetCornersNonAlloc ends in a missing icall on this IL2CPP build; read the real corners getter instead.
+        PathCornerCount = SAIN.Helpers.NavMeshCompat.GetCorners(PathToEnemy, ref _pathCorners, MAX_PATH_CORNERS);
     }
 
     public BotVisiblePathNode[] AllPathNodes { get; } =

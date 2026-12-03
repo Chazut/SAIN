@@ -1,3 +1,4 @@
+using SAIN.Extensions;
 using System.Collections;
 using Comfort.Common;
 using EFT;
@@ -174,13 +175,14 @@ public class EnemyTalk : BotBase
 
     private void tryFakeDeathGrenade(
         Vector3 grenadeExplosionPosition,
-        string playerProfileID,
+        int playerRaidId, // SPT 5.0: the event now passes the thrower's raid id, not the profile id
         bool isSmoke,
         float smokeRadius,
         float smokeLifeTime,
         int throwableId
     )
     {
+        string playerProfileID = Singleton<GameWorld>.Instance?.GetEverExistedPlayerByID(playerRaidId)?.ProfileId;
         if (
             CanFakeDeath
             && EFTMath.RandomBool(FakeDeathChance)
@@ -557,7 +559,7 @@ public class EnemyTalk : BotBase
             }
             return SAINPlugin.LoadedPreset.GlobalSettings.Talk.TalkativeBosses;
         }
-        if ((role == WildSpawnType.pmcBot || role == WildSpawnType.exUsec))
+        if (role == WildSpawnType.pmcBot || role.IsRogue())
         {
             return SAINPlugin.LoadedPreset.GlobalSettings.Talk.TalkativeRaidersRogues;
         }

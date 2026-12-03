@@ -3,13 +3,16 @@ using EFT;
 using HarmonyLib;
 using SAIN.Components;
 using SAIN.Components.Helpers;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 
 namespace SAIN.Patches.BotHearing;
 
 /// <summary>
 /// This patch hooks into the base sound player and passes certain events on to SAIN to use as hearing for bots
 /// </summary>
+// SPT 5.0: SoundEventHandler shares its native code with BaseSoundPlayer.IEventsConsumer.OnSound, the same class's
+// interface method that forwards to it, so the prefix runs once per sound either way.
+[SAIN.Plugin.SharedCodeSafe(1)]
 public class SoundClipNameCheckerPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
@@ -18,11 +21,12 @@ public class SoundClipNameCheckerPatch : ModulePatch
     }
 
     [PatchPrefix]
-    public static void PatchPrefix(string soundName, BaseSoundPlayer.IObserverToPlayerBridge ___playersBridge)
+    public static void PatchPrefix(string soundName, BaseSoundPlayer __instance)
     {
         if (BotManagerComponent.Instance != null)
         {
-            Player player = ___playersBridge.iPlayer as Player;
+            // SPT 5.0: Harmony ___field injection does not work on interop (fields are properties).
+            Player player = __instance.playersBridge?.iPlayer as Player;
             SAINSoundTypeHandler.AISoundFileChecker(soundName, player);
         }
     }

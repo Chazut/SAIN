@@ -3,7 +3,7 @@ using EFT;
 using EFT.InventoryLogic;
 using HarmonyLib;
 using SAIN.Components;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 using static SAIN.Helpers.Shoot;
 
@@ -20,7 +20,7 @@ public class BotShootPatch : ModulePatch
     public static bool PatchPrefix(ShootData __instance, ref bool __result)
     {
         BotOwner botOwner = __instance._owner;
-        if (!SAINEnableClass.GetSAIN(botOwner.ProfileId, out BotComponent bot))
+        if (!SAINEnableClass.GetSAIN(botOwner, out BotComponent bot))
         {
             return true;
         }

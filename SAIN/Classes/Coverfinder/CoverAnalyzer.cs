@@ -1,5 +1,6 @@
 ﻿using Comfort.Common;
 using EFT;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using SAIN.Components;
 using SAIN.Components.CoverFinder;
 using UnityEngine;
@@ -285,7 +286,8 @@ public class CoverAnalyzer(BotComponent bot, CoverFinderComponent coverFinder) :
         return true;
     }
 
-    private static Collider[] _playerColliderArray = new Collider[5];
+    // SPT 5.0 port: Il2Cpp array, a managed Collider[] is copied on the way in and the hits are lost.
+    private static Il2CppReferenceArray<Collider> _playerColliderArray = new(5);
 
     private static bool isDistanceTooClose(CoverPoint point, Vector3 position)
     {

@@ -1,6 +1,6 @@
 ﻿using System.Reflection;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 
 namespace SAIN.Patches.BotHearing;
 
@@ -11,7 +11,9 @@ public class HearingSensorPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
     {
-        return AccessTools.Method(typeof(BotHearingSensor), nameof(BotHearingSensor.Init));
+        // SPT 5.0: Init (which only subscribes OnSoundPlayed to GlobalEventDispatcher) is inlined into BotOwner.Activate on
+        // this IL2CPP build, so a patch on it never fires. Block the handler itself instead: same effect for SAIN bots.
+        return AccessTools.Method(typeof(BotHearingSensor), nameof(BotHearingSensor.OnSoundPlayed));
     }
 
     [PatchPrefix]

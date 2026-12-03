@@ -65,7 +65,7 @@ public class StandAndShootAction(BotOwner bot) : BotAction(bot, nameof(StandAndS
             if (NavMesh.SamplePosition(navData.Position + rotated, out var hit, 3f, -1))
             {
                 movePosition = hit.position;
-                if (NavMesh.Raycast(navData.Position, movePosition, out var rayHit, -1))
+                if (SAIN.Helpers.NavMeshCompat.Raycast( /* SPT 5.0: NavMesh.Raycast is a dead icall here */ navData.Position, movePosition, out var rayHit, -1))
                 {
                     movePosition = rayHit.position;
                 }

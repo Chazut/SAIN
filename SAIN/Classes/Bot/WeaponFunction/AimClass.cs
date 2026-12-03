@@ -86,7 +86,12 @@ public class AimClass : BotComponentClassBase, IBotClass
         smoother.Update(aimPoint, enemy.EnemyPlayer.Velocity, Time.deltaTime);
 
         // Input the final aim point to EFT's bot aim system.
-        currentAiming.SetTarget(smoother.Position);
+        // SPT 5.0: SetTarget takes a BotAimTarget (point + "attacking an enemy" + obstacle type). Fields set directly, no bridge call.
+        BotAimTarget aimTarget = default;
+        aimTarget.Point = smoother.Position;
+        aimTarget.AttackEnemy = true;
+        aimTarget.BotToTargetObstacleType = ELookObstacleType.None;
+        currentAiming.SetTarget(aimTarget);
 
         if (
             !bot.FriendlyFire.UpdateFriendlyFireStatus(

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using EFT;
-using Newtonsoft.Json;
+using SAIN.Helpers;
 using SAIN.Components.PlayerComponentSpace;
 using SAIN.Extensions;
 using SAIN.Preset.Server;
@@ -42,7 +42,7 @@ public class BotSpawnController : BotManagerBase
         try
         {
             string json = ServerDataClient.GetBotTypeExclusions();
-            var shared = JsonConvert.DeserializeObject<List<ESainWildSpawnType>>(json);
+            var shared = SAINJson.Deserialize<List<ESainWildSpawnType>>(json);
             if (shared != null)
             {
                 foreach (var type in shared)
@@ -166,6 +166,7 @@ public class BotSpawnController : BotManagerBase
         }
 
         BotDictionary.Add(bot.ProfileId, bot);
+        SAINEnableClass.RegisterBot(bot);
         bot.PlayerComponent.InitializeBotComponent(bot);
         bot.BotOwner.LeaveData.OnLeave += RemoveBot;
         OnBotAdded?.Invoke(bot);
@@ -241,6 +242,7 @@ public class BotSpawnController : BotManagerBase
             {
                 if (BotDictionary.TryGetValue(botOwner.ProfileId, out BotComponent botComponent))
                 {
+                    SAINEnableClass.UnregisterBot(botComponent);
                     OnBotRemoved?.Invoke(botComponent);
                     SAINBots.Remove(botComponent);
                     BotGroup1.Remove(botComponent);

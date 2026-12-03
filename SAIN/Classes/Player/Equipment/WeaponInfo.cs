@@ -129,7 +129,7 @@ public class WeaponInfo
         {
             foreach (Mod mod in mods)
             {
-                var modType = CheckItemType(mod.GetType());
+                var modType = CheckItemType(mod.GetIl2CppType());
                 switch (modType)
                 {
                     case EModType.RedDot:
@@ -169,7 +169,7 @@ public class WeaponInfo
         return SAINPlugin.LoadedPreset.GlobalSettings.Hearing.SuppressorModifier;
     }
 
-    private static EModType CheckItemType(Type type)
+    private static EModType CheckItemType(Il2CppSystem.Type type)
     {
         if (CheckTemplateType(type, _flashHiderTypeId))
         {
@@ -196,13 +196,15 @@ public class WeaponInfo
         return EModType.None;
     }
 
-    private static bool CheckTemplateType(Type modType, string id)
+    private static bool CheckTemplateType(Il2CppSystem.Type modType, string id)
     {
-        if (JsonTypes.TypeTable.TryGetValue(id, out Type result) && result == modType)
+        // SPT 5.0: compare IL2CPP types (the game's tables hold Il2CppSystem.Type; GetType() on an interop object
+        // gives the managed wrapper type, which would never match).
+        if (JsonTypes.TypeTable.TryGetValue(id, out Il2CppSystem.Type result) && result.Equals(modType))
         {
             return true;
         }
-        if (JsonTypes.TemplateTypeTable.TryGetValue(id, out result) && result == modType)
+        if (JsonTypes.TemplateTypeTable.TryGetValue(id, out result) && result.Equals(modType))
         {
             return true;
         }

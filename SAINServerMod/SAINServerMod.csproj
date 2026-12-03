@@ -10,12 +10,16 @@
     <ProjectReference Include="..\SAIN.Preset.Shared\SAIN.Preset.Shared.csproj" />
     <ProjectReference Include="..\SAIN.ServerInterop\SAIN.ServerInterop.csproj" />
   </ItemGroup>
+  <!-- SPT 5.0 has no NuGet packages for BE builds, so the server's own DLLs are referenced (SPTRuntime: Directory.Build.props). -->
   <ItemGroup>
-    <PackageReference Include="SPTushonka.Common" Version="$(SptVersion)" />
-    <PackageReference Include="SPTushonka.DI" Version="$(SptVersion)" />
-    <PackageReference Include="SPTushonka.Reflection" Version="$(SptVersion)" />
-    <PackageReference Include="SPTushonka.Server.Core" Version="$(SptVersion)" />
-    <PackageReference Include="SPTushonka.Server.Web" Version="$(SptVersion)" />
+    <Reference Include="$(SPTRuntime)\SPTarkov.Common.dll" Private="false" />
+    <Reference Include="$(SPTRuntime)\SPTarkov.DI.dll" Private="false" />
+    <Reference Include="$(SPTRuntime)\SPTarkov.Reflection.dll" Private="false" />
+    <Reference Include="$(SPTRuntime)\SPTarkov.Server.Core.dll" Private="false" />
+    <Reference Include="$(SPTRuntime)\SPTarkov.Server.Web.dll" Private="false" />
+    <Reference Include="$(SPTRuntime)\SemanticVersioning.dll" Private="false" />
+    <Reference Include="$(SPTRuntime)\0Harmony.dll" Private="false" />
+    <Reference Include="$(SPTRuntime)\MudBlazor.dll" Private="false" />
   </ItemGroup>
   <ItemGroup>
     <None Update="Data\**">

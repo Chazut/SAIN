@@ -107,7 +107,7 @@ public class SAINSelfActionClass : BotComponentClassBase
         if (_firstAidTimer < Time.time && heal.ShallStartUse())
         {
             _firstAidTimer = Time.time + 5f;
-            heal.TryApplyToCurrentPart();
+            heal.TryApplyToCurrentPart(new Il2CppSystem.Nullable<int>()); /* SPT 5.0: optional Il2CppSystem.Nullable params default to null, which throws; pass an empty one */
             return true;
         }
         return false;
@@ -145,7 +145,7 @@ public class SAINSelfActionClass : BotComponentClassBase
             _stimTimer = Time.time + 3f;
             try
             {
-                stims.TryApply();
+                stims.TryApply(false, new Il2CppSystem.Nullable<int>()); /* SPT 5.0: optional Il2CppSystem.Nullable params default to null, which throws; pass an empty one */
             }
             catch { }
             return true;

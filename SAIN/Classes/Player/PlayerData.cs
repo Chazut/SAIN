@@ -1,8 +1,7 @@
 ﻿using System.Collections.Generic;
 using EFT;
 using SAIN.Models.PlayerData;
-using Unity.Collections;
-using Unity.Jobs;
+using SAIN.ManagedJobs;
 using UnityEngine;
 
 namespace SAIN.Components.PlayerComponentSpace;
@@ -89,7 +88,7 @@ public class OtherPlayerLoSData
         }
         RaycastCommands = commands;
         RaycastHits = hits;
-        return RaycastCommand.ScheduleBatch(commands, hits, count);
+        return ManagedRaycast.ScheduleBatch(commands, hits, count);
     }
 
     public void ReadLoSRaycastResults()

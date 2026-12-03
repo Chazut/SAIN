@@ -13,6 +13,10 @@ namespace SAIN.SAINComponent.Classes.WeaponFunction;
 
 public class GrenadeVelocityTracker : MonoBehaviour
 {
+    // SPT 5.0: injected IL2CPP type; Il2CppInterop builds the managed side through this constructor.
+    public GrenadeVelocityTracker(System.IntPtr pointer)
+        : base(pointer) { }
+
     public Vector3 Velocity { get; private set; }
     public float VelocityMagnitude { get; private set; }
 
@@ -22,7 +26,7 @@ public class GrenadeVelocityTracker : MonoBehaviour
     {
         _grenade = this.GetComponent<Grenade>();
         _grenade.DestroyEvent += GrenadeDestroyed;
-        _rigidBody = (Rigidbody)_rigidBodyField.GetValue(_grenade);
+        _rigidBody = _grenade.Rigidbody; // SPT 5.0: interop fields are properties, so read it directly (reflection finds no field)
     }
 
     public void Update()
@@ -40,7 +44,7 @@ public class GrenadeVelocityTracker : MonoBehaviour
         if (_nextUpdateTime < Time.time)
         {
             _nextUpdateTime = Time.time + GRENADE_UPDATE_FREQUENCY;
-            Velocity = _rigidBody.velocity;
+            Velocity = _rigidBody.linearVelocity; // SPT 5.0: velocity is a dead icall here; Unity 6 linearVelocity is real
             VelocityMagnitude = Velocity.magnitude;
             //Logger.LogInfo($"Grenade {_grenade.Id} Velocity [{Velocity}] Magnitude: [{VelocityMagnitude}]");
         }
@@ -49,10 +53,6 @@ public class GrenadeVelocityTracker : MonoBehaviour
     private Rigidbody _rigidBody;
     private Grenade _grenade;
 
-    static GrenadeVelocityTracker()
-    {
-        _rigidBodyField = AccessTools.Field(typeof(Throwable), "Rigidbody");
-    }
 
     private void GrenadeDestroyed(Throwable grenade)
     {
@@ -63,7 +63,6 @@ public class GrenadeVelocityTracker : MonoBehaviour
         Destroy(this);
     }
 
-    private static FieldInfo _rigidBodyField;
     private float _nextUpdateTime;
 }
 

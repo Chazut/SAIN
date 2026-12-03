@@ -46,7 +46,7 @@ public class Squad
     }
 
     public float TimeThatLeaderDied { get; private set; }
-    public List<PlaceForCheck> GroupPlacesForCheck
+    public Il2CppSystem.Collections.Generic.List<PlaceForCheck> GroupPlacesForCheck
     {
         get { return BotsGroup?.PlacesForCheck; }
     }

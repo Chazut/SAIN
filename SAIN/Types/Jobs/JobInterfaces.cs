@@ -1,7 +1,6 @@
 ﻿using System;
 using EFT;
-using Unity.Collections;
-using Unity.Jobs;
+using SAIN.ManagedJobs;
 using UnityEngine;
 
 namespace SAIN.Types.Jobs;

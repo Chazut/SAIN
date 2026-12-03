@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using Comfort.Common;
 using EFT;
 using EFT.InventoryLogic;
@@ -6,7 +6,7 @@ using HarmonyLib;
 using SAIN.Components;
 using SAIN.Components.PlayerComponentSpace;
 using SAIN.Preset.Shared.Enums;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace SAIN.Patches.Hearing;
@@ -22,9 +22,9 @@ public class GrenadeCollisionPatch : ModulePatch
     }
 
     [PatchPostfix]
-    public static void Patch(Grenade __instance, SoundBank ____collisionSoundBank)
+    public static void Patch(Grenade __instance)
     {
-        ____collisionSoundBank.Rolloff = _defaultRolloff * ROLLOFF_MULTI;
+        __instance._collisionSoundBank.Rolloff = _defaultRolloff * ROLLOFF_MULTI;
         //Logger.LogDebug($"Rolloff {_defaultRolloff} after {___soundBank_0.Rolloff}");
         BotManagerComponent.Instance?.GrenadeController.GrenadeCollided(__instance, 35);
     }
@@ -41,9 +41,10 @@ public class GrenadeCollisionPatch2 : ModulePatch
     }
 
     [PatchPostfix]
-    public static void Patch(ref float ___IgnoreCollisionTrackingTimer, Throwable __instance)
+    public static void Patch(Throwable __instance)
     {
-        ___IgnoreCollisionTrackingTimer = Time.time + 0.35f;
+        // SPT 5.0: Harmony ___field injection does not work on interop (fields are properties).
+        __instance.IgnoreCollisionTrackingTimer = Time.time + 0.35f;
     }
 }
 
@@ -70,9 +71,9 @@ public class OnWeaponModifiedPatch : ModulePatch
     }
 
     [PatchPrefix]
-    public static void PatchPrefix(Player.FirearmController __instance, Player ____player)
+    public static void PatchPrefix(Player.FirearmController __instance)
     {
-        if (GameWorldComponent.TryGetPlayerComponent(____player, out PlayerComponent PlayerComponent))
+        if (GameWorldComponent.TryGetPlayerComponent(__instance._player, out PlayerComponent PlayerComponent))
         {
             PlayerComponent.Equipment.WeaponModified(__instance.Weapon);
         }
@@ -110,10 +111,6 @@ public class SoundClipNameCheckerPatch2 : ModulePatch
 /// </summary>
 public class TogglableSetPatch : ModulePatch
 {
-    private static readonly AccessTools.FieldRef<Player, Vector3> _speechLocalPosition = AccessTools.FieldRefAccess<Player, Vector3>(
-        "SpeechLocalPosition"
-    );
-
     protected override MethodBase GetTargetMethod()
     {
         return AccessTools.Method(typeof(TogglableComponent), nameof(TogglableComponent.Set));
@@ -135,7 +132,7 @@ public class TogglableSetPatch : ModulePatch
             BotManagerComponent.Instance?.BotHearing.PlayAISound(
                 player.ProfileId,
                 SAINSoundType.GearSound,
-                player.Position + _speechLocalPosition(player),
+                player.Position + player.SpeechLocalPosition, // SPT 5.0: interop fields are properties
                 baseRange,
                 1f
             );

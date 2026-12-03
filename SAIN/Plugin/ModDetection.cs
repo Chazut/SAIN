@@ -1,10 +1,9 @@
 ﻿using System;
 using System.Reflection;
-using BepInEx.Bootstrap;
+using BepInEx.Unity.IL2CPP;
 using SAIN.Helpers;
 using UnityEngine;
 using static SAIN.AssemblyInfoClass;
-using static SAIN.Editor.SAINLayout;
 
 namespace SAIN;
 
@@ -81,7 +80,7 @@ public static class ModDetection
 
     public static void CheckPlugins()
     {
-        if (Chainloader.PluginInfos.ContainsKey(FikaGUID))
+        if (IL2CPPChainloader.Instance.Plugins.ContainsKey(FikaGUID))
         {
             ProjectFikaLoaded = true;
 
@@ -90,23 +89,23 @@ public static class ModDetection
             Logger.LogInfo($"SAIN: Project Fika Detected.");
         }
 
-        if (Chainloader.PluginInfos.ContainsKey(FikaHeadlessGUID))
+        if (IL2CPPChainloader.Instance.Plugins.ContainsKey(FikaHeadlessGUID))
         {
             ProjectFikaHeadlessLoaded = true;
             Logger.LogInfo($"SAIN: Project Fika Headless Detected.");
         }
 
-        if (Chainloader.PluginInfos.ContainsKey(QuestingBotsGUID))
+        if (IL2CPPChainloader.Instance.Plugins.ContainsKey(QuestingBotsGUID))
         {
             QuestingBotsLoaded = true;
             Logger.LogInfo($"SAIN: Questing Bots Detected.");
         }
-        if (Chainloader.PluginInfos.ContainsKey(LootingBotsGUID))
+        if (IL2CPPChainloader.Instance.Plugins.ContainsKey(LootingBotsGUID))
         {
             LootingBotsLoaded = true;
             Logger.LogInfo($"SAIN: Looting Bots Detected.");
         }
-        if (Chainloader.PluginInfos.ContainsKey(RealismModKey))
+        if (IL2CPPChainloader.Instance.Plugins.ContainsKey(RealismModKey))
         {
             RealismLoaded = true;
             Logger.LogInfo($"SAIN: Realism Detected.");
@@ -124,25 +123,6 @@ public static class ModDetection
         {
             EFTCoreSettings.UpdateArmorClassCoef(6f);
         }
-    }
-
-    public static void ModDetectionGUI()
-    {
-        BeginVertical();
-
-        BeginHorizontal();
-        IsDetected(LootingBotsLoaded, "Looting Bots");
-        IsDetected(QuestingBotsLoaded, "Questing Bots");
-        IsDetected(RealismLoaded, "Realism Mod");
-        EndHorizontal();
-
-        EndVertical();
-    }
-
-    private static void IsDetected(bool value, string name)
-    {
-        Label(name);
-        Box(value ? "Detected" : "Not Detected");
     }
 
     private static readonly float ModsCheckTimer = -1f;

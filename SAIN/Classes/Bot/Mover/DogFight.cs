@@ -213,7 +213,7 @@ public class DogFight : BotBase
                 Vector3 random = Random.onUnitSphere * Random.Range(1.25f, 2f);
                 random.y = 0f;
                 Vector3 Point = botNavPos + (direction * Random.Range(1f, 2f)) + random;
-                if (NavMesh.Raycast(botNavPos, Point, out NavMeshHit RaycastHit, -1))
+                if (SAIN.Helpers.NavMeshCompat.Raycast( /* SPT 5.0: NavMesh.Raycast is a dead icall here */ botNavPos, Point, out NavMeshHit RaycastHit, -1))
                 {
                     if (RaycastHit.distance <= 0.5f)
                     {

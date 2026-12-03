@@ -13,6 +13,10 @@ namespace SAIN.Components.Extract;
 
 public class ExtractFinderComponent : MonoBehaviour
 {
+    // SPT 5.0: injected IL2CPP type; Il2CppInterop builds the managed side through this constructor.
+    public ExtractFinderComponent(System.IntPtr pointer)
+        : base(pointer) { }
+
     public bool IsFindingExtracts { get; private set; } = false;
 
     private ExfiltrationPoint[] AllExfils;
@@ -50,45 +54,28 @@ public class ExtractFinderComponent : MonoBehaviour
         }
     }
 
+    // SPT 5.0: the exfil lists are IL2CPP arrays (either may be null); join them into one managed array.
+    private static ExfiltrationPoint[] JoinExfils(IEnumerable<ExfiltrationPoint> first, IEnumerable<ExfiltrationPoint> second)
+    {
+        List<ExfiltrationPoint> result = [];
+        if (first != null)
+        {
+            result.AddRange(first);
+        }
+        if (second != null)
+        {
+            result.AddRange(second);
+        }
+        return result.ToArray();
+    }
+
     public void OnDisable()
     {
         StopAllCoroutines();
     }
 
-    public void OnGUI()
-    {
-#if DEBUG
-        DebugGizmos.OnGUI();
-
-        if (!DebugMode || !SAINPlugin.DebugSettings.Logs.DrawDebugLabels)
-        {
-            return;
-        }
-
-        GUIStyle guiStyle = new(GUI.skin.label)
-        {
-            alignment = TextAnchor.MiddleLeft,
-            fontSize = 14,
-            margin = new RectOffset(3, 3, 3, 3),
-        };
-
-        foreach (ExfiltrationPoint ex in extractPositionFinders.Keys)
-        {
-            Vector3[] pathEndpoints = extractPositionFinders[ex].PathEndpoints.ToArray();
-            for (int i = 0; i < pathEndpoints.Length; i++)
-            {
-                Vector3 worldPos = pathEndpoints[i] + new Vector3(0, 1, 0);
-                DebugGizmos.OnGUIDrawLabel(worldPos, "Path Endpoint " + (i + 1) + ": " + ex.Settings.Name, guiStyle);
-            }
-
-            if (extractPositionFinders[ex].ExtractPosition.HasValue)
-            {
-                Vector3 worldPos = extractPositionFinders[ex].ExtractPosition.Value + new Vector3(0, 1, 0);
-                DebugGizmos.OnGUIDrawLabel(worldPos, "Extract point: " + ex.Settings.Name, guiStyle);
-            }
-        }
-#endif
-    }
+    // SPT 5.0: the debug label OnGUI is gone. IMGUI is mostly missing on this IL2CPP build, and an injected OnGUI
+    // would be a per-frame IMGUI hook for nothing (upstream 2d1d9257 has the 4.1 code).
 
     private void DrawGizmoSpheres(ExtractPositionFinder finder)
     {
@@ -140,7 +127,8 @@ public class ExtractFinderComponent : MonoBehaviour
             return false;
         }
 
-        AllExfils = ExfilController.ExfiltrationPoints.AddRangeToArray(ExfilController.SecretExfiltrationPoints);
+        // SPT 5.0: the exfil lists are IL2CPP arrays; join them into a managed array.
+        AllExfils = JoinExfils(ExfilController.ExfiltrationPoints, ExfilController.SecretExfiltrationPoints);
 #if DEBUG
         if (DebugMode)
         {
@@ -148,8 +136,8 @@ public class ExtractFinderComponent : MonoBehaviour
         }
 #endif
 
-        ExfiltrationPoint[] secretScavExfils = ExfilController.GetScavSecretExits();
-        AllScavExfils = ExfilController.ScavExfiltrationPoints.AddRangeToArray(secretScavExfils);
+        var secretScavExfils = ExfilController.GetScavSecretExits();
+        AllScavExfils = JoinExfils(ExfilController.ScavExfiltrationPoints, secretScavExfils);
 #if DEBUG
         if (DebugMode)
         {

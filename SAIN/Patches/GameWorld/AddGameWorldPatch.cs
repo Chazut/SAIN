@@ -1,16 +1,22 @@
-﻿using System;
+using System;
 using System.Reflection;
+using Comfort.Common;
 using EFT;
 using HarmonyLib;
 using SAIN.Components;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace SAIN.Patches.GameWorld;
 
 /// <summary>
 /// This patch makes sure that whenever a new game is ran, various required components from SAIN are also initialized
+/// SPT 5.0: GameWorldUnityTickListener.Create is inlined into GameWorld.Create on this IL2CPP build (CallerCount 0),
+/// so this patch may never fire. <see cref="Poll"/> (called every frame) does the same init once per new GameWorld;
+/// <see cref="TryInit"/> runs once per GameWorld whichever path gets there first.
 /// </summary>
+// SPT 5.0: not auto-patched. Its target is inlined (never fires); Poll() does the work from SAINPlugin's per-frame update.
+[IgnoreAutoPatch]
 public class AddGameWorldPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
@@ -21,6 +27,30 @@ public class AddGameWorldPatch : ModulePatch
     [PatchPostfix]
     public static void PatchPostfix(GameObject gameObject, EFT.GameWorld gameWorld)
     {
+        TryInit(gameWorld);
+    }
+
+    private static EFT.GameWorld _lastWorld;
+
+    /// <summary>Per-frame fallback: init SAIN for a GameWorld the patch did not see.</summary>
+    public static void Poll()
+    {
+        EFT.GameWorld gameWorld = Singleton<EFT.GameWorld>.Instance;
+        if (gameWorld == null || gameWorld == _lastWorld)
+        {
+            return;
+        }
+        TryInit(gameWorld);
+    }
+
+    public static void TryInit(EFT.GameWorld gameWorld)
+    {
+        if (gameWorld == null || gameWorld == _lastWorld)
+        {
+            return;
+        }
+        _lastWorld = gameWorld;
+
         if (gameWorld is HideoutGameWorld)
         {
             return;

@@ -1,4 +1,7 @@
+﻿using SAIN.Extensions;
+using System;
 using System.Collections.Generic;
+using Il2CppInterop.Runtime.InteropTypes;
 using EFT;
 using SAIN.Components;
 using SAIN.Components.BotController;
@@ -115,6 +118,7 @@ public static class SAINEnableClass
     {
         _excludedBots.Clear();
         _enabledBots.Clear();
+        _byPointer.Clear();
     }
 
     private static void ClearBot(IPlayer player)
@@ -125,7 +129,54 @@ public static class SAINEnableClass
             string id = player.ProfileId;
             _excludedBots.Remove(id);
             _enabledBots.Remove(id);
+            if ((player as IIl2CppObjectBase) is { } native && _byPointer.TryGetValue(native.Pointer, out BotComponent bot))
+            {
+                UnregisterBot(bot);
+            }
         }
+    }
+
+    // SPT 5.0: hot patches (vision per body part, MovePlayer per FixedUpdate) find the bot by native pointer. Reading
+    // ProfileId marshals an IL2CPP string (an allocation) on every call. Both the BotOwner and its Player are keys,
+    // because patches pass either (BotOwner is an IPlayer too). Same lifetime as the ProfileId sets above.
+    private static readonly Dictionary<IntPtr, BotComponent> _byPointer = [];
+
+    /// <summary>Managed frame counter, bumped once per Update by SAINPluginUpdater (Time.frameCount is a bridge call).</summary>
+    internal static int Frame;
+
+    internal static void RegisterBot(BotComponent bot)
+    {
+        if (bot?.BotOwner != null)
+        {
+            _byPointer[bot.BotOwner.Pointer] = bot;
+        }
+        if (bot?.Player != null)
+        {
+            _byPointer[bot.Player.Pointer] = bot;
+        }
+    }
+
+    internal static void UnregisterBot(BotComponent bot)
+    {
+        if (bot == null)
+        {
+            return;
+        }
+        if (bot.BotOwner != null && _byPointer.TryGetValue(bot.BotOwner.Pointer, out var a) && ReferenceEquals(a, bot))
+        {
+            _byPointer.Remove(bot.BotOwner.Pointer);
+        }
+        if (bot.Player != null && _byPointer.TryGetValue(bot.Player.Pointer, out var b) && ReferenceEquals(b, bot))
+        {
+            _byPointer.Remove(bot.Player.Pointer);
+        }
+    }
+
+    /// <summary>SAIN bot for a BotOwner or Player, by native pointer. No string reads.</summary>
+    public static bool GetSAIN(IPlayer player, out BotComponent sain)
+    {
+        sain = null;
+        return (player as IIl2CppObjectBase) is { } native && native.Pointer != IntPtr.Zero && _byPointer.TryGetValue(native.Pointer, out sain);
     }
 
     /// <summary>
@@ -172,6 +223,7 @@ public static class SAINEnableClass
             || ExcludeRogues(wildSpawnType)
             || ExcludeRaiders(wildSpawnType)
             || ExcludeBloodHounds(wildSpawnType)
+            || ExcludeSentries(wildSpawnType)
             || ExcludeLabyrinthBots(wildSpawnType)
             || ExcludeSpecialBots(wildSpawnType);
     }
@@ -208,12 +260,17 @@ public static class SAINEnableClass
 
     private static bool ExcludeRogues(WildSpawnType wildSpawnType)
     {
-        return SAINEnabled.VanillaRogues && wildSpawnType == WildSpawnType.exUsec;
+        return SAINEnabled.VanillaRogues && wildSpawnType.IsRogue();
     }
 
     private static bool ExcludeRaiders(WildSpawnType wildSpawnType)
     {
         return SAINEnabled.VanillaRaiders && wildSpawnType == WildSpawnType.pmcBot;
+    }
+
+    private static bool ExcludeSentries(WildSpawnType wildSpawnType)
+    {
+        return SAINEnabled.VanillaSentries && wildSpawnType == WildSpawnType.sentry;
     }
 
     private static bool ExcludeBloodHounds(WildSpawnType wildSpawnType)
@@ -250,8 +307,7 @@ public static class SAINEnableClass
     /// <returns></returns>
     public static bool IsBotInCombat(IPlayer player)
     {
-        GetSAIN(player.ProfileId, out var bot);
-        return bot != null && bot.SAINLayersActive;
+        return GetSAIN(player, out var bot) && bot.SAINLayersActive;
     }
 
     public static bool GetSAIN(string profileId, out BotComponent sain)

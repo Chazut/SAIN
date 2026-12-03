@@ -50,6 +50,11 @@ public class SAINBotSettingsClass(SAINPresetClass preset, Dictionary<WildSpawnTy
 
     public SAINSettingsClass GetSAINSettings(WildSpawnType type, BotDifficulty difficulty)
     {
+        // SPT 5.0 (game 1.3.5): the server sends no settings for the new exUsecFree role; use the Rogues' settings.
+        if (type == WildSpawnType.exUsecFree && !SAINSettings.ContainsKey(type))
+        {
+            type = WildSpawnType.exUsec;
+        }
         if (SAINSettings.TryGetValue(type, out var settingsGroup))
         {
             if (settingsGroup.Settings.TryGetValue(difficulty.ToESain(), out var settings))

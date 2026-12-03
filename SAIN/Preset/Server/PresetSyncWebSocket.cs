@@ -1,19 +1,25 @@
 using System;
 using System.Collections.Concurrent;
+using System.IO;
+using System.Net.WebSockets;
+using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Converters;
+using SAIN.Helpers;
 using SAIN.Preset.Shared.Models.WS;
-using SPT.Common.Http;
-using WebSocketSharp;
+using SPTushonka.Common.Http;
 
 namespace SAIN.Preset.Server;
 
+/// <summary>
+/// Live preset sync with the server mod's websocket (/sain/websocket/).
+/// SPT 5.0: websocket-sharp is gone, so this uses .NET's ClientWebSocket. Messages arrive on a worker thread and
+/// are queued; <see cref="Resync"/> applies them on the main thread (no Unity calls off the main thread).
+/// </summary>
 public sealed class PresetSyncWebSocket
 {
     private const int RECONNECT_DELAY_MS = 10_000;
 
-    private static readonly JsonSerializerSettings _settings = new() { Converters = { new StringEnumConverter() } };
     private static readonly ConcurrentQueue<SAINPresetSyncMessage> _pending = new();
 
     public static PresetSyncWebSocket Instance { get; private set; }
@@ -38,13 +44,13 @@ public sealed class PresetSyncWebSocket
         }
     }
 
-    private readonly WebSocket _webSocket;
-    private bool _reconnecting;
-    private bool _closing;
+    private readonly Uri _uri;
+    private readonly CancellationTokenSource _cts = new();
+    private volatile ClientWebSocket _webSocket;
 
     public bool Connected
     {
-        get { return _webSocket != null && _webSocket.ReadyState == WebSocketState.Open; }
+        get { return _webSocket?.State == WebSocketState.Open; }
     }
 
     public PresetSyncWebSocket()
@@ -52,42 +58,17 @@ public sealed class PresetSyncWebSocket
         Instance = this;
 
         string host = RequestHandler.Host.Replace("http", "ws");
-        string url = $"{host}/sain/websocket/";
+        _uri = new Uri($"{host}/sain/websocket/");
 
-        _webSocket = new WebSocket(url) { WaitTime = TimeSpan.FromSeconds(15), EmitOnPing = true };
-
-        _webSocket.OnMessage += onMessage;
-        _webSocket.OnError += (sender, e) => Logger.LogDebug($"[SAIN] Preset sync socket error: {e.Message}");
-        _webSocket.OnOpen += (sender, e) =>
-        {
-            _resyncRequested = true;
-            Logger.LogInfo("[SAIN] Preset sync socket connected; resyncing custom presets.");
-        };
-        _webSocket.OnClose += (sender, e) =>
-        {
-            if (_closing || _reconnecting)
-            {
-                return;
-            }
-            Task.Run(reconnect);
-        };
-
-        try
-        {
-            _webSocket.ConnectAsync();
-        }
-        catch (Exception ex)
-        {
-            Logger.LogWarning($"[SAIN] Could not open the preset sync socket, live updates disabled: {ex.Message}");
-        }
+        Task.Run(runLoop);
     }
 
     public void Close()
     {
-        _closing = true;
         try
         {
-            _webSocket?.Close();
+            _cts.Cancel();
+            _webSocket?.Abort();
         }
         catch (Exception ex)
         {
@@ -95,16 +76,80 @@ public sealed class PresetSyncWebSocket
         }
     }
 
-    private void onMessage(object sender, MessageEventArgs e)
+    private async Task runLoop()
     {
-        if (e == null || e.IsPing || string.IsNullOrEmpty(e.Data))
+        CancellationToken token = _cts.Token;
+        while (!token.IsCancellationRequested)
+        {
+            using (var socket = new ClientWebSocket())
+            {
+                _webSocket = socket;
+                // The SPT server uses a self-signed certificate.
+                socket.Options.RemoteCertificateValidationCallback = (_, _, _, _) => true;
+                socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(15);
+                try
+                {
+                    await socket.ConnectAsync(_uri, token).ConfigureAwait(false);
+                    _resyncRequested = true;
+                    Logger.LogInfo("[SAIN] Preset sync socket connected; resyncing custom presets.");
+                    await receiveLoop(socket, token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogDebug($"[SAIN] Preset sync socket error: {ex.Message}");
+                }
+            }
+            _webSocket = null;
+
+            try
+            {
+                await Task.Delay(RECONNECT_DELAY_MS, token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+        }
+    }
+
+    private static async Task receiveLoop(ClientWebSocket socket, CancellationToken token)
+    {
+        var buffer = new byte[16 * 1024];
+        using var message = new MemoryStream();
+        while (socket.State == WebSocketState.Open && !token.IsCancellationRequested)
+        {
+            WebSocketReceiveResult result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), token).ConfigureAwait(false);
+            if (result.MessageType == WebSocketMessageType.Close)
+            {
+                return;
+            }
+            message.Write(buffer, 0, result.Count);
+            if (!result.EndOfMessage)
+            {
+                continue;
+            }
+            if (result.MessageType == WebSocketMessageType.Text)
+            {
+                onMessage(Encoding.UTF8.GetString(message.GetBuffer(), 0, (int)message.Length));
+            }
+            message.SetLength(0);
+        }
+    }
+
+    private static void onMessage(string data)
+    {
+        if (string.IsNullOrEmpty(data))
         {
             return;
         }
 
         try
         {
-            var message = JsonConvert.DeserializeObject<SAINPresetSyncMessage>(e.Data, _settings);
+            var message = SAINJson.Deserialize<SAINPresetSyncMessage>(data);
             if (message == null)
             {
                 return;
@@ -158,36 +203,5 @@ public sealed class PresetSyncWebSocket
                 Logger.LogError($"[SAIN] Failed to apply pushed change '{message.PresetName}': {ex}");
             }
         }
-    }
-
-    private async Task reconnect()
-    {
-        _reconnecting = true;
-        while (_reconnecting && !_closing)
-        {
-            if (_webSocket.ReadyState == WebSocketState.Open)
-            {
-                break;
-            }
-            if (_webSocket.ReadyState != WebSocketState.Connecting)
-            {
-                try
-                {
-                    _webSocket.Connect();
-                }
-                catch (Exception ex)
-                {
-                    Logger.LogDebug($"[SAIN] Preset sync reconnect failed: {ex.Message}");
-                }
-            }
-
-            await Task.Delay(RECONNECT_DELAY_MS);
-
-            if (_webSocket.ReadyState == WebSocketState.Open)
-            {
-                break;
-            }
-        }
-        _reconnecting = false;
     }
 }

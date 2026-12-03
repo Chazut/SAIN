@@ -19,7 +19,7 @@ public static class AssemblyInfoClass
     public const string Trademark = "";
     public const string Culture = "";
 
-    public const int TarkovVersion = 40743;
+    public const int TarkovVersion = 48982; // SPT 5.0 BE: EFT 1.3.5.1.48982
 
     public const string EscapeFromTarkov = "EscapeFromTarkov.exe";
 
@@ -30,7 +30,7 @@ public static class AssemblyInfoClass
 
     public const string RealismModKey = "RealismMod";
 
-    public const string SPTGUID = "com.SPT.core";
+    public const string SPTGUID = "com.sptushonka.core";
     public const string QuestingBotsGUID = "com.DanW.QuestingBots";
     public const string FikaGUID = "com.fika.core";
     public const string FikaHeadlessGUID = "com.fika.headless";

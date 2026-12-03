@@ -4,8 +4,7 @@ using SAIN.Helpers;
 using SAIN.Models.Enums;
 using SAIN.Models.Structs;
 using SAIN.SAINComponent.Classes.EnemyClasses;
-using Unity.Collections;
-using Unity.Jobs;
+using SAIN.ManagedJobs;
 using UnityEngine;
 
 namespace SAIN.Components;
@@ -56,7 +55,7 @@ public class VisionRaycastJob : BotManagerBase
                     NativeArray<RaycastCommand> commands = new(totalRaycasts, Allocator.TempJob);
 
                     CreateCommands(commands, enemyCount);
-                    _handle = RaycastCommand.ScheduleBatch(commands, hits, 32);
+                    _handle = ManagedRaycast.ScheduleBatch(commands, hits, 32);
 
                     yield return null;
 

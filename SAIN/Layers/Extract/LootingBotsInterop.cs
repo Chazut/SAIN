@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Reflection;
-using BepInEx.Bootstrap;
+using BepInEx.Unity.IL2CPP;
 using EFT;
 using EFT.Interactive;
 using HarmonyLib;
@@ -30,7 +30,7 @@ internal static class LootingBotsInterop
         if (!_LootingBotsLoadedChecked)
         {
             _LootingBotsLoadedChecked = true;
-            _IsLootingBotsLoaded = Chainloader.PluginInfos.ContainsKey("me.skwizzy.lootingbots");
+            _IsLootingBotsLoaded = IL2CPPChainloader.Instance.Plugins.ContainsKey("me.skwizzy.lootingbots");
         }
 
         return _IsLootingBotsLoaded;

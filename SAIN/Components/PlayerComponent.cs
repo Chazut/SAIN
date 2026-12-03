@@ -19,6 +19,10 @@ namespace SAIN.Components.PlayerComponentSpace;
 
 public class PlayerComponent : MonoBehaviour, IDisposable, ISPlayer
 {
+    // SPT 5.0: injected IL2CPP type; Il2CppInterop builds the managed side through this constructor.
+    public PlayerComponent(System.IntPtr pointer)
+        : base(pointer) { }
+
     public Vector3 NavMeshPosition
     {
         get { return Transform.NavData.Position; }
@@ -402,7 +406,8 @@ public class PlayerComponent : MonoBehaviour, IDisposable, ISPlayer
         //    }
         //}
 
-        return speaker.Play(phrase, mask, true, null) != null;
+        // SPT 5.0: the importance argument is an Il2CppSystem.Nullable<int> object; null throws, an empty one means "no value".
+        return speaker.Play(phrase, mask, true, new Il2CppSystem.Nullable<int>()) != null;
     }
 
     private void drawTransformGizmos()

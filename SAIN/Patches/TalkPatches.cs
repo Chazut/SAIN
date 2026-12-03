@@ -2,7 +2,7 @@
 using EFT;
 using HarmonyLib;
 using SAIN.Components;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 
 namespace SAIN.Patches.Talk;
 
@@ -26,7 +26,7 @@ public class PlayerHurtPatch : ModulePatch
             return;
         }
 
-        if (!SAINEnableClass.GetSAIN(__instance.ProfileId, out BotComponent bot) || !bot.Talk.PlayerInEarshot)
+        if (!SAINEnableClass.GetSAIN(__instance, out BotComponent bot) || !bot.Talk.PlayerInEarshot)
         {
             return;
         }
@@ -36,7 +36,8 @@ public class PlayerHurtPatch : ModulePatch
             return;
         }
 
-        __instance.Speaker?.Play(EPhraseTrigger.OnBeingHurt, __instance.HealthStatus, true, null);
+        // SPT 5.0: the importance argument is an Il2CppSystem.Nullable<int> object; null throws, an empty one means "no value".
+        __instance.Speaker?.Play(EPhraseTrigger.OnBeingHurt, __instance.HealthStatus, true, new Il2CppSystem.Nullable<int>());
     }
 }
 
@@ -65,7 +66,7 @@ public class PlayerTalkPatch : ModulePatch
 
         if (__instance.IsAI)
         {
-            if (SAINPlugin.LoadedPreset.GlobalSettings.Talk.DisableBotTalkPatching || !SAINEnableClass.GetSAIN(__instance.ProfileId, out _))
+            if (SAINPlugin.LoadedPreset.GlobalSettings.Talk.DisableBotTalkPatching || !SAINEnableClass.GetSAIN(__instance, out _))
             {
                 BotManagerComponent.Instance?.BotHearing.PlayerTalked(phrase, mask, __instance);
                 return true;
@@ -107,7 +108,7 @@ public class BotTalkPatch : ModulePatch
             default:
                 break;
         }
-        if (!SAINEnableClass.GetSAIN(__instance._owner.ProfileId, out BotComponent bot))
+        if (!SAINEnableClass.GetSAIN(__instance._owner, out BotComponent bot))
         {
             return true;
         }
@@ -127,9 +128,11 @@ public class BotTalkPatch : ModulePatch
 
 public class BotTalkManualUpdatePatch : ModulePatch
 {
+    // SPT 5.0: BotTalk.ManualUpdate is inlined into BotOwner.UpdateManual on 1.3.5 (Il2CppInterop: "callers inlined
+    // it and call BotTalk.SayFromQuery() instead"). Its whole 4.1 body was SayFromQuery(), so patch that.
     protected override MethodBase GetTargetMethod()
     {
-        return AccessTools.Method(typeof(BotTalk), nameof(BotTalk.ManualUpdate));
+        return AccessTools.Method(typeof(BotTalk), nameof(BotTalk.SayFromQuery));
     }
 
     [PatchPrefix]
@@ -137,6 +140,6 @@ public class BotTalkManualUpdatePatch : ModulePatch
     {
         // If handling of bots talking is disabled, let the original method run
         return SAINPlugin.LoadedPreset.GlobalSettings.Talk.DisableBotTalkPatching
-            || !SAINEnableClass.GetSAIN(__instance._owner.ProfileId, out _);
+            || !SAINEnableClass.GetSAIN(__instance._owner, out _);
     }
 }

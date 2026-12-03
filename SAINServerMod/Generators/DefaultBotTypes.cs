@@ -1,4 +1,4 @@
-using SAIN.Preset.Shared.BotSettings;
+﻿using SAIN.Preset.Shared.BotSettings;
 using SAIN.Preset.Shared.Enums;
 
 namespace SAINServerMod.Generators;
@@ -90,6 +90,33 @@ public static class DefaultBotTypes
             new("Partisan", ESainWildSpawnType.bossPartisan, 0.75f, "Bosses", "A scav legend.. who scavs hate"),
             new("BTR", ESainWildSpawnType.shooterBTR, 0.5f, "Other", "Zoom. Zoom. Bang. Bang."),
             new("Santa Claus", ESainWildSpawnType.gifter, 1f, "Bosses", "Event boss, he will jingle your bells if you try to kill him"),
+
+            // SPT 5.0 (Tarkov 1.3.5): roles added since 4.1. Values are the game's WildSpawnType numbers.
+            new("Sentry", ESainWildSpawnType.sentry, 0.66f, "Other", "Posted marksman guards added in Tarkov 1.3, found on Shoreline"),
+            new("Black Division", ESainWildSpawnType.blackDivision, 0.75f, "Other", "Black Division operators"),
+            new("Black Division Raider", ESainWildSpawnType.pmcBotBlackDiv, 0.75f, "Other", "Black Division raiders"),
+            new(
+                "Black Division Raider (Season)",
+                ESainWildSpawnType.pmcBotBlackDivSeason,
+                0.75f,
+                "Other",
+                "Black Division raiders of the seasonal event"
+            ),
+            new("vsRF", ESainWildSpawnType.vsRF, 0.75f, "Other", "Russian Armed Forces soldiers"),
+            new("vsRF Sniper", ESainWildSpawnType.vsRFSniper, 0.75f, "Other", "Russian Armed Forces snipers"),
+            new("Wedge", ESainWildSpawnType.bossWedge, 0.75f, "Bosses", "Black Division boss"),
+            new("Wedge (Labs)", ESainWildSpawnType.bossWedgeLab, 0.75f, "Bosses", "Black Division boss on Labs"),
+            new("Wedge Guard (Labs)", ESainWildSpawnType.followerWedgeLab, 0.55f, "Followers", "Black Division boss follower on Labs"),
+            new("Rashala (Black Division)", ESainWildSpawnType.bossBullyBlackDiv, 0.75f, "Bosses", "Customs boss, Black Division variant"),
+            new(
+                "Rashala Guard (Black Division)",
+                ESainWildSpawnType.followerBullyBlackDiv,
+                0.55f,
+                "Followers",
+                "Customs boss follower, Black Division variant"
+            ),
+            new("Scourge (Labs event)", ESainWildSpawnType.bossScourgeEventLab, 0.75f, "Bosses", "Labs event boss"),
+            new("Scourge Guard (Labs event)", ESainWildSpawnType.followerScourgeEventLab, 0.55f, "Followers", "Labs event boss follower"),
         ];
     }
 
@@ -106,5 +133,10 @@ public static class DefaultBotTypes
         ESainWildSpawnType.infectedLaborant,
         ESainWildSpawnType.infectedPmc,
         ESainWildSpawnType.infectedTagilla,
+        // SPT 5.0 (Tarkov 1.3.5): non-combat or unused roles.
+        ESainWildSpawnType.infectedScreamer,
+        ESainWildSpawnType.civilian,
+        ESainWildSpawnType.assaultTutorial,
+        ESainWildSpawnType.vsRFFight,
     ];
 }

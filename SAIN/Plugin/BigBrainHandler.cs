@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Reflection;
 using DrakiaXYZ.BigBrain.Brains;
@@ -36,6 +36,14 @@ public static class BigBrainHandler
         "PushAndSup", // Used by Scavs and Shadow of Tagilla's followers
         "Pursuit",
         "Kill logic",
+        // SPT 5.0 (game 1.3.5): these vanilla fight layers were renamed with an "Extended" suffix (names read from
+        // global-metadata.dat; BigBrain matches names exactly). With only the 4.1 names above nothing was removed, and
+        // in the first self-test raid scavs with an enemy sat in AssaultHaveEnemyExtended 79% of the time instead of SAIN's
+        // combat layer. A name that a brain doesn't have is skipped, so the 4.1 names stay.
+        "AssaultHaveEnemyExtended",
+        "AdvAssaultTargetExtended",
+        "Simple Target Extended",
+        "PursuitExtended",
     ];
 
     private static readonly string[] _commonVanillaBossAndFollowerLayersToRemove =
@@ -123,6 +131,7 @@ public static class BigBrainHandler
             AddCustomLayersToScavs();
             AddCustomLayersToRaiders([WildSpawnType.pmcBot]);
             AddCustomLayersToRogues();
+            AddCustomLayersToSentries();
             AddCustomLayersToBloodHounds();
             AddCustomLayersToNormalBosses();
             AddCustomLayersToNormalFollowers();
@@ -175,6 +184,7 @@ public static class BigBrainHandler
         {
             ToggleVanillaLayersForScavs(VanillaBotSettings.VanillaScavs);
             ToggleVanillaLayersForRogues(VanillaBotSettings.VanillaRogues);
+            ToggleVanillaLayersForSentries(VanillaBotSettings.VanillaSentries);
             ToggleVanillaLayersForRaiders([WildSpawnType.pmcBot], VanillaBotSettings.VanillaRaiders);
             ToggleVanillaLayersForBloodHounds(VanillaBotSettings.VanillaBloodHounds);
             ToggleVanillaLayersForNormalBosses(VanillaBotSettings.VanillaBosses);
@@ -224,9 +234,20 @@ public static class BigBrainHandler
 
         public static void ToggleVanillaLayersForRogues(bool useVanillaLayers)
         {
-            List<string> brainList = [nameof(EBrain.ExUsec)];
+            List<string> brainList = [nameof(EBrain.ExUsec), nameof(EBrain.ExUsecFree)];
 
             List<string> LayersToToggle = [.. _commonVanillaLayersToRemove];
+
+            ToggleVanillaLayers(brainList, LayersToToggle, useVanillaLayers);
+        }
+
+        // SPT 5.0 (game 1.3.5): sentries are posted marksman guards. SAIN takes their fights; the vanilla
+        // MarksmanTarget (watching sectors from the post) and PatrolAssault stay for when there's no enemy.
+        public static void ToggleVanillaLayersForSentries(bool useVanillaLayers)
+        {
+            List<string> brainList = [nameof(EBrain.Sentry)];
+
+            List<string> LayersToToggle = ["MarksmanEnemy", .. _commonVanillaLayersToRemove];
 
             ToggleVanillaLayers(brainList, LayersToToggle, useVanillaLayers);
         }
@@ -535,7 +556,7 @@ public static class BigBrainHandler
 
         private static void AddCustomLayersToRogues()
         {
-            List<string> brainList = [nameof(EBrain.ExUsec)];
+            List<string> brainList = [nameof(EBrain.ExUsec), nameof(EBrain.ExUsecFree)];
 
             var settings = SAINPlugin.LoadedPreset.GlobalSettings.General.Layers;
             //BrainManager.AddCustomLayer(typeof(BotUnstuckLayer), stringList, 98);
@@ -543,6 +564,18 @@ public static class BigBrainHandler
             BrainManager.AddCustomLayer(typeof(SAINAvoidThreatLayer), brainList, 80);
             BrainManager.AddCustomLayer(typeof(SAINFlashedLayer), brainList, 85);
             BrainManager.AddCustomLayer(typeof(ExtractLayer), brainList, settings.SAINExtractLayerPriority);
+            BrainManager.AddCustomLayer(typeof(CombatSquadLayer), brainList, settings.SAINCombatSquadLayerPriority);
+            BrainManager.AddCustomLayer(typeof(CombatSoloLayer), brainList, settings.SAINCombatSoloLayerPriority);
+        }
+
+        private static void AddCustomLayersToSentries()
+        {
+            List<string> brainList = [nameof(EBrain.Sentry)];
+
+            var settings = SAINPlugin.LoadedPreset.GlobalSettings.General.Layers;
+            BrainManager.AddCustomLayer(typeof(DebugLayer), brainList, 99);
+            BrainManager.AddCustomLayer(typeof(SAINAvoidThreatLayer), brainList, 80);
+            BrainManager.AddCustomLayer(typeof(SAINFlashedLayer), brainList, 85);
             BrainManager.AddCustomLayer(typeof(CombatSquadLayer), brainList, settings.SAINCombatSquadLayerPriority);
             BrainManager.AddCustomLayer(typeof(CombatSoloLayer), brainList, settings.SAINCombatSoloLayerPriority);
         }

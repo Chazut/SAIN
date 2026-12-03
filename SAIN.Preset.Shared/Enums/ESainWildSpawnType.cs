@@ -1,4 +1,4 @@
-namespace SAIN.Preset.Shared.Enums;
+﻿namespace SAIN.Preset.Shared.Enums;
 
 /// <summary>
 /// SAIN mirror of EFT's WildSpawnType
@@ -69,4 +69,24 @@ public enum ESainWildSpawnType
     bossTagillaAgro = 65,
     bossKillaAgro = 66,
     tagillaHelperAgro = 67,
+
+    // SPT 5.0 (game 1.3.5): roles added since 4.1, same values as EFT.WildSpawnType.
+    blackDivision = 68,
+    vsRF = 69,
+    vsRFSniper = 70,
+    assaultTutorial = 71,
+    sentry = 72,
+    vsRFFight = 73,
+    civilian = 74,
+    exUsecFree = 75,
+    bossWedge = 76,
+    bossBullyBlackDiv = 77,
+    followerBullyBlackDiv = 78,
+    pmcBotBlackDiv = 79,
+    bossWedgeLab = 80,
+    followerWedgeLab = 81,
+    pmcBotBlackDivSeason = 82,
+    infectedScreamer = 83,
+    bossScourgeEventLab = 84,
+    followerScourgeEventLab = 85,
 }

@@ -3,7 +3,7 @@ using System.Reflection;
 using EFT;
 using HarmonyLib;
 using SAIN.Components.BotController;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 
 namespace SAIN.Patches.GameWorld;
 
@@ -20,6 +20,8 @@ public class AddBotComponentPatch : ModulePatch
     [PatchPostfix]
     public static void PatchPostfix(ref BotOwner __instance)
     {
+        // SPT 5.0: SAIN's world init may not have run yet (its GameWorld hook is inlined; see AddGameWorldPatch).
+        AddGameWorldPatch.Poll();
         try
         {
             BotSpawnController.Instance.AddBot(__instance);

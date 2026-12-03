@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Runtime.Serialization;
 using SAIN.Preset.Shared.Attributes;
 
@@ -121,7 +121,9 @@ public class DebugLogSettings : SAINSettingsBase<DebugLogSettings>
     [Name("Test Bot Crawling")]
     public bool ForceBotsToTryCrawl;
 
+    // SPT 5.0: does nothing (the debug layer's grenade test action is commented out upstream), so hidden in the editor.
     [DataMember]
+    [Hidden]
     [Name("Test Grenade Throw")]
     public bool TestGrenadeThrow;
 
@@ -168,7 +170,10 @@ public class DebugSettings : SAINSettingsBase<DebugSettings>, ISAINSettings
     [DataMember]
     public DebugLogSettings Logs = new();
 
+    // SPT 5.0: hidden from the preset editor. Gizmo drawing is a no-op on the IL2CPP build (IMGUI labels and
+    // per-gizmo primitives are missing or too costly through the bridge), so these switches do nothing.
     [DataMember]
+    [Hidden]
     public DebugGizmoSettings Gizmos = new();
 
     [DataMember]

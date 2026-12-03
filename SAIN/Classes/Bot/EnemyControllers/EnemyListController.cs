@@ -21,11 +21,14 @@ public class EnemyListController : BotSubClass<SAINEnemyController>, IBotClass
     public override void Init()
     {
         GameWorldComponent.Instance.PlayerTracker.OnPlayerRemoved += RemoveEnemy;
-        BotOwner.Memory.OnAddEnemy += enemyAdded;
-        if (BotOwner.BotsGroup is BotsGroup botsGroup)
+        // SPT 5.0: BotMemory.OnAddEnemy is now OnAddEnemyInfo, and the group events moved to BotsGroup.BotGroupHostility
+        // (Action<IPlayer>, no EBotEnemyCause). The hostility object is kept so Dispose unsubscribes from the same one.
+        BotOwner.Memory.OnAddEnemyInfo += enemyAdded;
+        _hostility = BotOwner.BotsGroup?.BotGroupHostility;
+        if (_hostility != null)
         {
-            botsGroup.OnEnemyAdd += enemyAdded;
-            botsGroup.OnEnemyRemove += RemoveEnemy;
+            _hostility.OnEnemyAdd += enemyAdded;
+            _hostility.OnEnemyRemove += RemoveEnemy;
         }
         compareEnemyLists();
         base.Init();
@@ -90,12 +93,13 @@ public class EnemyListController : BotSubClass<SAINEnemyController>, IBotClass
         BotMemory memory = BotOwner?.Memory;
         if (memory != null)
         {
-            memory.OnAddEnemy -= enemyAdded;
+            memory.OnAddEnemyInfo -= enemyAdded;
         }
-        if (BotOwner?.BotsGroup is BotsGroup botsGroup)
+        if (_hostility != null)
         {
-            botsGroup.OnEnemyAdd -= enemyAdded;
-            botsGroup.OnEnemyRemove -= RemoveEnemy;
+            _hostility.OnEnemyAdd -= enemyAdded;
+            _hostility.OnEnemyRemove -= RemoveEnemy;
+            _hostility = null;
         }
 
         foreach (var enemy in EnemiesArray)
@@ -173,17 +177,15 @@ public class EnemyListController : BotSubClass<SAINEnemyController>, IBotClass
         tryAddEnemy(player);
     }
 
-    private void enemyAdded(IPlayer player, EBotEnemyCause cause)
-    {
-        tryAddEnemy(player);
-    }
+    private BotGroupHostility _hostility;
 
     public bool IsBotInBotsGroup(BotOwner botOwner)
     {
         int count = BotOwner.BotsGroup.MembersCount;
         for (int i = 0; i < count; i++)
         {
-            var member = BotOwner.BotsGroup.Member(i);
+            // SPT 5.0: Member() returns an IBotOwner interop proxy; TryCast gets the BotOwner.
+            var member = BotOwner.BotsGroup.Member(i)?.TryCast<BotOwner>();
             if (member == null)
             {
                 continue;

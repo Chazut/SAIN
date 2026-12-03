@@ -11,8 +11,16 @@ public static class SainEnumMirrorExtensions
     
     public static ESainWildSpawnType ToESain(this WildSpawnType type)
     {
+        // SPT 5.0 (game 1.3.5): free-roaming Rogues are a new role the preset doesn't know; they use the Rogues' entries.
+        if (type == WildSpawnType.exUsecFree)
+        {
+            return ESainWildSpawnType.exUsec;
+        }
         return (ESainWildSpawnType)(int)type;
     }
+
+    // Rogues: exUsec, and exUsecFree (new in game 1.3.5, the free-roaming Rogues on Lighthouse).
+    public static bool IsRogue(this WildSpawnType type) => type == WildSpawnType.exUsec || type == WildSpawnType.exUsecFree;
 
     public static ESainBotDifficulty ToESain(this BotDifficulty difficulty)
     {

@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Reflection;
-using BepInEx.Bootstrap;
+using BepInEx.Unity.IL2CPP;
 using EFT;
 using EFT.Interactive;
 using HarmonyLib;
@@ -40,7 +40,7 @@ internal static class SAINInterop
         if (!_SAINLoadedChecked)
         {
             _SAINLoadedChecked = true;
-            _IsSAINLoaded = Chainloader.PluginInfos.ContainsKey("me.sol.sain");
+            _IsSAINLoaded = IL2CPPChainloader.Instance.Plugins.ContainsKey("me.sol.sain");
         }
 
         return _IsSAINLoaded;

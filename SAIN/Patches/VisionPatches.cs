@@ -2,6 +2,7 @@ using System;
 using System.Reflection;
 using EFT;
 using HarmonyLib;
+using Il2CppInterop.Runtime.InteropTypes;
 using SAIN.Components;
 using SAIN.Components.PlayerComponentSpace;
 using SAIN.Helpers;
@@ -9,7 +10,7 @@ using SAIN.Preset.Shared.Enums;
 using SAIN.Preset.Shared.GlobalSettings;
 using SAIN.Preset.Shared.GlobalSettings.Categories.General;
 using SAIN.SAINComponent.Classes.EnemyClasses;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace SAIN.Patches.Vision;
@@ -25,7 +26,7 @@ public class UpdateLightEnablePatch : ModulePatch
     public static bool PatchPrefix(float curLightDist, ref float __result, BotLight __instance)
     {
         __result = curLightDist;
-        if (SAINEnableClass.GetSAIN(__instance._owner.ProfileId, out var flashedBot) && flashedBot.Flashed.IsFlashed)
+        if (SAINEnableClass.GetSAIN(__instance._owner, out var flashedBot) && flashedBot.Flashed.IsFlashed)
         {
             return false;
         }
@@ -138,7 +139,7 @@ public class ToggleNightVisionPatch : ModulePatch
     [PatchPrefix]
     public static bool PatchPrefix(BotNightVisionData __instance)
     {
-        if (SAINEnableClass.GetSAIN(__instance._owner.ProfileId, out var flashedBot) && flashedBot.Flashed.IsFlashed)
+        if (SAINEnableClass.GetSAIN(__instance._owner, out var flashedBot) && flashedBot.Flashed.IsFlashed)
         {
             return false;
         }
@@ -176,37 +177,47 @@ public class ToggleNightVisionPatch : ModulePatch
 /// </summary>
 public class DisableLookUpdatePatch : ModulePatch
 {
+    // SPT 5.0: LookSensor.Activate is inlined into BotOwner.Activate on 1.3.5 (CallerCount 0), so a patch on it never
+    // fires. Its 4.1 body: CalcVisibleDistance(), two fields, then RegisterRegularTask(LookSensor, this), which makes
+    // vanilla vision tick for the bot. SAIN only kept CalcVisibleDistance; blocking the registration for SAIN bots
+    // gives the same result (the inlined body still runs CalcVisibleDistance).
     protected override MethodBase GetTargetMethod()
     {
-        return AccessTools.Method(typeof(LookSensor), nameof(LookSensor.Activate));
+        return AccessTools.Method(typeof(AITaskManager), nameof(AITaskManager.RegisterRegularTask));
     }
 
     [PatchPrefix]
-    public static bool Patch(LookSensor __instance)
+    public static bool Patch(EAITaskGroupType group, IAITaskUpdatable task)
     {
-        if (SAINEnableClass.IsBotExcluded(__instance._botOwner))
+        if (group != EAITaskGroupType.LookSensor)
         {
             return true;
         }
-
-        __instance.CalcVisibleDistance();
-        return false;
+        BotOwner bot = (task as Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase)?.TryCast<LookSensor>()?._botOwner;
+        return bot == null || SAINEnableClass.IsBotExcluded(bot);
     }
 }
 
 public class GlobalLookSettingsPatch : ModulePatch
 {
+    // SPT 5.0: BotGlobalLookData.Update is inlined on 1.3.5 (never called natively). Its only 4.1 caller was
+    // BotSettingsComponents.Create (CallerCount 1), which runs it on every new settings object; patch that.
     protected override MethodBase GetTargetMethod()
     {
-        return AccessTools.Method(typeof(BotGlobalLookData), nameof(BotGlobalLookData.Update));
+        return AccessTools.Method(typeof(BotSettingsComponents), nameof(BotSettingsComponents.Create));
     }
 
     [PatchPostfix]
-    public static void Patch(BotGlobalLookData __instance)
+    public static void Patch(BotSettingsComponents __result)
     {
-        __instance.CHECK_HEAD_ANY_DIST = true;
-        __instance.MIDDLE_DIST_CAN_SHOOT_HEAD = true;
-        __instance.SHOOT_FROM_EYES = false;
+        BotGlobalLookData look = __result?.Look;
+        if (look == null)
+        {
+            return;
+        }
+        look.CHECK_HEAD_ANY_DIST = true;
+        look.MIDDLE_DIST_CAN_SHOOT_HEAD = true;
+        look.SHOOT_FROM_EYES = false;
     }
 }
 
@@ -214,11 +225,13 @@ public class NoAIESPPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
     {
+        // SPT 5.0: the IPlayer overload is inlined into IsEnemyLookingAtMe(EnemyInfo) on this IL2CPP build (no other native
+        // callers), so patch the EnemyInfo overload, which is what the game calls.
         return typeof(BotOwner).GetMethod(
             nameof(BotOwner.IsEnemyLookingAtMe),
             BindingFlags.Instance | BindingFlags.Public,
             null,
-            [typeof(IPlayer)],
+            [typeof(EnemyInfo)],
             null
         );
     }
@@ -294,7 +307,7 @@ public class FlashbangDurationPatch : ModulePatch
     [PatchPrefix]
     public static bool PatchPrefix(BotFlashGrenade __instance, float time, Vector3 position)
     {
-        if (!SAINEnableClass.GetSAIN(__instance._owner.ProfileId, out var bot) || bot.Flashed == null)
+        if (!SAINEnableClass.GetSAIN(__instance._owner, out var bot) || bot.Flashed == null)
         {
             return true;
         }
@@ -314,7 +327,7 @@ public class VisionSpeedPatch : ModulePatch
     [PatchPostfix]
     public static void PatchPostfix(ref float __result, EnemyInfo __instance)
     {
-        if (SAINEnableClass.GetSAIN(__instance.Owner.ProfileId, out var sain))
+        if (SAINEnableClass.GetSAIN(__instance.Owner, out var sain))
         {
             Enemy enemy = sain.EnemyController.GetEnemy(__instance.ProfileId, false);
             enemy ??= sain.EnemyController.CheckAddEnemy(__instance.Person);
@@ -358,7 +371,7 @@ public class IsPointInVisibleSectorCallerPatch : ModulePatch
     [PatchPrefix]
     public static bool PatchPrefix(EnemyPartVision __instance, BotOwner owner, EnemyPart part)
     {
-        if (SAINEnableClass.GetSAIN(owner.ProfileId, out var sain))
+        if (SAINEnableClass.GetSAIN(owner, out var sain))
         {
             Enemy enemy = sain.EnemyController.GetEnemy(part.EnemyPlayer.ProfileId, false);
             if (enemy != null)
@@ -394,7 +407,7 @@ public class IsPointInVisibleSectorPatch : ModulePatch
     public static bool PatchPrefix(LookSensor __instance, ref bool __result)
     {
         // We already executed this check in the patch above, just need to patch this method to complete early.
-        if (SAINEnableClass.GetSAIN(__instance._botOwner.ProfileId, out var _))
+        if (SAINEnableClass.GetSAIN(__instance._botOwner, out var _))
         {
             __result = true;
             return false;
@@ -407,23 +420,60 @@ public class IsPointInVisibleSectorPatch : ModulePatch
 
 public class VisionDistancePatch : ModulePatch
 {
+    // SPT 5.0: GetAdditionalSensorDistance is inlined into EnemyInfo.CheckLookEnemy on 1.3.5, so a postfix on it never
+    // fires. CheckLookEnemy hands its result to EnemyPartVision.CalculatePartVisibility (CallerCount 2) as
+    // addSensorDistance, once per body part; add SAIN's distance there. A flashed bot gets -1 (no sensing), which 4.1
+    // also forced after SAIN's postfix, so leave negative values alone.
     protected override MethodBase GetTargetMethod()
     {
-        return AccessTools.Method(typeof(EnemyInfo), nameof(EnemyInfo.GetAdditionalSensorDistance));
+        return AccessTools.Method(typeof(EnemyPartVision), nameof(EnemyPartVision.CalculatePartVisibility));
     }
 
-    [PatchPostfix]
-    public static void PatchPrefix(ref float __result, EnemyInfo __instance)
+    [PatchPrefix]
+    public static void PatchPrefix(BotOwner owner, EnemyPart enemyPart, ref float addSensorDistance)
     {
-        if (SAINEnableClass.GetSAIN(__instance.Owner.ProfileId, out var sain))
+        // Hot path: every bot x enemy x body part. No string reads; the bot by pointer, the enemy cached for the
+        // consecutive body parts of one enemy within a frame.
+        if (addSensorDistance < 0f || owner == null || enemyPart == null)
         {
-            Enemy enemy = sain.EnemyController.GetEnemy(__instance.ProfileId, false);
-            if (enemy != null)
-            {
-                __result += enemy.Vision._visionDistance.Value;
-            }
+            return;
+        }
+        IntPtr ownerPtr = owner.Pointer;
+        int frame = SAINEnableClass.Frame;
+        if (ownerPtr != _lastOwner || frame != _lastFrame)
+        {
+            _lastOwner = ownerPtr;
+            _lastFrame = frame;
+            _lastEnemyPlayer = IntPtr.Zero;
+            _lastEnemy = null;
+            SAINEnableClass.GetSAIN(owner, out _lastBot);
+        }
+        if (_lastBot == null)
+        {
+            return;
+        }
+        IPlayer enemyPlayer = enemyPart.EnemyPlayer;
+        IntPtr enemyPtr = (enemyPlayer as IIl2CppObjectBase)?.Pointer ?? IntPtr.Zero;
+        if (enemyPtr == IntPtr.Zero)
+        {
+            return;
+        }
+        if (enemyPtr != _lastEnemyPlayer)
+        {
+            _lastEnemyPlayer = enemyPtr;
+            _lastEnemy = _lastBot.EnemyController.GetEnemy(enemyPlayer.ProfileId, false);
+        }
+        if (_lastEnemy != null)
+        {
+            addSensorDistance += _lastEnemy.Vision._visionDistance.Value;
         }
     }
+
+    private static IntPtr _lastOwner;
+    private static IntPtr _lastEnemyPlayer;
+    private static int _lastFrame = -1;
+    private static BotComponent _lastBot;
+    private static Enemy _lastEnemy;
 }
 
 public class CheckFlashlightPatch : ModulePatch
@@ -434,9 +484,9 @@ public class CheckFlashlightPatch : ModulePatch
     }
 
     [PatchPostfix]
-    public static void PatchPostfix(Player ____player)
+    public static void PatchPostfix(Player.FirearmController __instance)
     {
-        PlayerComponent playerComponent = GameWorldComponent.Instance?.PlayerTracker.GetPlayerComponent(____player?.ProfileId);
+        PlayerComponent playerComponent = GameWorldComponent.Instance?.PlayerTracker.GetPlayerComponent(__instance._player?.ProfileId);
         if (playerComponent != null)
         {
             BotManagerComponent.Instance.BotHearing.PlayAISound(
@@ -452,7 +502,7 @@ public class CheckFlashlightPatch : ModulePatch
 
             if (!flashLight.WhiteLight && !flashLight.Laser)
             {
-                (____player.AIData as AIData).UsingLight = false;
+                (__instance._player.AIData as AIData).UsingLight = false;
             }
         }
     }

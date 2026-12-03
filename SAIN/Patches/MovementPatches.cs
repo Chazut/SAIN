@@ -2,7 +2,7 @@
 using Comfort.Common;
 using EFT;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace SAIN.Patches.Movement;
@@ -63,11 +63,6 @@ public class SprintLookDirPatch : ModulePatch
 /// </summary>
 public class PlayerSetPosePatch : ModulePatch
 {
-    private static readonly AccessTools.FieldRef<MovementContext, Player> _playerField = AccessTools.FieldRefAccess<
-        MovementContext,
-        Player
-    >("_player");
-
     protected override MethodBase GetTargetMethod()
     {
         return AccessTools.Method(typeof(MovePlayerState), nameof(MovePlayerState.ChangePose));
@@ -76,7 +71,8 @@ public class PlayerSetPosePatch : ModulePatch
     [PatchPrefix]
     public static bool Patch(MovePlayerState __instance)
     {
-        if (_playerField(__instance.MovementContext) is Player player)
+        // SPT 5.0: interop fields are properties, so read _player directly (FieldRefAccess finds no field).
+        if (__instance.MovementContext?._player is Player player)
         {
             if (player.IsAI && __instance.MovementContext.IsSprintEnabled)
             {
@@ -116,33 +112,28 @@ public class MovementContextIsAIPatch : ModulePatch
 /// <summary>
 /// Disables can be snapped for all players, its only used for door opening and ai
 /// </summary>
-public class CanBeSnappedPatch : ModulePatch
-{
-    protected override MethodBase GetTargetMethod()
-    {
-        return AccessTools.PropertyGetter(typeof(Player), nameof(Player.CanBeSnapped));
-    }
-
-    [PatchPrefix]
-    public static bool Patch(ref bool __result)
-    {
-        __result = false;
-        return false;
-    }
-}
+// SPT 5.0: CanBeSnappedPatch removed. Player.get_CanBeSnapped (return true) shares its native code with ~700 other
+// constant getters on 1.3.5, so patching it would change all of them. Its one reader (MovementContext's door
+// interaction: approached = !Snap || !CanBeSnapped) computes inline, so there is no other hook.
 
 public class GlobalShootSettingsPatch : ModulePatch
 {
+    // SPT 5.0: BotGlobalShootData.Update is inlined on 1.3.5 (never called natively). Its only 4.1 caller was
+    // BotSettingsComponents.Create (CallerCount 1), which runs it on every new settings object; patch that.
     protected override MethodBase GetTargetMethod()
     {
-        return AccessTools.Method(typeof(BotGlobalShootData), nameof(BotGlobalShootData.Update));
+        return AccessTools.Method(typeof(BotSettingsComponents), nameof(BotSettingsComponents.Create));
     }
 
     [PatchPostfix]
-    public static void PatchPrefix(BotGlobalShootData __instance)
+    public static void PatchPrefix(BotSettingsComponents __result)
     {
+        if (__result?.Shoot == null)
+        {
+            return;
+        }
         //__instance.CAN_STOP_SHOOT_CAUSE_ANIMATOR = true;
-        __instance.MAX_DIST_COEF = 100f;
+        __result.Shoot.MAX_DIST_COEF = 100f;
     }
 }
 
@@ -201,7 +192,7 @@ public class BotMoverManualUpdatePatch : ModulePatch
 
         //__instance.method_16();
         //__instance.method_15();
-        __instance.method_14();
+        __instance.CheckPause(); // SPT 5.0: 4.1 method_14
         //__instance.LocalAvoidance.ManualUpdate();
         return false;
     }
@@ -212,9 +203,12 @@ public class BotMoverManualUpdatePatch : ModulePatch
 /// </summary>
 public class BotMoverManualFixedUpdatePatch : ModulePatch
 {
+    // SPT 5.0: BotMover.ManualFixedUpdate is CallerCount(0) on 1.3.5, inlined into BotOwner.FixedUpdate/UpdateManual.
+    // Its 4.1 body was MovePlayer() plus the navmesh snap-back (method_12), so patch MovePlayer (3 callers). The
+    // snap-back's SetPosition calls are already handled by StopSetToNavMeshPatch.
     protected override MethodBase GetTargetMethod()
     {
-        return AccessTools.Method(typeof(BotMover), nameof(BotMover.ManualFixedUpdate));
+        return AccessTools.Method(typeof(BotMover), nameof(BotMover.MovePlayer));
     }
 
     [PatchPrefix]

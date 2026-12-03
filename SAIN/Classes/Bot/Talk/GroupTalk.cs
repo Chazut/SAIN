@@ -540,7 +540,7 @@ public class GroupTalk : BotBase
         if (!_reportEnemyKilledToxicSquadLeader)
         {
             var settings = player?.Profile?.Info?.Settings;
-            if (settings == null || !BotOwner.BotsGroup.IsPlayerEnemy(player))
+            if (settings == null || !BotOwner.BotsGroup.IsEnemy(player))
             {
                 return;
             }

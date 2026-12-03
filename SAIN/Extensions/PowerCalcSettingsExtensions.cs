@@ -10,7 +10,8 @@ namespace SAIN.Extensions;
 
 public static class PowerCalcSettingsExtensions
 {
-    private static readonly List<ArmorComponent> _armorComponents = [];
+    // SPT 5.0: IL2CPP list, filled in place by the game.
+    private static readonly Il2CppSystem.Collections.Generic.List<ArmorComponent> _armorComponents = new();
 
     private static readonly List<WildSpawnType> _pmcs = [WildSpawnType.pmcUSEC, WildSpawnType.pmcBEAR];
 
@@ -212,7 +213,7 @@ public static class PowerCalcSettingsExtensions
         return container.ContainedItem;
     }
 
-    private static float FindHighestArmorClass(List<ArmorComponent> armorComponents)
+    private static float FindHighestArmorClass(Il2CppSystem.Collections.Generic.List<ArmorComponent> armorComponents)
     {
         float result = 0f;
         foreach (var armorComponent in armorComponents)

@@ -122,7 +122,8 @@ public class SAINEnemyController : BotComponentClassBase
 
     public void UpdateEnemies(BotComponent bot, float currentTime)
     {
-        List<IPlayer> Allies = bot.BotOwner?.BotsGroup?.Allies;
+        // SPT 5.0: Allies is now a dictionary of player to group info.
+        var Allies = bot.BotOwner?.BotsGroup?.Allies;
         if (Allies == null)
         {
 #if DEBUG
@@ -139,7 +140,7 @@ public class SAINEnemyController : BotComponentClassBase
                 _invalidIdsToRemove.Add(Enemy.EnemyProfileId);
                 continue;
             }
-            if (Allies.Contains(Enemy.EnemyPlayer))
+            if (Allies.ContainsKey(Enemy.EnemyPlayer))
             {
 #if DEBUG
                 if (SAINPlugin.DebugMode)

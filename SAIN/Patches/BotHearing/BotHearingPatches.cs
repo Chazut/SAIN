@@ -1,10 +1,10 @@
-using System.Reflection;
+﻿using System.Reflection;
 using EFT;
 using EFT.Interactive;
 using HarmonyLib;
 using SAIN.Components;
 using SAIN.Preset.Shared.Enums;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace SAIN.Patches.BotHearing;
@@ -20,16 +20,20 @@ public class TreeSoundPatch : ModulePatch
         return AccessTools.Method(typeof(TreeInteractive), nameof(TreeInteractive.PlaySoundBank));
     }
 
+    // SPT 5.0: PlaySoundBank is now (soundPosition, BushSoundState state, effectiveRolloff, forceStereo); the player
+    // moved into the state. Private fields are properties, so _soundBank is read from __instance (no ____ params).
     [PatchPostfix]
-    public static void Patch(Vector3 soundPosition, BetterSource source, IObserverToPlayerBridge player, SoundBank ____soundBank)
+    public static void Patch(TreeInteractive __instance, Vector3 soundPosition, TreeInteractive.BushSoundState state)
     {
-        if (player.iPlayer != null)
+        IObserverToPlayerBridge player = state?.Player;
+        if (player?.iPlayer != null)
         {
             float baseRange = 50f;
 
-            if (____soundBank != null)
+            SoundBank soundBank = __instance._soundBank;
+            if (soundBank != null)
             {
-                baseRange = ____soundBank.Rolloff * player.SoundRadius * 0.8f;
+                baseRange = soundBank.Rolloff * player.SoundRadius * 0.8f;
             }
 
             BotManagerComponent.Instance?.BotHearing.PlayAISound(
@@ -73,14 +77,15 @@ public class DoorBreachSoundPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
     {
-        return AccessTools.Method(typeof(MovementContext), nameof(MovementContext.PlayBreachSound));
+        // SPT 5.0: PlayBreachSound is CallerCount(0) on 1.3.5, inlined into its one 4.1 caller OnBreach (CallerCount 1).
+        return AccessTools.Method(typeof(MovementContext), nameof(MovementContext.OnBreach));
     }
 
     [PatchPrefix]
-    public static void PatchPrefix(Player ____player)
+    public static void PatchPrefix(MovementContext __instance)
     {
         float baseRange = SAINPlugin.LoadedPreset.GlobalSettings.Hearing.DOOR_KICK_SOUND_RANGE;
-        BotManagerComponent.Instance?.BotHearing.PlayAISound(____player.ProfileId, SAINSoundType.Door, ____player.Position, baseRange, 1f);
+        BotManagerComponent.Instance?.BotHearing.PlayAISound(__instance._player.ProfileId, SAINSoundType.Door, __instance._player.Position, baseRange, 1f);
     }
 }
 
@@ -92,13 +97,13 @@ public class DryShotPatch : ModulePatch
     }
 
     [PatchPrefix]
-    public static void PatchPrefix(Player ____player)
+    public static void PatchPrefix(Player.FirearmController __instance)
     {
         float baseRange = SAINPlugin.LoadedPreset.GlobalSettings.Hearing.BaseSoundRange_DryFire;
         BotManagerComponent.Instance?.BotHearing.PlayAISound(
-            ____player.ProfileId,
+            __instance._player.ProfileId,
             SAINSoundType.DryFire,
-            ____player.WeaponRoot.position,
+            __instance._player.WeaponRoot.position,
             baseRange,
             1f
         );
@@ -116,14 +121,14 @@ public class PlaySwitchHeadlightSoundPatch : ModulePatch
     }
 
     [PatchPostfix]
-    public static void PatchPostfix(ref bool __result, Player ____player)
+    public static void PatchPostfix(ref bool __result, Player.FirearmController __instance)
     {
         if (__result)
         {
             BotManagerComponent.Instance?.BotHearing.PlayAISound(
-                ____player.ProfileId,
+                __instance._player.ProfileId,
                 SAINSoundType.GearSound,
-                ____player.Position + _speechLocalPosition,
+                __instance._player.Position + _speechLocalPosition,
                 10f,
                 1f
             );
@@ -157,21 +162,34 @@ public class LootingSoundPatch : ModulePatch
     }
 }
 
+// SPT 5.0: FirearmController.PlayAimingSound has CallerCount 0 on 1.3.5: its only caller, the IsAiming setter, inlines
+// it, so a patch there never fires. The setter itself is a virtual override (reached through the vtable), so hook it
+// and play the sound when aiming starts, which is exactly when the inlined PlayAimingSound runs.
 public class AimSoundPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
     {
-        return AccessTools.Method(typeof(Player.FirearmController), nameof(Player.FirearmController.PlayAimingSound));
+        return AccessTools.PropertySetter(typeof(Player.FirearmController), nameof(Player.FirearmController.IsAiming));
     }
 
     [PatchPrefix]
-    public static void PatchPrefix(Player.FirearmController __instance, Player ____player)
+    public static void PatchPrefix(Player.FirearmController __instance, out bool __state)
     {
+        __state = __instance.IsAiming;
+    }
+
+    [PatchPostfix]
+    public static void PatchPostfix(Player.FirearmController __instance, bool __state)
+    {
+        if (__state || !__instance.IsAiming)
+        {
+            return;
+        }
         float baseRange = SAINPlugin.LoadedPreset.GlobalSettings.Hearing.BaseSoundRange_AimingandGearRattle;
         BotManagerComponent.Instance?.BotHearing.PlayAISound(
-            ____player.ProfileId,
+            __instance._player.ProfileId,
             SAINSoundType.GearSound,
-            ____player.Position,
+            __instance._player.Position,
             baseRange,
             __instance.CalculateAimingSoundVolume()
         );

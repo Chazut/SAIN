@@ -94,8 +94,11 @@ public class SteeringSettings : SAINSettingsBase<SteeringSettings>, ISAINSetting
     [Advanced]
     public float ConvergenceBoost = 1.1f; // Multiplier when far from target
 
+    // SPT 5.0: hidden. Unity jobs can't run from a CoreCLR plugin; the managed job shim casts every command at once,
+    // so the batch size does nothing.
     [DataMember]
     [Advanced]
+    [Hidden]
     [MinMax(16, 2048, 1f)]
     public float PathVisionMinCommandsPerJob = 256f; // Minimum commands per job for path vision jobs
 

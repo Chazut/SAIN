@@ -93,7 +93,8 @@ public class BotSquads(BotManagerComponent botController) : BotManagerBase(botCo
 
             for (int i = 0; i < groupCount; i++)
             {
-                var defaultMember = group.Member(i);
+                // SPT 5.0: Member() returns an IBotOwner interop proxy; TryCast gets the BotOwner.
+                var defaultMember = group.Member(i)?.TryCast<BotOwner>();
                 if (
                     defaultMember != null
                     && defaultMember.ProfileId != botOwner.ProfileId

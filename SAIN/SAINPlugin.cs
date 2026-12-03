@@ -1,6 +1,9 @@
 global using EFTMath = MyExtensions;
+using System;
+using System.Collections.Generic;
 using BepInEx;
-using BepInEx.Configuration;
+using BepInEx.Logging;
+using BepInEx.Unity.IL2CPP;
 using SAIN.Components.BotController;
 using SAIN.Editor;
 using SAIN.Helpers;
@@ -10,21 +13,26 @@ using SAIN.Preset.Server;
 using SAIN.Preset.Shared;
 using SAIN.Preset.Shared.Enums;
 using SAIN.Preset.Shared.GlobalSettings.Categories.General;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Il2Cpp;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 using static SAIN.AssemblyInfoClass;
 
 namespace SAIN;
 
+// SPT 5.0: BepInEx 6 IL2CPP plugin. SAIN talks to the server in Load(), so it must load after SPTushonka Core
+// (plugins in plugins/<Mod> can otherwise load first).
 [BepInPlugin(SAINGUID, SAINName, SAINVersionInfo.SAINVersion)]
+[BepInDependency(SPTGUID, BepInDependency.DependencyFlags.SoftDependency)]
 [BepInDependency(BigBrainGUID, BigBrainVersion)]
-//[BepInDependency(SPTGUID, SPTVersion)]
 [BepInProcess(EscapeFromTarkov)]
 [BepInIncompatibility("com.dvize.BushNoESP")]
 [BepInIncompatibility("com.dvize.NoGrenadeESP")]
-public class SAINPlugin : BaseUnityPlugin
+public class SAINPlugin : BasePlugin
 {
     private PatchManager _patchManager;
+
+    internal static new ManualLogSource Log;
 
     public static DebugSettings DebugSettings
     {
@@ -57,71 +65,172 @@ public class SAINPlugin : BaseUnityPlugin
 
     public static ESelfActionType ForceSelfDecision = ESelfActionType.None;
 
-    public void Awake()
+    public override void Load()
     {
-        _patchManager = new(this, true);
+        Log = base.Log;
+
+        _patchManager = new(this, false);
 
         if (!PresetHandler.Init() || !EFTCoreSettings.Load())
         {
-            Logger.LogError(
+            Log.LogError(
                 "[SAIN] Startup aborted: could not load the presets and core overrides from the SAIN server mod, re-install SAIN correctly and restart."
             );
 
             return;
         }
+
+        // Every SAIN MonoBehaviour must exist in IL2CPP before the first AddComponent (in raid).
+        // Registering runs each type's static constructor, and some read the loaded preset, so this comes after the preset load.
+        Il2CppInjection.RegisterAll(typeof(SAINPlugin).Assembly, Log);
         BotSpawnController.LoadExclusionList();
-        BindConfigs();
-        _patchManager.EnablePatches();
+        EnablePatches();
+
+        // SPT 5.0 port check: on by default while the port is unproven in game.
+        bool logPatchHits = Config
+            .Bind("Debug", "Log Patch Hits", true, "Log the first call of each patched game method (finds patches that never fire on IL2CPP).")
+            .Value;
+        if (logPatchHits)
+        {
+            PatchHitLogger.Install(Log, typeof(SAINPlugin).Assembly);
+        }
+
         BigBrainHandler.Init();
+
+        // BasePlugin has no Update(); the per-frame work runs on an injected MonoBehaviour.
+        AddComponent<SAINPluginUpdater>();
     }
-
-    private void BindConfigs()
-    {
-        string category = "SAIN Editor";
-        OpenEditorButton = Config.Bind(category, "Open Editor", false, "Opens the Editor on press");
-        OpenEditorConfigEntry = Config.Bind(
-            category,
-            "Open Editor Shortcut",
-            new KeyboardShortcut(KeyCode.F6),
-            "The keyboard shortcut that toggles editor"
-        );
-    }
-
-    public static ConfigEntry<bool> OpenEditorButton { get; private set; }
-
-    public static ConfigEntry<KeyboardShortcut> OpenEditorConfigEntry { get; private set; }
 
     public static SAINPresetClass LoadedPreset
     {
         get { return PresetHandler.LoadedPreset; }
     }
 
-    public void Update()
+    /// <summary>
+    /// SPT 5.0 port check: patches are enabled one by one (same set PatchManager's auto-patch would pick), so single
+    /// patches can be switched off from the config while finding ones that break the IL2CPP game.
+    /// </summary>
+    private void EnablePatches()
     {
+        bool enable = Config.Bind("Debug", "Enable Patches", true, "Turn off to load SAIN with no game patches (port testing).").Value;
+        string disabledList = Config
+            .Bind("Debug", "Disabled Patches", "", "Comma-separated patch class names to skip, e.g. GrenadeCollisionPatch,DisableGrenadesPatch")
+            .Value;
+        if (Config.Bind("Debug", "Write Native Map", true, "Write every native method address to SAIN-native-map.txt (names native crash addresses).").Value)
+        {
+            PatchDiagnostics.MapPath = System.IO.Path.Combine(BepInEx.Paths.BepInExRootPath, "SAIN-native-map.txt");
+        }
+        bool skipShared = Config
+            .Bind(
+                "Debug",
+                "Skip Shared-Code Targets",
+                true,
+                "Never patch a game method whose native code is shared with other methods (IL2CPP folds identical functions; patching one patches all of them and crashed the game)."
+            )
+            .Value;
+        var disabled = new HashSet<string>(
+            disabledList.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+            StringComparer.OrdinalIgnoreCase
+        );
+
+        var patches = new List<ModulePatch>();
+        foreach (Type type in typeof(SAINPlugin).Assembly.GetTypes())
+        {
+            if (type.IsAbstract || !typeof(ModulePatch).IsAssignableFrom(type) || type.IsDefined(typeof(IgnoreAutoPatchAttribute), false))
+            {
+                continue;
+            }
+            try
+            {
+                patches.Add((ModulePatch)Activator.CreateInstance(type));
+            }
+            catch (Exception ex)
+            {
+                Log.LogError($"[SAIN] could not create patch {type.Name}: {ex.InnerException?.Message ?? ex.Message}");
+            }
+        }
+
+        // Patches whose target shares native code with other methods. If the check itself fails, patch nothing:
+        // a folded target can crash the game, so guessing is worse than running without SAIN's patches.
+        var shared = new Dictionary<ModulePatch, PatchDiagnostics.Target>();
+        bool checkFailed = false;
+        try
+        {
+            foreach (PatchDiagnostics.Target t in PatchDiagnostics.Analyze(Log, patches))
+            {
+                if (t.SharedWith > 0)
+                {
+                    shared[t.Patch] = t;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            checkFailed = true;
+            Log.LogError($"[SAIN] shared-code check failed, no patches enabled: {ex}");
+        }
+
+        int enabled = 0;
+        foreach (ModulePatch patch in patches)
+        {
+            string name = patch.GetType().Name;
+            if (!enable || disabled.Contains(name))
+            {
+                Log.LogInfo($"[SAIN] patch skipped (config): {name}");
+                continue;
+            }
+            if (skipShared && (checkFailed || (shared.ContainsKey(patch) && !SharedCodeAllowed(patch, shared[patch].SharedWith))))
+            {
+                string why = checkFailed ? "shared-code check failed" : $"target shares native code with {shared[patch].SharedWith} other methods";
+                Log.LogWarning($"[SAIN] patch skipped ({why}): {name}");
+                continue;
+            }
+            try
+            {
+                _patchManager.EnablePatch(patch);
+                enabled++;
+            }
+            catch (Exception ex)
+            {
+                Log.LogError($"[SAIN] patch failed: {name}: {ex.InnerException?.Message ?? ex.Message}");
+            }
+        }
+        Log.LogInfo($"[SAIN] enabled {enabled}/{patches.Count} patches");
+    }
+
+    // SPT 5.0: a patch marked [SharedCodeSafe(n)] may go on a target folded with up to n other methods (see the attribute).
+    private static bool SharedCodeAllowed(ModulePatch patch, int sharedWith)
+    {
+        var safe = (SharedCodeSafeAttribute)Attribute.GetCustomAttribute(patch.GetType(), typeof(SharedCodeSafeAttribute), false);
+        if (safe == null || sharedWith > safe.MaxShared)
+        {
+            return false;
+        }
+        Log.LogInfo($"[SAIN] patch on shared code allowed ({sharedWith} other methods, handled in the patch): {patch.GetType().Name}");
+        return true;
+    }
+}
+
+/// <summary>
+/// SPT 5.0: hosts what BaseUnityPlugin.Update/OnDestroy did in 4.1.
+/// The in-game F6 editor (IMGUI) is not part of the 5.0 port; edit presets in the server's web page instead.
+/// </summary>
+public class SAINPluginUpdater : MonoBehaviour
+{
+    public SAINPluginUpdater(IntPtr pointer)
+        : base(pointer) { }
+
+    private void Update()
+    {
+        SAINEnableClass.Frame++;
         PresetSyncWebSocket.Resync();
-
         ModDetection.ManualUpdate();
-        SAINEditor.ManualUpdate();
-        DebugGizmos.ManualUpdate();
+        // SPT 5.0: the GameWorld hook target is inlined on IL2CPP; this inits SAIN once per new GameWorld instead.
+        SAIN.Patches.GameWorld.AddGameWorldPatch.Poll();
     }
 
-    public void Start()
-    {
-        SAINEditor.Init();
-    }
-
-    public void OnDestroy()
+    private void OnDestroy()
     {
         PresetSyncWebSocket.Instance?.Close();
-    }
-
-    public void LateUpdate()
-    {
-        SAINEditor.LateUpdate();
-    }
-
-    public void OnGUI()
-    {
-        SAINEditor.OnGUI();
     }
 }

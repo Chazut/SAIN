@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using EFT;
-using Newtonsoft.Json;
+using SAIN.Helpers;
 using SAIN.Extensions;
 using SAIN.Preset.Server;
 using SAIN.Preset.Shared.BotSettings;
@@ -52,7 +52,7 @@ public class BotTypeDefinitions
 
             if (!string.IsNullOrEmpty(json))
             {
-                var shared = JsonConvert.DeserializeObject<List<BotTypeInfo>>(json);
+                var shared = SAINJson.Deserialize<List<BotTypeInfo>>(json);
                 if (shared != null && shared.Count > 0)
                 {
                     return ToBotTypes(shared);

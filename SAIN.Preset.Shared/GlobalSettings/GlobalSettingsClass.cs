@@ -10,13 +10,23 @@ namespace SAIN.Preset.Shared.GlobalSettings;
 [DataContract]
 public class GlobalSettingsClass : SettingsGroupBase<GlobalSettingsClass>
 {
+    // SPT 5.0 port fix: every construction (each deserialized preset bundle) used to
+    // overwrite Instance. Now the loaded preset claims it by assigning Instance;
+    // until then, the last constructed object stands in, as before.
     [Hidden]
     [IgnoreDataMember]
-    public static GlobalSettingsClass Instance;
+    public static GlobalSettingsClass Instance
+    {
+        get { return _owner ?? _lastConstructed; }
+        set { _owner = value; }
+    }
+
+    private static GlobalSettingsClass _owner;
+    private static GlobalSettingsClass _lastConstructed;
 
     public GlobalSettingsClass()
     {
-        Instance = this;
+        _lastConstructed = this;
     }
 
     public override void Init()

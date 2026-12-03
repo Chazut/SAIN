@@ -1,6 +1,6 @@
 using System;
-using SPT.Common.Http;
-using SPT.Common.Utils;
+using SPTushonka.Common.Http;
+using SAIN.Helpers;
 
 namespace SAIN.Preset.Server;
 
@@ -30,7 +30,7 @@ public static class ServerConfigClient
                 return;
             }
 
-            var config = Json.Deserialize<ClientConfig>(json);
+            var config = SAINJson.Deserialize<ClientConfig>(json);
             if (config != null)
             {
                 ForcedPresetName = config.ForcedPresetName;

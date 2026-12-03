@@ -8,6 +8,10 @@ namespace SAIN.Components;
 
 public abstract class BotComponentBase : MonoBehaviour, IDisposable
 {
+    // SPT 5.0: injected IL2CPP type; Il2CppInterop builds the managed side through this constructor.
+    protected BotComponentBase(System.IntPtr pointer)
+        : base(pointer) { }
+
     public event Action OnDispose;
 
     public string ProfileId { get; private set; }

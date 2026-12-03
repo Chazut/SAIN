@@ -1,9 +1,9 @@
 ﻿using System.Reflection;
 using EFT.Ballistics;
 using HarmonyLib;
+using Il2CppSystems.Effects; // SPT 5.0: interop prefixes game namespaces that start with "System"
 using SAIN.Components;
-using SPT.Reflection.Patching;
-using Systems.Effects;
+using SPTushonka.Reflection.Patching;
 
 namespace SAIN.Patches.BotHearing;
 
