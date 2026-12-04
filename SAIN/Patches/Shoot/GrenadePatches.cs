@@ -78,6 +78,11 @@ public class DisableGrenadesPatch : ModulePatch
             return false;
         }
 
+        if (InSecuredContainer(grenades))
+        {
+            return false;
+        }
+
         if (SAINEnableClass.GetSAIN(grenades._owner, out BotComponent bot))
         {
             if (!bot.Info.FileSettings.Core.CanGrenade)
@@ -97,6 +102,38 @@ public class DisableGrenadesPatch : ModulePatch
             }
         }
         return true;
+    }
+
+    // SPT 5.0: the server's Partisan (bossPartisan) is the only bot that can carry a grenade in its secured container.
+    // The game's bot picks that grenade, but the throw then fails with "Couldn't throw grenade: Can't find container
+    // for item" (seen 2 in 157 raids, both Partisan). Don't start a throw with a grenade inside the secured container.
+    private static bool _securedLogged;
+
+    private static bool InSecuredContainer(BotGrenadeController grenades)
+    {
+        try
+        {
+            var grenade = grenades.grenade;
+            if (grenade == null)
+            {
+                return false;
+            }
+            var secured = grenades._owner?.GetPlayer?.Inventory?.Equipment?.GetSlot(EquipmentSlot.SecuredContainer)?.ContainedItem;
+            if (secured == null || !grenade.IsChildOf(secured))
+            {
+                return false;
+            }
+            if (!_securedLogged)
+            {
+                _securedLogged = true;
+                Logger.LogInfo($"Blocked a grenade throw from the secured container ({grenades._owner?.Profile?.Info?.Settings?.Role}); logged once per session");
+            }
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 }
 
