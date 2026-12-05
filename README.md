@@ -2,6 +2,9 @@
 
 A Bepinex plugin for Single-player Escape From Tarkov that replaces the combat AI of almost all NPCs.
 
+This is the port of SAIN 4.5.1 to SPT 5.0 (EFT 1.3.5, IL2CPP, BepInEx 6). It keeps SAIN's behavior. Everything that goes beyond the port is listed in [SPT5-PORT-CHANGES.md](SPT5-PORT-CHANGES.md).
+The README for the SPT 4.1 version is kept in [README-4.1.md](README-4.1.md).
+
 ## Major features
 
 - [Behavior and Decision System]: Bot decision trees replaced to immitate players with further depth and unpredictability.
@@ -9,12 +12,15 @@ A Bepinex plugin for Single-player Escape From Tarkov that replaces the combat A
 	- All it needs is a suitable navmesh, a coordinate to take cover from, and colliders. 
 	- No pre-placed cover positions are used. 
 - [Multi-threaded Bot Vision Raycasting]: Bot vision is replaced with a multi-threaded function to improve performance, update rate, and accuracy. 
+	- On 5.0 the raycast batches run on Unity's job system again, through the game's own `RaycastCommand.ScheduleBatch`.
 - [Advanced Bot Movement]: Bots can vault, lean around corners while peeking, strafe, stutter-sprint, and jump. 
 - [Bot Personality System]: Different personalities of bots are assigned based on the quality/cost of their equipment and random chance. 
 	- These personalities dramatically affect their behavior and available actions - such as intentionally ratting and hiding, or rushing as fast as they can.
-- [In-Game GUI with Live Updates]: Press F6 by default to open up SAIN's in-game GUI bot editor allowing you to customize almost any aspect of bot behavior for any bot type or personality.
-	- When a player hits "Save and Export" in the GUI. All changes to bots are sent and updated immedietly, unless otherwise specificied for certain options that require raid/game restart.
+- [Web Preset Editor with Live Updates]: Open the SPT server's web UI at `/sain/presets` to customize almost any aspect of bot behavior for any bot type or personality.
+	- The F6 in-game GUI is gone on 5.0, because IMGUI is mostly missing on this build. The web editor replaces it.
+	- Changes to bots are sent and updated immedietly, unless otherwise specificied for certain options that require raid/game restart.
 - [User Preset System]: All config options are tied to a "Preset" which can be shared and imported easily.
+	- Settings that do nothing on 5.0 are hidden in the editor, but kept in the preset, so presets stay compatible.
 - [Squad Coordination and Barks]: Groups of bots will intentionally coordinate to flank/suppress and yell out orders that reflect what they are thinking/doing. 
 - [Player Flashlight Detection]: Bots can see human player flashlights, giving them an estimated position when spotted. 
 	- Bots are affected by lights being shined in their eyes from close range, affecting their accuracy and vision.
@@ -34,15 +40,35 @@ A Bepinex plugin for Single-player Escape From Tarkov that replaces the combat A
 	- Such as bots rushing an enemy if they hear them healing.
 - [Bot Hearing Revamp]: Bots are much more nuanced in how they hear enemies, the distance a bot can hear things like footsteps is affected by their own health condition, movement, walls and obstacles between them, weather conditions.
 
+## SPT 5.0 Port
+- [New 1.3.5 Bot Types]: All 17 new bot types are known to SAIN.
+	- Sentries on Shoreline get SAIN's combat, squad, flash and avoid-threat layers, but no extract layer, because they hold a post. The `Vanilla Sentries` setting keeps them vanilla.
+	- Free Rogues on Lighthouse use the Rogues' preset and personalities.
+	- Black Division, vsRF, Wedge, Rashala and Scourge (with their guards) get presets.
+- [Combat Decision Hold]: Bots no longer flip between cover, search and retreat several times a second and spin on the spot.
+	- SeekCover, Search, ShiftCover and MoveToEngage are held for at least `Decision Hold Seconds` (section Combat, default 1.5, 0 = old behavior).
+	- A shootable enemy, a new target, reloading or running dry, grenades, healing and squad orders still switch at once.
+	- Retreat stays Retreat while a bot with an empty or reloading gun runs to cover.
+	- On Customs, decision changes per combat minute dropped from 35 to about 8-9.
+- [Grenade Avoidance]: A bot avoiding a grenade keeps avoiding it out to 23 meters, so it no longer steps in and out at the 18 meter edge until the blast.
+- [Friendly Sidestep]: A bot whose shot is blocked by a squadmate steps 2-3 meters sideways after 0.75 seconds. Setting `Sidestep When A Friend Blocks` (section Combat, on by default).
+- [Bug Fixes in Game Code]: 
+	- Weapon checks no longer get stuck in SAIN's patrol stance.
+	- One bot's error no longer stops every other bot's update for that frame.
+	- Bots despawned mid-raid no longer cause an error at raid end.
+	- Doors opened by code no longer throw an error and stay shut.
+	- Partisan no longer tries to throw a grenade from his secured container.
+- [Built-in Patch Notes]: The web UI's Updates page (`/sain/updates`) shows the port's own notes above upstream's releases.
+
 ## Requirements
-- [BigBrain](https://hub.sp-tarkov.com/files/file/1219-bigbrain/) by DrakiaXYZ
-- [Waypoints](https://hub.sp-tarkov.com/files/file/1119-waypoints-expanded-navmesh/) by DrakiaXYZ
+- [BigBrain](https://hub.sp-tarkov.com/files/file/1219-bigbrain/) by DrakiaXYZ (SPT 5.0 port)
+- Waypoints is not needed on 5.0. The SPT 5.0 port of it, ExpandedNavmesh, is recommended: it fills holes in the navmesh on several maps.
 
 ## Installation
 1. Confirm you have properly chosen the correct version of SAIN for the version of SPT you have installed. SAIN can only load for with the specific EFT version it was built for.
 2. Install Dependencies listed above.
-3. Extract zip file contents into your SPT install directory.
-4. Done! If SAIN is installed and working, you can open the GUI in the main menu. (F6 by default)
+3. Extract zip file contents into your SPT 5.0 install directory.
+4. Done! If SAIN is installed and working, you can open the preset editor in the SPT server's web UI at `/sain/presets`.
 
 ## Contributing
 SAIN is an open source project, and I welcome anyone who wants to redesign, tweak, or add any features in the codebase.
