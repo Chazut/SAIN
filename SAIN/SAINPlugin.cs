@@ -65,6 +65,12 @@ public class SAINPlugin : BasePlugin
 
     public static ESelfActionType ForceSelfDecision = ESelfActionType.None;
 
+    /// <summary>SPT 5.0 port addition: minimum seconds a soft combat decision is kept (0 = off).</summary>
+    public static float CombatDecisionHold = 1.5f;
+
+    /// <summary>SPT 5.0 port addition: sidestep while standing to shoot when a squadmate blocks the shot.</summary>
+    public static bool FriendlySidestep = true;
+
     public override void Load()
     {
         Log = base.Log;
@@ -94,6 +100,24 @@ public class SAINPlugin : BasePlugin
         {
             PatchHitLogger.Install(Log, typeof(SAINPlugin).Assembly);
         }
+
+        // SPT 5.0 port addition: stop combat decisions flipping every second (bots spinning on the spot).
+        CombatDecisionHold = Config
+            .Bind(
+                "Combat",
+                "Decision Hold Seconds",
+                1.5f,
+                "Keep a movement decision (seek cover, search, shift cover, move to engage) at least this long before re-deciding. Reloading, a visible enemy to shoot, grenades, healing and squad orders still switch at once. 0 = off (upstream behaviour)."
+            )
+            .Value;
+        FriendlySidestep = Config
+            .Bind(
+                "Combat",
+                "Sidestep When A Friend Blocks",
+                true,
+                "While standing to shoot, step sideways (away from the squadmate) when a squadmate has blocked the line of fire for most of a second."
+            )
+            .Value;
 
         BigBrainHandler.Init();
 

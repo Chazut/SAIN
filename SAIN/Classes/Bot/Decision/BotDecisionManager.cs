@@ -51,6 +51,7 @@ public class BotDecisionManager(SAINDecisionClass decisionClass) : BotSubClass<S
         {
             _nextGetDecisionTime = Time.time + DECISION_FREQUENCY;
             getDecision();
+            SAIN.Plugin.DecisionStats.Tick(Bot);
         }
     }
 
@@ -240,12 +241,26 @@ public class BotDecisionManager(SAINDecisionClass decisionClass) : BotSubClass<S
         }
         if (ContinueMoveToCover())
         {
-            SetDecisions(ECombatDecision.SeekCover, ESquadDecision.None, Bot.Decision.CurrentSelfDecision, enemy);
+            // SPT 5.0 port: a Retreat (no bullets or reloading) that is still running to cover stays Retreat. Relabelled
+            // SeekCover here, it went back to Retreat as soon as the run paused for a tick, and every change restarted
+            // the cover action: Retreat/SeekCover was the commonest decision flip on Customs.
+            ECombatDecision keep = CurrentCombatDecision == ECombatDecision.Retreat && GunDryOrReloading()
+                ? ECombatDecision.Retreat
+                : ECombatDecision.SeekCover;
+            SetDecisions(keep, ESquadDecision.None, Bot.Decision.CurrentSelfDecision, enemy);
             return;
         }
         if (BaseClass.SquadDecisions.GetDecision(out ESquadDecision squadDecision, enemy))
         {
             SetDecisions(ECombatDecision.None, squadDecision, ESelfActionType.None, enemy);
+            return;
+        }
+        if (ShallHoldDecision(enemy))
+        {
+            // Don't ask EnemyDecisions at all while holding: its checks have side effects keyed on a decision change
+            // (search counters, hold-ground and freeze timers), which would fire every tick if its answer were overridden.
+            SetDecisions(CurrentCombatDecision, ESquadDecision.None, ESelfActionType.None, enemy);
+            SAIN.Plugin.DecisionStats.Held();
             return;
         }
         if (BaseClass.EnemyDecisions.GetDecision(out ECombatDecision combatDecision, enemy, Bot.EnemyController.KnownEnemies))
@@ -254,6 +269,56 @@ public class BotDecisionManager(SAINDecisionClass decisionClass) : BotSubClass<S
             return;
         }
         SetDecisions(ECombatDecision.None, ESquadDecision.None, ESelfActionType.None, enemy);
+    }
+
+    /// <summary>
+    /// SPT 5.0 port addition (decision hold). Upstream re-decides every 0.1 s, and the movement decisions flip on small
+    /// changes: bots went SeekCover, Search, Retreat, SeekCover... every second and spun on the spot (seen on Customs,
+    /// and on 4.1 too). A movement decision is now kept for <see cref="SAINPlugin.CombatDecisionHold"/> seconds. Anything
+    /// urgent still switches at once: reloading or no ammo (Retreat), a visible enemy that can be shot, a new target,
+    /// and everything decided before this point (grenades, healing, reloads, squad orders, dogfights, melee).
+    /// </summary>
+    private bool ShallHoldDecision(Enemy enemy)
+    {
+        float hold = SAINPlugin.CombatDecisionHold;
+        if (hold <= 0f || TimeSinceChangeDecision >= hold)
+        {
+            return false;
+        }
+        switch (CurrentCombatDecision)
+        {
+            case ECombatDecision.SeekCover:
+            case ECombatDecision.Search:
+            case ECombatDecision.ShiftCover:
+            case ECombatDecision.MoveToEngage:
+                break;
+            default:
+                return false;
+        }
+        if (CurrentSquadDecision != ESquadDecision.None || CurrentSelfDecision != ESelfActionType.None)
+        {
+            return false;
+        }
+        if (enemy == null || enemy != _lastDecisionEnemy)
+        {
+            return false;
+        }
+        if (GunDryOrReloading())
+        {
+            return false;
+        }
+        if (enemy.IsVisible && enemy.CanShoot)
+        {
+            return false;
+        }
+        return true;
+    }
+
+    // The same test EnemyDecisions uses for Retreat.
+    private bool GunDryOrReloading()
+    {
+        var weaponManager = BotOwner.WeaponManager;
+        return weaponManager == null || !weaponManager.HaveBullets || weaponManager.Reload.Reloading;
     }
 
     private void SetDecisions(ECombatDecision solo, ESquadDecision squad, ESelfActionType self, Enemy enemy)
@@ -308,6 +373,7 @@ public class BotDecisionManager(SAINDecisionClass decisionClass) : BotSubClass<S
 
         if (newSoloDecision != CurrentCombatDecision)
         {
+            SAIN.Plugin.DecisionStats.SoloChange(Bot, CurrentCombatDecision, newSoloDecision);
             PreviousCombatDecision = CurrentCombatDecision;
             CurrentCombatDecision = newSoloDecision;
             newDecision = true;

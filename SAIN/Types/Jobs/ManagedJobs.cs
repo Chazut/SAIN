@@ -14,11 +14,10 @@ using UnityEngine;
 //   - NativeArray<T> is a plain managed array (Allocator is ignored, Dispose just drops it).
 //   - IJobFor.Schedule runs Execute(i) for every index right away, on the calling (main) thread.
 //   - JobHandle is always completed; Complete() does nothing.
-//   - ManagedRaycast.ScheduleBatch runs each RaycastCommand with Physics.Raycast right away (a real game method on
-//     this build, not an icall stub), filling the hit array like Unity's batch does (default hit = no collider).
-//
-// Results arrive in the same frame instead of the next one. Unity's native RaycastCommand.ScheduleBatch may work
-// through the interop and would be faster; it is unproven (see the port plan, section 6.1), so it isn't used yet.
+//   - ManagedRaycast.ScheduleBatch hands the commands to the game's own RaycastCommand.ScheduleBatch (worker threads,
+//     as on 4.1; see NativeRaycastBatch.cs). Its JobHandle completes and copies the hits back on Complete() or when
+//     IsCompleted is polled. If that path turns itself off, each RaycastCommand runs with Physics.Raycast right away
+//     on the main thread instead (ScheduleManaged), filling the hit array like Unity's batch does.
 namespace SAIN.ManagedJobs;
 
 public enum Allocator
@@ -70,6 +69,9 @@ public struct NativeArray<T> : IDisposable, IEnumerable<T>
     {
         get { return _array != null; }
     }
+
+    // The backing array itself (no copy), for NativeRaycastBatch.
+    internal readonly T[] Backing => _array;
 
     public readonly int Length
     {
@@ -132,12 +134,18 @@ public static class NativeArrayBuilder
 
 public struct JobHandle
 {
+    // Set only for a raycast batch running on Unity's job system (ManagedRaycast.ScheduleBatch); null = done.
+    internal NativeRaycastBatch Batch;
+
     public readonly bool IsCompleted
     {
-        get { return true; }
+        get { return Batch == null || Batch.Poll(); }
     }
 
-    public readonly void Complete() { }
+    public readonly void Complete()
+    {
+        Batch?.Finish();
+    }
 
     public static JobHandle CombineDependencies(JobHandle a, JobHandle b)
     {
@@ -179,15 +187,32 @@ public static class JobForExtensions
 public static class ManagedRaycast
 {
     /// <summary>
-    /// Stand-in for RaycastCommand.ScheduleBatch: one Physics.Raycast per command, now, on the main thread.
-    /// A miss leaves the default RaycastHit (collider == null), as Unity's batch does.
-    /// Only call from the main thread.
+    /// RaycastCommand.ScheduleBatch on Unity's job system (NativeRaycastBatch), or, if that is off, one Physics.Raycast
+    /// per command now. Either way a miss leaves the default RaycastHit (collider == null). Only call from the main thread.
     /// </summary>
     public static JobHandle ScheduleBatch(
         NativeArray<RaycastCommand> commands,
         NativeArray<RaycastHit> results,
         int minCommandsPerJob,
         JobHandle dependsOn = default
+    )
+    {
+        if (NativeRaycastBatch.Usable && commands.Length > 0)
+        {
+            var batch = NativeRaycastBatch.TrySchedule(commands, results, minCommandsPerJob);
+            if (batch != null)
+            {
+                return new JobHandle { Batch = batch };
+            }
+        }
+        return ScheduleManaged(commands, results, minCommandsPerJob);
+    }
+
+    /// <summary>The 5.0 port's first stand-in: one Physics.Raycast per command, now, on the main thread.</summary>
+    internal static JobHandle ScheduleManaged(
+        NativeArray<RaycastCommand> commands,
+        NativeArray<RaycastHit> results,
+        int minCommandsPerJob
     )
     {
         int count = Math.Min(commands.Length, results.Length);

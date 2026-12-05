@@ -163,6 +163,7 @@ public class SelfActionDecisionClass : BotBase
             botOwner.ShootData.EndShoot();
             reload.Reloading = true;
             _lastReloadTime = Time.time;
+            SAIN.Plugin.DecisionStats.SainReload(Bot);
             if (Magazine != null)
             {
                 reload.ReloadMagazine(Magazine);
@@ -335,6 +336,7 @@ public class SelfActionDecisionClass : BotBase
 
         if (timeSinceChange > 8f)
         {
+            SAIN.Plugin.DecisionStats.ReloadCancelled(Bot);
             Bot.SelfActions.BotCancelReload();
             return false;
         }
@@ -715,7 +717,12 @@ public class SelfActionDecisionClass : BotBase
             {
                 int currentAmmo = reload.BulletCount;
                 int maxAmmo = reload.MaxBulletCount;
-                ratio = (float)currentAmmo / maxAmmo;
+                // SPT 5.0 port: MaxBulletCountNoMagazinePatch returns 0 with the magazine out (vanilla threw there and the
+                // catch below kept the old ratio). n/0 would give NaN or infinity, and NaN reads as "reload now".
+                if (maxAmmo > 0)
+                {
+                    ratio = (float)currentAmmo / maxAmmo;
+                }
             }
         }
         catch

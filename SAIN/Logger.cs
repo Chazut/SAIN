@@ -24,6 +24,12 @@ internal static class Logger
 #endif
     }
 
+    /// <summary>Info line kept in Release builds (one-off startup facts only).</summary>
+    public static void LogAlways(object data)
+    {
+        Log(LogLevel.Info, data);
+    }
+
     public static void LogWarning(object data)
     {
         Log(LogLevel.Warning, data);

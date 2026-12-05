@@ -80,6 +80,13 @@ public class GrenadeReactionClass : BotSubClass<BotGrenadeManager>, IBotClass
     private const float GRENADE_REACT_DISTANCE = 18f;
 
     /// <summary>
+    /// SPT 5.0 port: a grenade already being avoided stays the danger until the bot is this far out. With one ring a
+    /// bot advancing on the thrower crossed 18 m, turned away, stepped back out and turned in again, every few ticks
+    /// until the blast (AvoidGrenade/MoveToEngage was the commonest decision flip on Customs).
+    /// </summary>
+    private const float GRENADE_RELEASE_DISTANCE = 23f;
+
+    /// <summary>
     /// Beyond this range, cover between the bot and the blast is enough to justify holding position.
     /// Closer than this a frag still reaches around most things, so the bot moves regardless.
     /// </summary>
@@ -134,7 +141,7 @@ public class GrenadeReactionClass : BotSubClass<BotGrenadeManager>, IBotClass
     private void UpdateDangerGrenade()
     {
         GrenadeTrackerClass closest = null;
-        float closestSqrDist = GRENADE_REACT_DISTANCE * GRENADE_REACT_DISTANCE;
+        float closestSqrDist = float.MaxValue;
         Vector3 botPosition = Bot.Position;
 
         foreach (var tracker in EnemyGrenadesList.Values)
@@ -144,7 +151,9 @@ public class GrenadeReactionClass : BotSubClass<BotGrenadeManager>, IBotClass
                 continue;
             }
             float sqrDist = (tracker.DangerPoint - botPosition).sqrMagnitude;
-            if (sqrDist < closestSqrDist)
+            // SPT 5.0 port: the grenade being avoided is let go only past GRENADE_RELEASE_DISTANCE
+            float range = tracker == DangerGrenade && Reaction != EGrenadeReaction.None ? GRENADE_RELEASE_DISTANCE : GRENADE_REACT_DISTANCE;
+            if (sqrDist < range * range && sqrDist < closestSqrDist)
             {
                 closestSqrDist = sqrDist;
                 closest = tracker;

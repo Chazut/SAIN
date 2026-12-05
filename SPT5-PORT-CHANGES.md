@@ -1,0 +1,192 @@
+# SAIN on SPT 5.0: changes beyond the port
+
+The SPT 5.0 port (IL2CPP, BepInEx 6, game 1.3.5) starts from upstream SAIN `2d1d9257` (4.5.1). It keeps SAIN's
+behaviour. This file lists what goes beyond making it build and run, so the changes can be carried over again when
+SAIN is re-ported or updated. Most sites carry an `SPT 5.0 port` comment in the source.
+
+## Behaviour changes and fixes
+
+### New 1.3.5 roles
+- 1.3.5 adds 17 `WildSpawnType` values (68–84). `ESainWildSpawnType` gains them with the game's numbers.
+- **Free Rogues** (`exUsecFree`, Lighthouse): `EBrain.ExUsecFree` added. They get the Rogue layers, and `ToESain()`
+  maps them to `exUsec`, so they use the Rogues' preset and personalities.
+- **Sentries** (`sentry`, Shoreline): `EBrain.Sentry` added. Sentries get SAIN's Avoid Threat, Flashed, Squad and
+  Combat layers, with no extract layer, because they hold a post. Vanilla `MarksmanEnemy` and the common combat
+  layers are removed while SAIN runs them. `MarksmanTarget` (sector watch) and `PatrolAssault` stay for time with no
+  enemy. New setting `Vanilla Sentries` keeps them vanilla.
+- Server `DefaultBotTypes` has presets for:
+  - Sentry (difficulty 0.66, Raider tier);
+  - Black Division, and the Black Division Raider (and its Season version);
+  - vsRF and vsRF Sniper;
+  - Wedge, Wedge (Labs) and its guard;
+  - Rashala (Black Division) and guard;
+  - Scourge and guard (Labs event).
+- `infectedScreamer`, `civilian`, `assaultTutorial` and `vsRFFight` are on the strict exclusion list.
+
+### Vanilla layer names and removal
+- 1.3.5 renamed vanilla layers with an `Extended` suffix (`AssaultHaveEnemyExtended`, `Simple Target Extended`,
+  `LootPatrolExtended`). SAIN's removal lists use the new names.
+- BigBrain's layer removal misses layers that 1.3.5 adds after `StandartBotBrain.Activate`. Without a fix, scavs
+  stayed in the vanilla fight layer. `Plugin/VanillaLayerPruner.cs` re-applies BigBrain's exclusions to each
+  active SAIN bot every 5 s.
+
+### Weapon checks stuck in patrol stance
+- A check-ammo or check-chamber started in SAIN's patrol stance (`MovementContext.SetPatrol(true)`) never ends:
+  the weapon animator loops with no exit while `Patrol=1`. After the first check, later ones timed out.
+- `ReadyForWeaponCheck()` drops the stance, waits 0.6 s, and holds it off while the check runs.
+  `MagazineCheckPatrolStancePatch` does the same for vanilla's idle magazine check.
+
+### Crash and error fixes in game code
+- `MaxBulletCountNoMagazinePatch`: vanilla `BotReload.MaxBulletCount` throws while the magazine is out. The
+  native throw skipped every bot after that one for the frame. The getter now returns 0 with no magazine.
+- `BotManagerComponent.ManualUpdate` wraps each bot's update in try/catch. One bot can't stop the others; each
+  failure kind is logged once.
+- `DespawnedPlayerCleanupPatch` (prefix on `Player.OnDestroy`): a bot despawned mid-raid (extraction) stayed in
+  `LocalGame._bots`/`_players`, so `BaseLocalGame.CleanUp` threw at raid end once per such bot. ORBIT carries the
+  same patch.
+- `DoorSoundPatch` (prefix on `Door.Interact`) read `InteractingPlayer.ProfileId` with no null check. A door opened
+  by code (no interacting player) threw, and the throw stopped the door from opening. ExpandedNavmesh's padlock doors
+  hit this. It now returns when there is no player.
+- Grenades: no throw is started with a grenade inside the secured container. Only Partisan can carry one there,
+  and the throw failed with an error. This is logged once per session.
+
+### Combat decision hold (new, 2026-12-04)
+- Upstream re-decides every 0.1 s. Its movement decisions flip on small changes, so bots went SeekCover, Search,
+  Retreat, SeekCover... about once a second and spun on the spot. Seen on Customs on 5.0, and on 4.1 too.
+- `BotDecisionManager.ShallHoldDecision` keeps SeekCover, Search, ShiftCover and MoveToEngage for at least
+  `Decision Hold Seconds` (BepInEx config, section Combat, default 1.5, 0 = upstream behaviour).
+- While a decision is held, `EnemyDecisions.GetDecision` isn't called at all. Its checks have side effects keyed on a
+  decision change (search counter, hold-ground and freeze timers).
+- Never held, so these still switch at once:
+  - reloading or out of ammo (Retreat);
+  - a visible enemy that can be shot;
+  - a new target;
+  - everything decided earlier in the tick: grenades, healing, reloads, squad orders, dogfight, melee, the Tagilla
+    hammer, zombies and running to cover.
+
+### Retreat stays Retreat while running to cover (new, 2026-12-04)
+- Retreat (no bullets, or reloading) runs to cover. On the next tick `ContinueMoveToCover()`, checked before the enemy
+  decisions, relabelled it SeekCover. When the run paused for a tick, the enemy decisions gave Retreat again. Both
+  run `SeekCoverAction`, but every decision change restarts the action.
+- Customs baseline: Retreat/SeekCover was the commonest flip (178 + 174 in 8 bot-minutes, from 12 reloads). One dry
+  scav flipped 235 times a minute.
+- `BotDecisionManager`: the continue-to-cover branch keeps Retreat while the gun is still dry or reloading. Once
+  it can shoot again, the branch gives SeekCover as upstream does.
+
+### Measured effect (Customs and Reserve, 12 min raids, 2026-12-04)
+| Build | Solo decision changes per combat minute | Changes left within 1 s |
+|---|---|---|
+| Upstream behaviour (hold 0, no fixes) | 35.3 (Customs) | 78% |
+| Decision hold only | 18.8 (Customs) | not measured |
+| Hold + Retreat keep + grenade ring | 9.4 and 7.9 (Customs), 12.5 (Reserve) | 28–36% |
+
+One raid per row, so the counts are noisy; the upstream row includes one dry scav flipping 235 times a minute.
+
+### Grenade avoid release ring (new, 2026-12-04)
+- A grenade within 18 m starts AvoidGrenade; past 18 m it ended. A bot advancing on the thrower crossed the ring,
+  turned away, stepped back out and turned in again until the blast. AvoidGrenade/MoveToEngage was the second
+  commonest flip with the hold on (71 + 66 in 37 bot-minutes).
+- `GrenadeReactionClass`: a grenade being avoided stays the danger out to 23 m (`GRENADE_RELEASE_DISTANCE`).
+
+### Friendly sidestep (new, 2026-12-04)
+- A squadmate in the line of fire stops the shot (SAIN's friendly-fire check, or COMET's S08 when COMET runs). But
+  nothing moved the bot, so it stood blocked.
+- `StandAndShootAction`: after the block lasts 0.75 s, the bot steps 2 m (else 3 m) sideways, away from the squadmate
+  nearest the line of fire. If that side has no room, it tries the other side. There is a 2.5 s cooldown and at most
+  2 steps per action.
+- BepInEx config `Sidestep When A Friend Blocks` (section Combat, default on).
+
+### Ammo ratio with the magazine out
+- `MaxBulletCountNoMagazinePatch` returns 0 with no magazine, where vanilla threw and SAIN's catch kept the old ratio.
+- `SelfActionDecisionClass.getAmmoRatio` now keeps the old ratio when the max is 0. The division gave NaN, and NaN
+  read as "reload now".
+
+### Bot weight
+- Upstream installs its own `Deferred<float>` weight function on the inventory. On IL2CPP that crashed the game.
+- Bots keep vanilla weight. `BotWeightManagement` polls `Inventory.TotalWeight` once a second per active bot and
+  calls `Physical.MarkWeightAsDirty()`, so `BOT_INERTIA_TOGGLE` still works.
+
+### Presets
+- `GlobalSettingsClass`'s constructor set `Instance = this`, so every preset bundle read from JSON replaced the live
+  settings. Fixed in `SAIN.Preset.Shared` (`GlobalSettingsClass.cs`, `SAINPresetClass.cs`). COMET depends on this.
+- Settings that do nothing on 5.0 are `[Hidden]` in the web preset editor. They are kept in the JSON, so presets stay
+  compatible: the whole `Debug.Gizmos` section, `Steering.PathVisionMinCommandsPerJob` and
+  `Debug.TestGrenadeThrow`.
+
+## Patches moved to new targets
+
+1.3.5 inlines or empties many methods SAIN patched. These hooks moved to live targets with the same effect:
+
+| Patch | 4.1 target | 5.0 target |
+|---|---|---|
+| `VisionDistancePatch` | `EnemyInfo.GetAdditionalSensorDistance` | `EnemyPartVision.CalculatePartVisibility` (`ref addSensorDistance`) |
+| `BotMoverManualFixedUpdatePatch` | `BotMover.ManualFixedUpdate` | `BotMover.MovePlayer` |
+| `GlobalShootSettingsPatch`, `GlobalLookSettingsPatch` | settings getters | `BotSettingsComponents.Create` |
+| `DisableLookUpdatePatch` | `LookSensor` update | `AITaskManager.RegisterRegularTask` |
+| `BotTalkManualUpdatePatch` | `BotTalk.ManualUpdate` | `BotTalk.SayFromQuery` |
+| `AimOffsetPatch` | aim offset | `BotAimingData.CheckDistAndRecalc` |
+| `DisableGrenadesPatch` | grenade update | `DoThrow`, plus `DisableGrenadesPatch2` on `CanThrowGrenade` |
+| `RegisterShotPatch` | `FirearmController.RegisterShot` (empty on 1.3.5) | `BallisticsCalculator.CreateShot` |
+| `SetEnvironmentPatch` | empty method | `EnvironmentManager.SetTriggerForPlayer` |
+| knife, grenade, quick-use | `SetInHands` overloads | `Player.Proceed` overloads |
+| `DoorBreachSoundPatch` | breach sound | `MovementContext.OnBreach` |
+| `RemoveSkillIssueController` | miss controller | `BotEnemiesMissController.ShouldApplyDamage` |
+| `AimSoundPatch` | `FirearmController.PlayAimingSound` (inlined) | `IsAiming` setter |
+
+Removed: `HaveSeenEnemyPatch`, `CanBeSnappedPatch` (folded constant getter) and
+`SetInHands_Weapon_Stationary_Patch` (covered by `Proceed_Weapon_Patch`).
+
+## How some features work differently on 5.0
+
+- **Shared native code.** IL2CPP folds identical methods into one body; patching one patches all of them.
+  `SAINPlugin.EnablePatches` skips any target whose code is shared. `[SharedCodeSafe(n)]` with `NativeClass.Is<T>`
+  allows a few lightly folded targets (`StopRequestExecutePatch`, `BotAimSteerPatch`, `SoundClipNameCheckerPatch`).
+  Config: `Skip Shared-Code Targets` (on), `Disabled Patches`.
+- **NavMesh.Raycast** is a missing icall. `Helpers/NavMeshCompat.Raycast` stands in for it with a
+  `SamplePosition` walk; it's an approximation. `GetCornersNonAlloc` uses the real `path.corners`.
+- **Unity Jobs** (vision, enemy places, flashlights, player ticks) run through a managed shim
+  (`Types/Jobs/ManagedJobs.cs`) that casts all commands at once.
+- **Physics NonAlloc buffers** are IL2CPP arrays: a managed array is copied in and the hits are lost. Fixed in
+  the cover finder and the friendly-fire check.
+- **The F6 in-game editor and debug drawing are gone.** IMGUI is mostly missing on this build. The web editor is
+  the editing path. The editor sources stay in the tree, left out of the build.
+- **Bot lookups in patches go by native pointer** (`SAINEnableClass.GetSAIN`, `RegisterBot`/`UnregisterBot`), not by
+  `ProfileId` string, so hot patches don't marshal strings. `VisionDistancePatch` caches per frame.
+
+## Diagnostics added (off for normal play)
+
+- `Log Patch Hits` (`Plugin/PatchHitLogger.cs`): logs the first real call of each patched method.
+- `Write Native Map`: writes `BepInEx/SAIN-native-map.txt` (RVA to method) to name native crash callers.
+- `Plugin/DecisionStats.cs`, on while `BepInEx/config/SAIN.decisionstats.txt` exists. Every 60 s it logs a
+  `[SAIN stats]` line:
+  - solo decision changes per combat minute, and the commonest changes;
+  - decisions left within 1 s (flips), and how many of those were AvoidGrenade;
+  - reloads: started, by SAIN, refilled or not, cancelled (once per reload), and their length. A reload swaps the
+    magazine in the tick it starts, so the start count is the previous tick's. Before that change, most "gained
+    none" reloads were this artifact (start and end both a full magazine). The first 15 are logged in detail;
+  - seconds with a friend in the line of fire, and sidesteps;
+  - the bots with the most churn.
+
+## Raycast batches back on Unity's job system (performance, 2026-12-04)
+
+- The first port ran every SAIN raycast batch (vision line of sight, enemy path visibility, enemy places, flashlight,
+  random visible points) as one `Physics.Raycast` interop call per command on the main thread (`ManagedJobs.cs`).
+  4.1 SAIN schedules them with `RaycastCommand.ScheduleBatch` on worker threads.
+- `Types/Jobs/NativeRaycastBatch.cs` does that again: it copies the commands into unmanaged memory, wraps it with the
+  interop's `NativeArray<T>(void* buffer, int length, Allocator)` field constructor (no IL2CPP allocation), and calls
+  the game's own `RaycastCommand.ScheduleBatch`. `JobHandle.Complete()` (or a poll of `IsCompleted`) completes the
+  job and copies the hits back. Callers are unchanged; results arrive when the caller completes, as on 4.1.
+- Safeguards: it turns itself off for the session (back to the main-thread path, with a warning) if the IL2CPP and
+  managed struct sizes differ, if its first batch disagrees with `Physics.Raycast` on any unit ray, or on any
+  exception. A batch nobody completes is finished after 120 frames so its memory is freed.
+- Measured (Interchange, 15 min, about 40 bots, SAIN profiler on): SAIN main-thread time 5.17 → 3.18 ms/frame;
+  `EnemyVisionJob` 2.6 ms → 0.36 ms per run; frame time p50 15.4 → 13.5 ms, p99 39.4 → 35.2 ms; 0 errors.
+- No behaviour change: same commands, same hits, same timing as 4.1 SAIN.
+
+## Built-in patch notes (2026-12-05)
+
+- The version stays 5.0.0 until the user decides otherwise (nothing is released yet).
+- The web UI's Updates page (`/sain/updates`) lists upstream's GitHub releases, which stop at 4.x. The port's own
+  notes are in `SAINServerMod/Web/Updates/LocalReleaseNotes.cs`. They ship in the DLL and always show above the feed,
+  online or not. Add an entry there for each new port version. The "update available" banner still compares against
+  upstream's newest stable release (4.x), so it stays off.
