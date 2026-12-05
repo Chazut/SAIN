@@ -7,7 +7,7 @@ SAIN is re-ported or updated. Most sites carry an `SPT 5.0 port` comment in the 
 ## Behaviour changes and fixes
 
 ### New 1.3.5 roles
-- 1.3.5 adds 17 `WildSpawnType` values (68–84). `ESainWildSpawnType` gains them with the game's numbers.
+- 1.3.5 adds 18 `WildSpawnType` values (68–85). `ESainWildSpawnType` gains them with the game's numbers.
 - **Free Rogues** (`exUsecFree`, Lighthouse): `EBrain.ExUsecFree` added. They get the Rogue layers, and `ToESain()`
   maps them to `exUsec`, so they use the Rogues' preset and personalities.
 - **Sentries** (`sentry`, Shoreline): `EBrain.Sentry` added. Sentries get SAIN's Avoid Threat, Flashed, Squad and

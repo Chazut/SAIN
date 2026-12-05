@@ -41,7 +41,7 @@ The README for the SPT 4.1 version is kept in [README-4.1.md](README-4.1.md).
 - [Bot Hearing Revamp]: Bots are much more nuanced in how they hear enemies, the distance a bot can hear things like footsteps is affected by their own health condition, movement, walls and obstacles between them, weather conditions.
 
 ## SPT 5.0 Port
-- [New 1.3.5 Bot Types]: All 17 new bot types are known to SAIN.
+- [New 1.3.5 Bot Types]: All 18 new bot types are known to SAIN.
 	- Sentries on Shoreline get SAIN's combat, squad, flash and avoid-threat layers, but no extract layer, because they hold a post. The `Vanilla Sentries` setting keeps them vanilla.
 	- Free Rogues on Lighthouse use the Rogues' preset and personalities.
 	- Black Division, vsRF, Wedge, Rashala and Scourge (with their guards) get presets.
