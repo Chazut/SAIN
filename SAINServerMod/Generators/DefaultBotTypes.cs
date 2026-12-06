@@ -92,31 +92,46 @@ public static class DefaultBotTypes
             new("Santa Claus", ESainWildSpawnType.gifter, 1f, "Bosses", "Event boss, he will jingle your bells if you try to kill him"),
 
             // SPT 5.0 (Tarkov 1.3.5): roles added since 4.1. Values are the game's WildSpawnType numbers.
-            new("Sentry", ESainWildSpawnType.sentry, 0.66f, "Other", "Posted marksman guards added in Tarkov 1.3, found on Shoreline"),
-            new("Black Division", ESainWildSpawnType.blackDivision, 0.75f, "Other", "Black Division operators"),
-            new("Black Division Raider", ESainWildSpawnType.pmcBotBlackDiv, 0.75f, "Other", "Black Division raiders"),
+            new("RUAF Sentry", ESainWildSpawnType.sentry, 0.66f, "Other", "Russian Armed Forces soldiers on guard posts, alone in the Shoreline gate towers (role sentry)"),
+            // Default strength (2026-12-06) from a stat score of each role's hard-difficulty game settings and HP against PMCs,
+            // scaled so the Goons sit at 1.0: Wedge, his guards and the Scourge 1.2; Black Division leader, guards and
+            // raiders and operators 1.0 (the 4.1 Black Division mod used 1.0 for all its roles); RUAF 0.85. Their gear (class 5 armor, high-pen ammo) is on top.
+            new("Black Division", ESainWildSpawnType.blackDivision, 1f, "Other", "Black Division operators, in squads on Terminal (role blackDivision)"),
+            new("Black Division Raider", ESainWildSpawnType.pmcBotBlackDiv, 1f, "Other", "Black Division raiders on Icebreaker and Labs (role pmcBotBlackDiv)"),
             new(
                 "Black Division Raider (Season)",
                 ESainWildSpawnType.pmcBotBlackDivSeason,
-                0.75f,
+                1f,
                 "Other",
-                "Black Division raiders of the seasonal event"
+                "Black Division raiders of the seasonal event (role pmcBotBlackDivSeason)"
             ),
-            new("vsRF", ESainWildSpawnType.vsRF, 0.75f, "Other", "Russian Armed Forces soldiers"),
-            new("vsRF Sniper", ESainWildSpawnType.vsRFSniper, 0.75f, "Other", "Russian Armed Forces snipers"),
-            new("Wedge", ESainWildSpawnType.bossWedge, 0.75f, "Bosses", "Black Division boss"),
-            new("Wedge (Labs)", ESainWildSpawnType.bossWedgeLab, 0.75f, "Bosses", "Black Division boss on Labs"),
-            new("Wedge Guard (Labs)", ESainWildSpawnType.followerWedgeLab, 0.55f, "Followers", "Black Division boss follower on Labs"),
-            new("Rashala (Black Division)", ESainWildSpawnType.bossBullyBlackDiv, 0.75f, "Bosses", "Customs boss, Black Division variant"),
+            new("RUAF Soldier", ESainWildSpawnType.vsRF, 0.85f, "Other", "Russian Armed Forces soldiers, in squads on Terminal (role vsRF)"),
+            new("RUAF Sniper", ESainWildSpawnType.vsRFSniper, 0.85f, "Other", "Russian Armed Forces snipers on rooftops, Terminal (role vsRFSniper)"),
+            new("Wedge", ESainWildSpawnType.bossWedge, 1.2f, "Bosses", "Black Division boss on Icebreaker (role bossWedge)"),
+            new("Wedge (Labs)", ESainWildSpawnType.bossWedgeLab, 1.2f, "Bosses", "Black Division boss on Labs (role bossWedgeLab)"),
+            new("Wedge Guard (Labs)", ESainWildSpawnType.followerWedgeLab, 1.2f, "Followers", "Wedge's Black Division guards on Labs (role followerWedgeLab)"),
             new(
-                "Rashala Guard (Black Division)",
-                ESainWildSpawnType.followerBullyBlackDiv,
-                0.55f,
-                "Followers",
-                "Customs boss follower, Black Division variant"
+                "Black Division Squad Leader",
+                ESainWildSpawnType.bossBullyBlackDiv,
+                1f,
+                "Bosses",
+                "Black Division squad leader with 2-4 guards on Icebreaker (role bossBullyBlackDiv)"
             ),
-            new("Scourge (Labs event)", ESainWildSpawnType.bossScourgeEventLab, 0.75f, "Bosses", "Labs event boss"),
-            new("Scourge Guard (Labs event)", ESainWildSpawnType.followerScourgeEventLab, 0.55f, "Followers", "Labs event boss follower"),
+            new(
+                "Black Division Squad Guard",
+                ESainWildSpawnType.followerBullyBlackDiv,
+                1f,
+                "Followers",
+                "Guards of the Black Division squad leader (role followerBullyBlackDiv)"
+            ),
+            new("Scourge (Labs event)", ESainWildSpawnType.bossScourgeEventLab, 1.2f, "Bosses", "Labs event boss (role bossScourgeEventLab)"),
+            new(
+                "Scourge Guard (Labs event)",
+                ESainWildSpawnType.followerScourgeEventLab,
+                1.15f,
+                "Followers",
+                "Labs event boss follower (role followerScourgeEventLab)"
+            ),
         ];
     }
 

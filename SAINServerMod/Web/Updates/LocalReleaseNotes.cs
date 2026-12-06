@@ -22,7 +22,8 @@ public static class LocalReleaseNotes
                 ## SAIN 5.0.0
 
                 - Updated to SPT 5.0
-                - Added presets for the new bot types (Sentries, Black Division, vsRF, Wedge, Scourge and the Free Rogues)
+                - Added presets for the new bot types (Sentries, Black Division, RUAF, Wedge, Scourge and the Free Rogues)
+                - Black Division, RUAF, Wedge and Scourge now fight with SAIN (Vanilla Black Division, Vanilla RUAF and Vanilla Wedge keep them vanilla)
                 - Bots now hold a movement decision for at least 1.5 seconds instead of flipping every tick (Decision Hold Seconds, 0 turns it off)
                 - Bots now step sideways when a squadmate blocks their shot (Sidestep When A Friend Blocks)
                 - Fixed bots spinning on the spot while reloading or out of ammo

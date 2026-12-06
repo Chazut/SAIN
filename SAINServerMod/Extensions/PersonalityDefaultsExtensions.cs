@@ -503,12 +503,27 @@ internal static class PersonalityDefaultsExtensions
         }
     }
 
-    /// <summary>Every bot type except the AI raider variants (Rogue, Raider, Bloodhound), which never get the timid personalities.</summary>
+    /// <summary>Every bot type except the AI raider variants (Rogue, Raider, Bloodhound), which never get the timid personalities.
+    /// SPT 5.0: the Tarkov 1.3 soldier roles (free Rogues, RUAF, Black Division, Wedge, Scourge) are trained troops too.</summary>
     private static void AddAllExceptRaiders(this List<ESainWildSpawnType> allowedTypes)
     {
         allowedTypes.AddAllBotTypes();
         allowedTypes.Remove(ESainWildSpawnType.arenaFighter);
         allowedTypes.Remove(ESainWildSpawnType.exUsec);
         allowedTypes.Remove(ESainWildSpawnType.pmcBot);
+        allowedTypes.Remove(ESainWildSpawnType.exUsecFree);
+        allowedTypes.Remove(ESainWildSpawnType.sentry);
+        allowedTypes.Remove(ESainWildSpawnType.vsRF);
+        allowedTypes.Remove(ESainWildSpawnType.vsRFSniper);
+        allowedTypes.Remove(ESainWildSpawnType.blackDivision);
+        allowedTypes.Remove(ESainWildSpawnType.pmcBotBlackDiv);
+        allowedTypes.Remove(ESainWildSpawnType.pmcBotBlackDivSeason);
+        allowedTypes.Remove(ESainWildSpawnType.bossBullyBlackDiv);
+        allowedTypes.Remove(ESainWildSpawnType.followerBullyBlackDiv);
+        allowedTypes.Remove(ESainWildSpawnType.bossWedge);
+        allowedTypes.Remove(ESainWildSpawnType.bossWedgeLab);
+        allowedTypes.Remove(ESainWildSpawnType.followerWedgeLab);
+        allowedTypes.Remove(ESainWildSpawnType.bossScourgeEventLab);
+        allowedTypes.Remove(ESainWildSpawnType.followerScourgeEventLab);
     }
 }

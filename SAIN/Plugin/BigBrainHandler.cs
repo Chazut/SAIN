@@ -139,6 +139,9 @@ public static class BigBrainHandler
             AddCustomLayersToLabyrinthBots();
             AddCustomLayersToCultists();
             AddCustomLayersToSpecialBots();
+            AddCustomLayersToBrains(GetBrainList(AIBrains.BlackDivision), false);
+            AddCustomLayersToBrains(GetBrainList(AIBrains.RUAF), false);
+            AddCustomLayersToBrains(GetBrainList(AIBrains.Wedge), false);
 
             ToggleVanillaLayersForPMCs(false);
             ToggleVanillaLayersForAllBots();
@@ -193,6 +196,71 @@ public static class BigBrainHandler
             ToggleVanillaLayersForLaybrinthBots(VanillaBotSettings.VanillaLabyrinthBots);
             ToggleVanillaLayersForCultists(VanillaBotSettings.VanillaCultists);
             ToggleVanillaLayersForSpecialBots(VanillaBotSettings.VanillaSpecialBots);
+            ToggleVanillaLayersForBlackDivision(VanillaBotSettings.VanillaBlackDivision);
+            ToggleVanillaLayersForRUAF(VanillaBotSettings.VanillaRUAF);
+            ToggleVanillaLayersForWedge(VanillaBotSettings.VanillaWedge);
+        }
+
+        // SPT 5.0 (game 1.3.5) roles. Layer names read in game (RaidTest brain probe, Customs, 2026-12-06). SAIN takes the
+        // fights; the vanilla patrol, area-defence patrol, stay-at-position, dead-body and avoid-danger layers stay for
+        // when there's no enemy. No extract layer: these roles hold their area.
+        public static void ToggleVanillaLayersForBlackDivision(bool useVanillaLayers)
+        {
+            List<string> brainList = GetBrainList(AIBrains.BlackDivision);
+
+            List<string> LayersToToggle =
+            [
+                "BDfght", // BlackDivisionFight
+                "BDass", // BlackDivisionAssault
+                "BDAtSup", // BlackDivisionSuppressAssault
+                "BDflnk", // BlackDivisionFlank
+                "BDHide", // BlackDivisionHide
+                "BDdef", // BlackDivisionDefence
+                "Enemy Building", // BlackDivisionControlBuildingLayer
+                "AssaultEnemyFar", // Raider layer, in case the BD raider brain has it
+                "Bully Layer", // BossBullyLayer, used by the Black Division squad leader
+                "Follower bully", // FollowerBullyProtectLayer, used by his guards
+                .. _commonVanillaLayersToRemove,
+            ];
+
+            ToggleVanillaLayers(brainList, LayersToToggle, useVanillaLayers);
+        }
+
+        public static void ToggleVanillaLayersForRUAF(bool useVanillaLayers)
+        {
+            List<string> brainList = GetBrainList(AIBrains.RUAF);
+
+            List<string> LayersToToggle =
+            [
+                "VSRFfght", // VSRFAssault
+                "VSRFTrg", // VSRFTargetLayer
+                "VSdef", // VSRFDefence
+                "MarksmanEnemy", // used by the RUAF sniper brain; its sector watch (PatrolAssault) stays
+                .. _commonVanillaLayersToRemove,
+            ];
+
+            ToggleVanillaLayers(brainList, LayersToToggle, useVanillaLayers);
+        }
+
+        public static void ToggleVanillaLayersForWedge(bool useVanillaLayers)
+        {
+            List<string> brainList = GetBrainList(AIBrains.Wedge);
+
+            List<string> LayersToToggle =
+            [
+                "wedgeFR", // WedgeFightRequest
+                "wedgeAmbush", // BossWedgeAmbush
+                "WedgeFar", // WedgeFarDist
+                "WedgeMid", // WedgeMidDist
+                "WedgeClose", // WedgeCloseDist
+                "WdgTarget", // WedgeTargetLayer
+                "VSRFTrg", // VSRFTargetLayer, used by the Labs Wedge brain
+                "WedgeGr", // WedgeGrenadeLayer: SAIN throws its own grenades
+                .. _commonVanillaLayersToRemove,
+                .. _commonVanillaBossAndFollowerLayersToRemove,
+            ];
+
+            ToggleVanillaLayers(brainList, LayersToToggle, useVanillaLayers);
         }
 
         public static void ToggleVanillaLayersForScavs(bool useVanillaLayers)

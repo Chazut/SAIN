@@ -224,6 +224,9 @@ public static class SAINEnableClass
             || ExcludeRaiders(wildSpawnType)
             || ExcludeBloodHounds(wildSpawnType)
             || ExcludeSentries(wildSpawnType)
+            || (SAINEnabled.VanillaBlackDivision && WildSpawn.IsBlackDivision(wildSpawnType))
+            || (SAINEnabled.VanillaRUAF && WildSpawn.IsRUAF(wildSpawnType))
+            || (SAINEnabled.VanillaWedge && WildSpawn.IsWedge(wildSpawnType))
             || ExcludeLabyrinthBots(wildSpawnType)
             || ExcludeSpecialBots(wildSpawnType);
     }

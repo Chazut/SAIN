@@ -77,6 +77,42 @@ internal static class EnumValues
             WildSpawnType.tagillaHelperAgro,
         ];
 
+        public static bool IsBlackDivision(WildSpawnType type)
+        {
+            return BlackDivision.Contains(type);
+        }
+
+        public static bool IsRUAF(WildSpawnType type)
+        {
+            return RUAF.Contains(type);
+        }
+
+        public static bool IsWedge(WildSpawnType type)
+        {
+            return Wedge.Contains(type);
+        }
+
+        // SPT 5.0 (game 1.3.5) roles, grouped for the Vanilla toggles.
+        public static WildSpawnType[] BlackDivision =
+        [
+            WildSpawnType.blackDivision,
+            WildSpawnType.pmcBotBlackDiv,
+            WildSpawnType.pmcBotBlackDivSeason,
+            WildSpawnType.bossBullyBlackDiv,
+            WildSpawnType.followerBullyBlackDiv,
+        ];
+
+        public static WildSpawnType[] RUAF = [WildSpawnType.vsRF, WildSpawnType.vsRFSniper];
+
+        public static WildSpawnType[] Wedge =
+        [
+            WildSpawnType.bossWedge,
+            WildSpawnType.bossWedgeLab,
+            WildSpawnType.followerWedgeLab,
+            WildSpawnType.bossScourgeEventLab,
+            WildSpawnType.followerScourgeEventLab,
+        ];
+
         public static WildSpawnType[] SpecialBots = [WildSpawnType.crazyAssaultEvent, WildSpawnType.gifter];
 
         public static List<WildSpawnType> Bosses;

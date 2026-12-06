@@ -14,14 +14,41 @@ SAIN is re-ported or updated. Most sites carry an `SPT 5.0 port` comment in the 
   Combat layers, with no extract layer, because they hold a post. Vanilla `MarksmanEnemy` and the common combat
   layers are removed while SAIN runs them. `MarksmanTarget` (sector watch) and `PatrolAssault` stay for time with no
   enemy. New setting `Vanilla Sentries` keeps them vanilla.
-- Server `DefaultBotTypes` has presets for:
-  - Sentry (difficulty 0.66, Raider tier);
-  - Black Division, and the Black Division Raider (and its Season version);
-  - vsRF and vsRF Sniper;
-  - Wedge, Wedge (Labs) and its guard;
-  - Rashala (Black Division) and guard;
-  - Scourge and guard (Labs event).
+- **Black Division, RUAF and Wedge** (2026-12-06): their brains, read in game from `Brain.BaseBrain.ShortName()`
+  (RaidTest brain probe, forced spawns on Customs), are added to `EBrain`: `BlackDiv`, `PmcBotBlackDiv`,
+  `BossBullyBlackDiv`, `FollowerBullyBlackDiv`, `VSRF`, `VSRFSnipe`, `Wedge`, `WedgeLab` (bossWedgeLab and
+  followerWedgeLab share it). Groups `AIBrains.BlackDivision`, `RUAF`, `Wedge` get SAIN's Avoid Threat, Flashed, Squad
+  and Combat layers, with no extract layer (they hold their area).
+  - Vanilla fight layers removed while SAIN runs them: Black Division `BDfght`, `BDass`, `BDAtSup`, `BDflnk`, `BDHide`,
+    `BDdef`, `Enemy Building`, `Bully Layer`, `Follower bully`; RUAF `VSRFfght`, `VSRFTrg`, `VSdef`, `MarksmanEnemy`;
+    Wedge `wedgeFR`, `wedgeAmbush`, `WedgeFar`, `WedgeMid`, `WedgeClose`, `WdgTarget`, `VSRFTrg`, `WedgeGr`; plus the
+    common lists. Their patrol, area-defence patrol, stay-at-position, dead-body and avoid-danger layers stay.
+  - New settings `Vanilla Black Division`, `Vanilla RUAF`, `Vanilla Wedge` (Wedge includes the Scourge) keep them vanilla.
+  - Proven in two forced-spawn Customs raids: every role that met an enemy ran a SAIN layer in 100% of those samples
+    (RaidCheck PASS). `pmcBotBlackDivSeason` has no server bot file, so it can't spawn.
+- **Scourge (2026-12-06)**: `bossScourgeEventLab` and `followerScourgeEventLab` use the `WedgeLab` brain
+  (`BossWedgeLabLayersStrategy`), so the Wedge wiring above already gives them SAIN's layers. Proven in a forced Labs
+  raid: with an enemy the boss was on SAIN layers in 100% of samples (Combat 32%, Avoid Threat 67%), the guards also
+  100% (Combat 73%, Avoid Threat 20%, Squad 5%); RaidCheck PASS. Stock SPT only spawns the Scourge during its event
+  (16-20 October), and SPT 5.0 BE currently fails to generate it (missing `eventBotMapping` entries; reported to
+  SPT). That fix is not in SAIN: it is a separate server mod (ScourgeFix), used for the test raid.
+  - Rat, Timmy and Coward personalities are not given to free Rogues, sentries, RUAF, Black Division, Wedge or the
+    Scourge (same as Raiders and Rogues).
+- Server `DefaultBotTypes` presets for the new roles. Their aim, vision, hearing and scatter values are the game's own
+  per-role difficulty files (the generator copies them from the server bot database); `DifficultyModifier` adds:
+  - RUAF Sentry 0.66 (Raider tier); RUAF Soldier and RUAF Sniper 0.85;
+  - Black Division, Black Division Raider (and Season), Black Division Squad Leader and Squad Guard 1.0 (Goon level;
+    the 4.1 community Black Division mod also registered all its roles at 1.0);
+  - Wedge, Wedge (Labs) and Wedge Guard (Labs) 1.2; Scourge 1.2, Scourge Guard 1.15.
+  - The modifier only scales recoil control, grenade notice and reaction, and grenade throw skill. The values come from
+    a stat score of each role's hard-difficulty game settings and HP against PMCs.
+  - Display names: `bossBullyBlackDiv` is a Black Division squad leader on Icebreaker (Black Division callsigns and
+    voices), not Reshala, so it is "Black Division Squad Leader" / "Squad Guard". `vsRF`/`vsRFSniper`/`sentry` are
+    shown as RUAF Soldier / Sniper / Sentry. Display names only; the enum keeps the game's names.
+  - Game values SAIN has no setting for (`MISS_ON_START`, `XZ_COEF`, smoke and flash gain-sight, flash resistance)
+    stay as the game file sets them. SAIN still sets enemy forget time from its own search time.
 - `infectedScreamer`, `civilian`, `assaultTutorial` and `vsRFFight` are on the strict exclusion list.
+- Saved custom presets keep their stored per-type values; new defaults reach new and default presets only.
 
 ### Vanilla layer names and removal
 - 1.3.5 renamed vanilla layers with an `Extended` suffix (`AssaultHaveEnemyExtended`, `Simple Target Extended`,
@@ -48,7 +75,9 @@ SAIN is re-ported or updated. Most sites carry an `SPT 5.0 port` comment in the 
   by code (no interacting player) threw, and the throw stopped the door from opening. ExpandedNavmesh's padlock doors
   hit this. It now returns when there is no player.
 - Grenades: no throw is started with a grenade inside the secured container. Only Partisan can carry one there,
-  and the throw failed with an error. This is logged once per session.
+  and the throw failed with an error. This is logged once per session. Since 2026-12-06 the pick itself is dropped
+  (`BotGrenadeController.grenade = null` after `CheckGrenade` and `SetThrowParams`): blocking `DoThrow` and
+  `CanThrowGrenade` alone still let two failed throws through in a Customs raid.
 
 ### Combat decision hold (new, 2026-12-04)
 - Upstream re-decides every 0.1 s. Its movement decisions flip on small changes, so bots went SeekCover, Search,

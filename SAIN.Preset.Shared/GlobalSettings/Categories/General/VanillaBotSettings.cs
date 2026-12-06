@@ -51,6 +51,23 @@ public class VanillaBotSettings : SAINSettingsBase<VanillaBotSettings>, ISAINSet
     public bool VanillaSentries = false;
 
     [DataMember]
+    [Name("Vanilla Black Division")]
+    [Description(
+        "REQUIRES RESTART OF GAME. Black Division operators, raiders, squad leaders and their guards (added in Tarkov 1.3) will have vanilla behavior."
+    )]
+    public bool VanillaBlackDivision = false;
+
+    [DataMember]
+    [Name("Vanilla RUAF")]
+    [Description("REQUIRES RESTART OF GAME. Russian Armed Forces soldiers and snipers (added in Tarkov 1.3) will have vanilla behavior.")]
+    public bool VanillaRUAF = false;
+
+    [DataMember]
+    [Name("Vanilla Wedge")]
+    [Description("REQUIRES RESTART OF GAME. Wedge, his Labs guards and the Scourge (added in Tarkov 1.3) will have vanilla behavior.")]
+    public bool VanillaWedge = false;
+
+    [DataMember]
     [Name("Vanilla Cultists")]
     [Description("REQUIRES RESTART OF GAME")]
     public bool VanillaCultists = false;

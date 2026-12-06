@@ -44,7 +44,9 @@ The README for the SPT 4.1 version is kept in [README-4.1.md](README-4.1.md).
 - [New 1.3.5 Bot Types]: All 18 new bot types are known to SAIN.
 	- Sentries on Shoreline get SAIN's combat, squad, flash and avoid-threat layers, but no extract layer, because they hold a post. The `Vanilla Sentries` setting keeps them vanilla.
 	- Free Rogues on Lighthouse use the Rogues' preset and personalities.
-	- Black Division, vsRF, Wedge, Rashala and Scourge (with their guards) get presets.
+	- Black Division (operators, raiders, squad leader and guards), RUAF soldiers and snipers, and Wedge (with his Labs guards) run SAIN's combat layers. `Vanilla Black Division`, `Vanilla RUAF` and `Vanilla Wedge` keep them vanilla.
+	- Their aim and vision come from the game's own files for each role. Default strength: Black Division 1.0 (like the Goons), Wedge 1.2, RUAF 0.85.
+	- Scourge and its guards use the Labs Wedge brain, so they fight with SAIN too.
 - [Combat Decision Hold]: Bots no longer flip between cover, search and retreat several times a second and spin on the spot.
 	- SeekCover, Search, ShiftCover and MoveToEngage are held for at least `Decision Hold Seconds` (section Combat, default 1.5, 0 = old behavior).
 	- A shootable enemy, a new target, reloading or running dry, grenades, healing and squad orders still switch at once.

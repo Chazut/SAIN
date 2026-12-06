@@ -83,6 +83,19 @@ public static class AIBrains
 
     public static readonly List<EBrain> LabyrinthBots = [EBrain.TagillaAgro, EBrain.KillaAgro, EBrain.HelperAgro];
 
+    // SPT 5.0 (game 1.3.5) roles.
+    public static readonly List<EBrain> BlackDivision =
+    [
+        EBrain.BlackDiv,
+        EBrain.PmcBotBlackDiv,
+        EBrain.BossBullyBlackDiv,
+        EBrain.FollowerBullyBlackDiv,
+    ];
+
+    public static readonly List<EBrain> RUAF = [EBrain.VSRF, EBrain.VSRFSnipe];
+
+    public static readonly List<EBrain> Wedge = [EBrain.Wedge, EBrain.WedgeLab];
+
     public static readonly List<EBrain> SpecialBots = [EBrain.Obdolbs, EBrain.Gifter];
 
     public static readonly List<EBrain> Cultists =

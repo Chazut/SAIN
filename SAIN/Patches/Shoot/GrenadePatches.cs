@@ -22,6 +22,10 @@ public class SetGrenadePatch : ModulePatch
         {
             return;
         }
+        if (DisableGrenadesPatch.DropSecuredPick(__instance))
+        {
+            return;
+        }
         if (!BotManagerComponent.Instance.GetSAIN(__instance._owner, out var botComponent))
         {
             return;
@@ -41,6 +45,7 @@ public class ResetGrenadePatch : ModulePatch
     [PatchPostfix]
     public static void Patch(BotGrenadeController __instance)
     {
+        DisableGrenadesPatch.DropSecuredPick(__instance);
         if (!BotManagerComponent.Instance.GetSAIN(__instance._owner, out var botComponent))
         {
             return;
@@ -108,6 +113,23 @@ public class DisableGrenadesPatch : ModulePatch
     // The game's bot picks that grenade, but the throw then fails with "Couldn't throw grenade: Can't find container
     // for item" (seen 2 in 157 raids, both Partisan). Don't start a throw with a grenade inside the secured container.
     private static bool _securedLogged;
+
+    // 2026-12-06: blocking DoThrow/CanThrowGrenade wasn't enough: a Customs raid still logged two failed Partisan throws
+    // before the first block. So the pick itself is dropped where the game makes it (CheckGrenade, SetThrowParams):
+    // with no grenade picked, no throw path can start one.
+    internal static bool DropSecuredPick(BotGrenadeController grenades)
+    {
+        if (!InSecuredContainer(grenades))
+        {
+            return false;
+        }
+        try
+        {
+            grenades.grenade = null;
+        }
+        catch { }
+        return true;
+    }
 
     private static bool InSecuredContainer(BotGrenadeController grenades)
     {
