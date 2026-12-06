@@ -153,6 +153,21 @@ One raid per row, so the counts are noisy; the upstream row includes one dry sca
 - Proven: the next Factory raid had 0 teleports on SAIN combat bots and no stair loops (more time in combat than the
   first raid). ORBIT got the same fix for the bots it steers.
 
+### Bots flipping between guns (2026-12-06)
+- On 1.3.5, `BotReload.CanReload` switches the bot to another gun from inside the call when it finds nothing to load
+  during a fight (on 4.1 the switch came after, in `TryReload`). SAIN's `TryReload` asks every few seconds, and with
+  rounds still in the first gun the game's peace check switched it back. RaidTest magazine probe on Factory: MP7
+  (7 rounds) and pistol, AK (7 rounds) and a 2-round second gun, every 2-5 s for minutes, mostly without firing.
+- `ReloadCheckScopePatch` (on `BotReloadMagazine`, `BotReloadOnlyBarrel`, `BotReloadRevolver`) +
+  `ReloadCheckSwitchHoldPatch` (`Patches/FixPatches.cs`): while a bot's `CanReload` runs and its gun has rounds, its
+  `BotWeaponSelector.TryChangeToSlot` goes through only to a gun with more rounds loaded. A switch back to the main
+  gun is refused while the main gun, counting its reachable spare magazines (or loose rounds for guns loaded round by
+  round), holds fewer rounds than the gun in hand. Once the gun in hand is empty every switch runs as before.
+- COMET carries the same hold (it was found and first fixed there); with both installed they agree.
+- Raid 15 (Factory, SAIN + COMET + ORBIT): 0 flips, 0 switches to an empty gun; a fuller pistol was kept, a fuller
+  AK was taken, and a 3-round main gun with a full spare magazine was drawn and reloaded. The scope patches declare
+  their prefix/postfix on each class: SPTushonka's `ModulePatch` ignores patch methods inherited from a base class.
+
 ### Ammo ratio with the magazine out
 - `MaxBulletCountNoMagazinePatch` returns 0 with no magazine, where vanilla threw and SAIN's catch kept the old ratio.
 - `SelfActionDecisionClass.getAmmoRatio` now keeps the old ratio when the max is 0. The division gave NaN, and NaN

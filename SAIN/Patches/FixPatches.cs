@@ -449,3 +449,190 @@ internal class DespawnedPlayerCleanupPatch : ModulePatch
         }
     }
 }
+
+// SPT 5.0 [game, proven 2026-12-06, RaidTest magazine probe on Factory]: on 1.3.5, BotReload.CanReload switches the bot
+// to another gun from inside the call when it finds nothing to load during a fight (on 4.1 the switch came after, in
+// TryReload). SAIN's TryReload asks every few seconds, so a bot with rounds still in its gun was switched away, then the
+// game's peace check switched it back: MP7 (7 rounds) and pistol, or AK (7 rounds) and a 2-round second gun, every 2-5 s
+// for minutes, mostly without firing. While a bot's CanReload runs and its gun in hand still has rounds, its
+// BotWeaponSelector.TryChangeToSlot goes through only to a gun with more rounds loaded. A switch back to the main gun is
+// refused while the main gun, counting its reachable spare rounds, holds fewer rounds than the gun in hand, so the game
+// can't undo that switch. COMET has the same hold; with both installed they agree and overlap harmlessly.
+public abstract class ReloadCheckScopePatch : ModulePatch
+{
+    internal static System.IntPtr Owner;
+
+    protected abstract System.Type ReloadType { get; }
+
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(
+            ReloadType,
+            nameof(BotReload.CanReload),
+            new[] { typeof(bool), typeof(Magazine).MakeByRefType(), typeof(Il2CppSystem.Collections.Generic.List<Ammo>).MakeByRefType() }
+        );
+    }
+
+    // SPTushonka only reads patch methods declared on the patch class itself, so each subclass declares its own pair.
+    internal static void Enter(BotReload instance, out System.IntPtr state)
+    {
+        state = Owner;
+        try
+        {
+            var owner = instance._owner;
+            var weapon = owner?.WeaponManager?.CurrentWeapon;
+            if (owner != null && weapon != null && ReloadCheckSwitchHoldPatch.Loaded(weapon) > 0)
+            {
+                Owner = owner.Pointer;
+            }
+        }
+        catch
+        {
+            // Without the scope the game's own switch runs, as before.
+        }
+    }
+
+    internal static void Leave(System.IntPtr state)
+    {
+        Owner = state;
+    }
+}
+
+public class ReloadCheckScopeMagazinePatch : ReloadCheckScopePatch
+{
+    protected override System.Type ReloadType => typeof(BotReloadMagazine);
+
+    [PatchPrefix]
+    public static void PatchPrefix(BotReload __instance, out System.IntPtr __state) => Enter(__instance, out __state);
+
+    [PatchPostfix]
+    public static void PatchPostfix(System.IntPtr __state) => Leave(__state);
+}
+
+public class ReloadCheckScopeOnlyBarrelPatch : ReloadCheckScopePatch
+{
+    protected override System.Type ReloadType => typeof(BotReloadOnlyBarrel);
+
+    [PatchPrefix]
+    public static void PatchPrefix(BotReload __instance, out System.IntPtr __state) => Enter(__instance, out __state);
+
+    [PatchPostfix]
+    public static void PatchPostfix(System.IntPtr __state) => Leave(__state);
+}
+
+public class ReloadCheckScopeRevolverPatch : ReloadCheckScopePatch
+{
+    protected override System.Type ReloadType => typeof(BotReloadRevolver);
+
+    [PatchPrefix]
+    public static void PatchPrefix(BotReload __instance, out System.IntPtr __state) => Enter(__instance, out __state);
+
+    [PatchPostfix]
+    public static void PatchPostfix(System.IntPtr __state) => Leave(__state);
+}
+
+public class ReloadCheckSwitchHoldPatch : ModulePatch
+{
+    private static readonly Il2CppSystem.Collections.Generic.List<Magazine> _mags = new();
+    private static readonly Il2CppSystem.Collections.Generic.List<Ammo> _ammo = new();
+
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(BotWeaponSelector), nameof(BotWeaponSelector.TryChangeToSlot));
+    }
+
+    [PatchPrefix]
+    public static bool PatchPrefix(BotWeaponSelector __instance, EquipmentSlot slot, ref bool __result)
+    {
+        try
+        {
+            var owner = __instance._owner;
+            var inHand = owner?.WeaponManager?.CurrentWeapon;
+            var target = owner?.GetPlayer?.Inventory?.Equipment?.GetSlot(slot)?.ContainedItem?.TryCast<Weapon>();
+            if (owner == null || inHand == null || target == null || target.Pointer == inHand.Pointer)
+            {
+                return true;
+            }
+            int handRounds = Loaded(inHand);
+            if (ReloadCheckScopePatch.Owner != System.IntPtr.Zero && owner.Pointer == ReloadCheckScopePatch.Owner)
+            {
+                // The game's no-ammo switch: only to a gun with more rounds loaded than the one in hand.
+                if (Loaded(target) > handRounds)
+                {
+                    return true;
+                }
+                __result = false;
+                return false;
+            }
+            // Any switch back to the main gun is refused while the main gun, with its reachable spare rounds, holds fewer
+            // rounds than the gun in hand; otherwise the bot is sent back to a gun the check above would leave again.
+            if (slot == __instance._mainWeapon && handRounds > 0
+                && Loaded(target) + SpareRounds(owner.GetPlayer.InventoryController, target) < handRounds)
+            {
+                __result = false;
+                return false;
+            }
+        }
+        catch
+        {
+            // A lookup error never blocks the game's own switch.
+        }
+        return true;
+    }
+
+    internal static int Loaded(Weapon weapon)
+    {
+        return (weapon.GetCurrentMagazine()?.Count ?? 0) + weapon.ChamberAmmoCount;
+    }
+
+    // Rounds a bot could load into this gun: reachable spare magazines that fit it (not inside a gun), or for guns loaded
+    // round by round, reachable loose rounds of its caliber.
+    private static int SpareRounds(InventoryController controller, Weapon weapon)
+    {
+        int rounds = 0;
+        if (weapon.ReloadMode == Weapon.EReloadMode.ExternalMagazine || weapon.ReloadMode == Weapon.EReloadMode.ExternalMagazineWithInternalReloadSupport)
+        {
+            var slot = weapon.GetMagazineSlot();
+            if (slot == null)
+            {
+                return 0;
+            }
+            _mags.Clear();
+            controller.GetReachableItemsOfTypeNonAlloc<Magazine>(_mags.Cast<Il2CppSystem.Collections.Generic.IList<Magazine>>(), null);
+            for (int i = 0; i < _mags.Count; i++)
+            {
+                var m = _mags[i];
+                if (m.Count <= 0 || m.Parent?.Container?.ParentItem?.TryCast<Weapon>() != null)
+                {
+                    continue;
+                }
+                try
+                {
+                    if (slot.CheckCompatibility(m))
+                    {
+                        rounds += m.Count;
+                    }
+                }
+                catch
+                {
+                    // Some modded filters throw on a compatibility probe: no fit.
+                }
+            }
+            _mags.Clear();
+            return rounds;
+        }
+        _ammo.Clear();
+        controller.GetReachableItemsOfTypeNonAlloc<Ammo>(_ammo.Cast<Il2CppSystem.Collections.Generic.IList<Ammo>>(), null);
+        for (int i = 0; i < _ammo.Count; i++)
+        {
+            var a = _ammo[i];
+            var holder = a.Parent?.Container?.ParentItem;
+            if (string.Equals(a.Caliber, weapon.AmmoCaliber, System.StringComparison.OrdinalIgnoreCase) && holder?.TryCast<Magazine>() == null && holder?.TryCast<Weapon>() == null)
+            {
+                rounds += a.StackObjectsCount;
+            }
+        }
+        _ammo.Clear();
+        return rounds;
+    }
+}
