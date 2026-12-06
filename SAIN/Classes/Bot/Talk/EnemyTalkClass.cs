@@ -1,3 +1,4 @@
+using SAIN.Helpers;
 using SAIN.Extensions;
 using System.Collections;
 using Comfort.Common;
@@ -562,6 +563,11 @@ public class EnemyTalk : BotBase
         if (role == WildSpawnType.pmcBot || role.IsRogue())
         {
             return SAINPlugin.LoadedPreset.GlobalSettings.Talk.TalkativeRaidersRogues;
+        }
+        // SPT 5.0 (game 1.3.5): Black Division operators and raiders.
+        if (EnumValues.WildSpawn.IsBlackDivision(role))
+        {
+            return SAINPlugin.LoadedPreset.GlobalSettings.Talk.TalkativeBlackDivision;
         }
         return false;
     }

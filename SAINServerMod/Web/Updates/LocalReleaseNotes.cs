@@ -29,9 +29,12 @@ public static class LocalReleaseNotes
                 - Fixed bots spinning on the spot while reloading or out of ammo
                 - Fixed bots turning back and forth at the edge of a grenade's range
                 - Fixed doors opened without a player throwing an error and staying shut
+                - Fixed bots in combat being pulled back down stairs over and over instead of fighting
                 - The F6 in-game editor is back
                 - Wedge on Labs and the seasonal Black Division raiders now share the Wedge and Black Division Raider settings, so each shows once in the editor
                 - The web editor now hides bot setting categories with nothing to show, as the F6 editor does
+                - Black Division, RUAF, Wedge and Scourge now use a close voice line when their voice has no line for a squad call, so their squads stay vocal
+                - Added Talkative Black Division (on), so Black Division chat when at peace like Raiders and Rogues
                 """,
         },
     ];

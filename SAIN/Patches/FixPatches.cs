@@ -338,6 +338,66 @@ public class StopSetToNavMeshPatch2 : ModulePatch
     }
 }
 
+// SPT 5.0 [game, proven 2026-12-06, RaidTest snap probe on Factory]: on 1.3.5, BotMover.SetPlayerToNavMesh also teleports
+// the bot (BotMover.Teleport -> Player.Teleport) when the link result is extraConnect. On 4.1 only superFail teleported.
+// A SAIN combat bot that steps slightly off the navmesh (stairs) was pulled back about 2 m every few seconds, so it ran
+// up the same stairs forever and never fought (95 teleports in 8 minutes on Factory). For SAIN combat bots the teleport
+// inside SetPlayerToNavMesh is held back, and only done if the result is superFail, as on 4.1.
+public class NavMeshLinkScopePatch : ModulePatch
+{
+    internal static System.IntPtr Scope;
+    internal static Vector3? Pending;
+
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(BotMover), nameof(BotMover.SetPlayerToNavMesh));
+    }
+
+    [PatchPrefix]
+    public static void PatchPrefix(BotMover __instance)
+    {
+        Pending = null;
+        Scope = SAINEnableClass.IsBotInCombat(__instance._owner) ? __instance.Pointer : System.IntPtr.Zero;
+    }
+
+    [PatchPostfix]
+    public static void PatchPostfix(BotMover __instance, EBotLinkResult __result)
+    {
+        if (Scope == System.IntPtr.Zero || Scope != __instance.Pointer)
+        {
+            return;
+        }
+        Scope = System.IntPtr.Zero;
+        Vector3? target = Pending;
+        Pending = null;
+        if (__result == EBotLinkResult.superFail && target.HasValue)
+        {
+            __instance.Teleport(target.Value, true);
+        }
+    }
+}
+
+public class NavMeshLinkTeleportPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(BotMover), nameof(BotMover.Teleport));
+    }
+
+    [PatchPrefix]
+    public static bool PatchPrefix(BotMover __instance, Vector3 rPosition, ref bool __result)
+    {
+        if (NavMeshLinkScopePatch.Scope == System.IntPtr.Zero || NavMeshLinkScopePatch.Scope != __instance.Pointer)
+        {
+            return true;
+        }
+        NavMeshLinkScopePatch.Pending = rPosition;
+        __instance.PositionOnWayInner = __instance._owner.Position;
+        __result = true;
+        return false;
+    }
+}
+
 // SPT 5.0 [game, proven 2026-12-03]: a bot despawned mid-raid (BotLeaveData.RemoveFromMap -> BaseLocalGame.BotDespawn,
 // used by bot extraction) has its Player destroyed, but the game keeps it in LocalGame._bots and BaseLocalGame._players.
 // At raid end BaseLocalGame.CleanUp walks those dictionaries and throws NullReferenceException (Component.get_gameObject)

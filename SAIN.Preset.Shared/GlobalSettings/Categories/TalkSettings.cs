@@ -37,6 +37,14 @@ public class TalkSettings : SAINSettingsBase<TalkSettings>, ISAINSettings
     [Description("When at peace, The Goons will talk to each other and be noisy. Revealing their location.")]
     public bool TalkativeGoons = false;
 
+    // SPT 5.0 (game 1.3.5): Black Division operators and raiders. Their squad leaders and guards are bosses and
+    // followers, so Talkative Bosses covers them.
+    [DataMember]
+    [Category("Peaceful Talk")]
+    [Name("Talkative Black Division")]
+    [Description("When at peace, Black Division operators and raiders will talk to each other and be noisy. Revealing their location. Their squad leaders and guards follow Talkative Bosses.")]
+    public bool TalkativeBlackDivision = true;
+
     [DataMember]
     [Name("Human Response Chance")]
     [Description("Percentage chance to respond to a voiceline from a friendly human player.")]

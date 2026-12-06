@@ -48,6 +48,17 @@ SAIN is re-ported or updated. Most sites carry an `SPT 5.0 port` comment in the 
   - Game values SAIN has no setting for (`MISS_ON_START`, `XZ_COEF`, smoke and flash gain-sight, flash resistance)
     stay as the game file sets them. SAIN still sets enemy forget time from its own search time.
 - `infectedScreamer`, `civilian`, `assaultTutorial` and `vsRFFight` are on the strict exclusion list.
+- **Voice stand-ins for the new roles (2026-12-06, not yet heard in a raid).** Their voices lack many of the squad
+  lines SAIN asks for (game voice banks: Black Division has no Going, Gogogo, GetBack, Regroup, FollowMe, CoverMe,
+  NeedHelp, Ready, Silence; Wedge and Scourge lack more; RUAF lacks Regroup, FollowMe, GoForward and others), and the
+  game plays nothing for a missing line. `Classes/Bot/Talk/VoiceFallback.cs` plays a close line the voice has instead
+  (Gogogo to GoForward, Regroup to HoldPosition, CoverMe to Suppress, and so on). What a voice has is read from
+  `BaseSpeaker.PhrasesBanks` at run time, once per bot and line. Only Black Division, RUAF, Wedge, Scourge and sentries
+  use it; other roles are unchanged.
+- **Talkative Black Division** (new, on): Black Division operators and raiders chat when at peace, like Raiders and
+  Rogues. Before, `ShallBeChatty` returned false for them. Their squad leaders and guards follow Talkative Bosses.
+- Upstream bug left as is: `SAINBotTalkClass` sets `TimeLastSaid` on a copy of the `PhraseInfo` struct, so the
+  per-line repeat delays never start. Fixing it would change how often every bot talks, so the port keeps it.
 - **One editor entry per role family (2026-12-06).** `bossWedgeLab` (Wedge on Labs) and `pmcBotBlackDivSeason`
   (seasonal Black Division raiders) are copies of `bossWedge` and `pmcBotBlackDiv`, so they have no preset entry of
   their own. `PresetType()` (`SainEnumMirrorExtensions.cs`) maps them, and `exUsecFree`, to the main role; `ToESain()`
@@ -130,6 +141,17 @@ One raid per row, so the counts are noisy; the upstream row includes one dry sca
   nearest the line of fire. If that side has no room, it tries the other side. There is a 2.5 s cooldown and at most
   2 steps per action.
 - BepInEx config `Sidestep When A Friend Blocks` (section Combat, default on).
+
+### Bots pulled back down stairs (2026-12-06)
+- On 1.3.5, `BotMover.SetPlayerToNavMesh` teleports the bot (`BotMover.Teleport` -> `Player.Teleport`) when its link
+  result is `extraConnect`; on 4.1 only `superFail` teleported. A SAIN combat bot that steps slightly off the navmesh
+  (stairs) was pulled back about 2 m every few seconds: it ran up the same stairs and never fought (user report;
+  RaidTest snap probe on Factory: 95 teleports in 8 minutes, all on SAIN combat bots).
+- `NavMeshLinkScopePatch` + `NavMeshLinkTeleportPatch` (`Patches/FixPatches.cs`): for SAIN combat bots the teleport
+  inside `SetPlayerToNavMesh` is held back, and done only if the result is `superFail`, as on 4.1. Other bots and other
+  teleports are unchanged.
+- Proven: the next Factory raid had 0 teleports on SAIN combat bots and no stair loops (more time in combat than the
+  first raid). ORBIT got the same fix for the bots it steers.
 
 ### Ammo ratio with the magazine out
 - `MaxBulletCountNoMagazinePatch` returns 0 with no magazine, where vanilla threw and SAIN's catch kept the old ratio.
