@@ -37,9 +37,9 @@ SAIN is re-ported or updated. Most sites carry an `SPT 5.0 port` comment in the 
 - Server `DefaultBotTypes` presets for the new roles. Their aim, vision, hearing and scatter values are the game's own
   per-role difficulty files (the generator copies them from the server bot database); `DifficultyModifier` adds:
   - RUAF Sentry 0.66 (Raider tier); RUAF Soldier and RUAF Sniper 0.85;
-  - Black Division, Black Division Raider (and Season), Black Division Squad Leader and Squad Guard 1.0 (Goon level;
+  - Black Division, Black Division Raider, Black Division Squad Leader and Squad Guard 1.0 (Goon level;
     the 4.1 community Black Division mod also registered all its roles at 1.0);
-  - Wedge, Wedge (Labs) and Wedge Guard (Labs) 1.2; Scourge 1.2, Scourge Guard 1.15.
+  - Wedge and Wedge Guard 1.2; Scourge 1.2, Scourge Guard 1.15.
   - The modifier only scales recoil control, grenade notice and reaction, and grenade throw skill. The values come from
     a stat score of each role's hard-difficulty game settings and HP against PMCs.
   - Display names: `bossBullyBlackDiv` is a Black Division squad leader on Icebreaker (Black Division callsigns and
@@ -48,6 +48,12 @@ SAIN is re-ported or updated. Most sites carry an `SPT 5.0 port` comment in the 
   - Game values SAIN has no setting for (`MISS_ON_START`, `XZ_COEF`, smoke and flash gain-sight, flash resistance)
     stay as the game file sets them. SAIN still sets enemy forget time from its own search time.
 - `infectedScreamer`, `civilian`, `assaultTutorial` and `vsRFFight` are on the strict exclusion list.
+- **One editor entry per role family (2026-12-06).** `bossWedgeLab` (Wedge on Labs) and `pmcBotBlackDivSeason`
+  (seasonal Black Division raiders) are copies of `bossWedge` and `pmcBotBlackDiv`, so they have no preset entry of
+  their own. `PresetType()` (`SainEnumMirrorExtensions.cs`) maps them, and `exUsecFree`, to the main role; `ToESain()`
+  and `GetSAINSettings` use it, so one entry sets both. The game still loads each role's own difficulty file.
+  Display names lost "(Labs)" and "(Labs event)": Wedge, Wedge Guard, Scourge, Scourge Guard. `ComposeCustom`
+  rewrites each stored group's name from the current list, so saved presets show the new names.
 - Saved custom presets keep their stored per-type values; new defaults reach new and default presets only.
 
 ### Vanilla layer names and removal
@@ -141,6 +147,9 @@ One raid per row, so the counts are noisy; the upstream row includes one dry sca
 - Settings that do nothing on 5.0 are `[Hidden]` in the web preset editor. They are kept in the JSON, so presets stay
   compatible: the whole `Debug.Gizmos` section, `Steering.PathVisionMinCommandsPerJob` and
   `Debug.TestGrenadeThrow`.
+- The web editor hides categories with nothing to show at the current Advanced/Developer level (Patrol, Lay,
+  Hearing, Change, Boss in bot settings; Scattering until Advanced is on), as 4.1's F6 editor did
+  (`SainReflection.HasVisibleContent`). These categories are empty in 4.1 too; no setting is missing.
 
 ## Patches moved to new targets
 
@@ -177,8 +186,21 @@ Removed: `HaveSeenEnemyPatch`, `CanBeSnappedPatch` (folded constant getter) and
   (`Types/Jobs/ManagedJobs.cs`) that casts all commands at once.
 - **Physics NonAlloc buffers** are IL2CPP arrays: a managed array is copied in and the hits are lost. Fixed in
   the cover finder and the friendly-fire check.
-- **The F6 in-game editor and debug drawing are gone.** IMGUI is mostly missing on this build. The web editor is
-  the editing path. The editor sources stay in the tree, left out of the build.
+- **The F6 in-game editor is back (2026-12-06); debug drawing is still gone.** The IMGUI calls the editor uses all
+  resolve on this build. F6 opens it in the menu and in raid, F6 or Esc closes it, and Save All Changes sends the
+  preset to the server (`/sain/presets/custom/save`). The web editor stays the main editing path. 5.0 changes in
+  `Preset/Editor`:
+  - keys come from Windows (`Helpers/WinKeys.cs`, `GetAsyncKeyState`, only while the game is in front), because
+    Unity's legacy Input is dead. Shift and Ctrl work as on 4.1. The 4.1 `saineditor` console command is gone;
+  - `GUI.Window` callbacks are converted with `DelegateSupport.ConvertDelegate<GUI.WindowFunction>` and kept in a
+    static field;
+  - tooltips are tracked by SAIN (`Util/Tooltips.cs`): the engine's `GUI.tooltip` is never cleared on this build, so
+    the 4.1 code left the last tooltip stuck to the cursor;
+  - UI sounds go through `GUISounds.PlayUISound` (the 4.1 private fields don't exist); any error turns sounds off;
+  - the cursor is unlocked with `Cursor.lockState`/`Cursor.visible` directly;
+  - an editor error is logged once and closes the editor, instead of breaking every frame.
+- **Client preset JSON matches the server's.** `Helpers/SAINJson.cs` writes only `[DataMember]` members of
+  `[DataContract]` types, as the server does. Without it, an F6 save added about 5,900 internal keys (2.4 MB).
 - **Bot lookups in patches go by native pointer** (`SAINEnableClass.GetSAIN`, `RegisterBot`/`UnregisterBot`), not by
   `ProfileId` string, so hot patches don't marshal strings. `VisionDistancePatch` caches per frame.
 

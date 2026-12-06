@@ -24,13 +24,6 @@
     <ProjectReference Include="..\SAIN.Preset.Shared\SAIN.Preset.Shared.csproj" />
   </ItemGroup>
 
-  <!-- SPT 5.0 port, v1: the F6 in-game editor is IMGUI, and most IMGUI icalls are missing on this IL2CPP build
-       (see SAIN-5.0 notes). Leave it out; keep the two editor files the rest of SAIN uses. -->
-  <ItemGroup>
-    <Compile Remove="Preset\Editor\**" />
-    <Compile Include="Preset\Editor\PresetEditorDefaults.cs" />
-    <Compile Include="Preset\Editor\Attributes\ConfigInfoClass.cs" />
-  </ItemGroup>
 
   <ItemGroup>
     <Reference Include="$(BepInEx)\core\BepInEx.Core.dll" Private="false" />

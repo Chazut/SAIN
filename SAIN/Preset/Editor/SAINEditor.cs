@@ -1,7 +1,7 @@
-using System;
-using BepInEx;
-using EFT.Console.Core;
+﻿using System;
 using EFT.UI;
+using Il2CppInterop.Runtime;
+using SAIN.Helpers;
 using SAIN.Editor.Util;
 using SAIN.Plugin;
 using SAIN.Preset;
@@ -16,10 +16,8 @@ namespace SAIN.Editor;
 
 public static class SAINEditor
 {
-    static SAINEditor()
-    {
-        ConsoleScreen.Processor.RegisterCommand("saineditor", new Action(ToggleGUI));
-    }
+    // SPT 5.0: the 4.1 "saineditor" console command is gone (ConsoleCommandAttribute is not an attribute on the interop
+    // build, and the console processor was not ported). F6 (or the BepInEx "Open Editor" option) opens the editor.
 
     public static void Init()
     {
@@ -31,7 +29,6 @@ public static class SAINEditor
         get { return PresetHandler.EditorDefaults.AdvancedBotConfigs; }
     }
 
-    [ConsoleCommand("Toggle SAIN GUI Editor")]
     private static void ToggleGUI()
     {
         if (!DisplayingWindow && !PresetHandler.CanEditCurrentPreset)
@@ -41,22 +38,19 @@ public static class SAINEditor
         DisplayingWindow = !DisplayingWindow;
     }
 
-    private static float CheckKeyLimiter;
     public static bool ShiftKeyPressed;
     public static bool CtrlKeyPressed;
     private static bool ToggleKeyPressed;
     private static bool EscapeKeyPressed;
 
+    // SPT 5.0: Unity's legacy Input is dead on IL2CPP, so keys come from Windows (only while the game is in front).
+    // Read once a frame from Update: WinKeys.Down reports a key the frame it goes down, and OnGUI runs several times a frame.
     private static void CheckKeys()
     {
-        if (CheckKeyLimiter < Time.time)
-        {
-            CheckKeyLimiter = Time.time + 0.1f;
-            ShiftKeyPressed = Input.GetKey(KeyCode.LeftShift);
-            CtrlKeyPressed = Input.GetKey(KeyCode.LeftControl);
-            ToggleKeyPressed = Input.GetKeyDown(SAINPlugin.OpenEditorConfigEntry.Value.MainKey);
-            EscapeKeyPressed = Input.GetKeyDown(KeyCode.Escape);
-        }
+        ShiftKeyPressed = WinKeys.Held(KeyCode.LeftShift);
+        CtrlKeyPressed = WinKeys.Held(KeyCode.LeftControl);
+        ToggleKeyPressed = WinKeys.Pressed(SAINPlugin.OpenEditorConfigEntry.Value);
+        EscapeKeyPressed = WinKeys.Down(KeyCode.Escape);
     }
 
     public static void ManualUpdate()
@@ -67,17 +61,19 @@ public static class SAINEditor
             DisplayingWindow = false;
         }
 
+        CheckKeys();
         if (DisplayingWindow)
         {
             CursorSettings.SetUnlockCursor(0, true);
             MouseFunctions.Update();
-        }
-        else
-        {
-            CheckKeys();
+            if (ToggleKeyPressed || EscapeKeyPressed)
+            {
+                ToggleGUI();
+                return;
+            }
         }
 
-        if ((SAINPlugin.OpenEditorConfigEntry.Value.IsDown() && !DisplayingWindow) || SAINPlugin.OpenEditorButton.Value)
+        if ((ToggleKeyPressed && !DisplayingWindow) || SAINPlugin.OpenEditorButton.Value)
         {
             if (SAINPlugin.OpenEditorButton.Value)
             {
@@ -110,23 +106,22 @@ public static class SAINEditor
 
             CursorSettings.SetUnlockCursor(0, true);
             GUIUtility.ScaleAroundPivot(ScaledPivot, Vector2.zero);
-            MainWindow = GUI.Window(0, MainWindow, MainWindowFunc, "SAIN AI Settings Editor", GetStyle(Style.window));
-            UnityInput.Current.ResetInputAxes();
+            _mainWindowFunc ??= DelegateSupport.ConvertDelegate<GUI.WindowFunction>(new Action<int>(MainWindowFunc));
+            MainWindow = GUI.Window(0, MainWindow, _mainWindowFunc, "SAIN AI Settings Editor", GetStyle(Style.window));
             ConfigEditingTracker.Update();
         }
     }
 
     private static bool CacheCreated;
 
+    // IL2CPP needs an Il2Cpp delegate for GUI.Window; made once and kept, so it is not collected.
+    private static GUI.WindowFunction _mainWindowFunc;
+
     private static void MainWindowFunc(int TWCWindowID)
     {
         GUI.FocusWindow(TWCWindowID);
-        CheckKeys();
-        if (ToggleKeyPressed || EscapeKeyPressed)
-        {
-            ToggleGUI();
-            return;
-        }
+        // SPT 5.0: GUI.tooltip is never cleared on this build, so tooltips are tracked by SAIN (Util/Tooltips.cs).
+        Tooltips.BeginWindow();
         CreateDragBar();
         CreateTopBarOptions();
         EEditorTab selectedTab = EditTabsClass.TabSelectMenu(35f, 3f, 0.5f);
@@ -173,7 +168,9 @@ public static class SAINEditor
         }
 
         GUI.enabled = PresetHandler.CanEditCurrentPreset;
-        if (GUI.Button(SaveAllRect, SaveContent, GetStyle(Style.botTypeGrid)))
+        bool savePressed = GUI.Button(SaveAllRect, SaveContent, GetStyle(Style.botTypeGrid));
+        Tooltips.Check(SaveAllRect, SaveContent);
+        if (savePressed)
         {
             PlaySound(EUISoundType.InsuranceInsured);
             SAINPresetClass.ExportAll(SAINPlugin.LoadedPreset);
@@ -190,7 +187,8 @@ public static class SAINEditor
 
     private static void DrawTooltip()
     {
-        if (string.IsNullOrEmpty(GUI.tooltip))
+        string tooltip = Tooltips.Current;
+        if (string.IsNullOrEmpty(tooltip))
         {
             //var sb = new StringBuilder();
             //
@@ -211,8 +209,8 @@ public static class SAINEditor
         }
 
         var ToolTipStyle = GetStyle(Style.tooltip);
-        var height = ToolTipStyle.CalcHeight(new GUIContent(GUI.tooltip), width) + 10;
-        GUI.Box(new Rect(x, y, width, height), GUI.tooltip, ToolTipStyle);
+        var height = ToolTipStyle.CalcHeight(new GUIContent(tooltip), width) + 10;
+        GUI.Box(new Rect(x, y, width, height), tooltip, ToolTipStyle);
     }
 
     public static bool DisplayingWindow

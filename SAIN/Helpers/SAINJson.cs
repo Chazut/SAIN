@@ -1,5 +1,9 @@
+using System.Linq;
+using System.Reflection;
+using System.Runtime.Serialization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 namespace SAIN.Helpers;
 
@@ -20,11 +24,29 @@ public static class SAINJson
         return new JsonSerializerOptions
         {
             IncludeFields = true,
+            // Same as the server: on [DataContract] types only [DataMember] members are written. Without it a preset
+            // saved from the F6 editor carried every runtime field (Defaults, SettingsList, ...), about 3x the size.
+            TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { DataContractOnly } },
             PropertyNameCaseInsensitive = true,
             WriteIndented = indented,
             NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals | JsonNumberHandling.AllowReadingFromString,
             Converters = { new JsonStringEnumConverter() },
         };
+    }
+
+    private static void DataContractOnly(JsonTypeInfo typeInfo)
+    {
+        if (typeInfo.Kind != JsonTypeInfoKind.Object || typeInfo.Type.GetCustomAttribute<DataContractAttribute>() == null)
+        {
+            return;
+        }
+        foreach (JsonPropertyInfo property in typeInfo.Properties.ToList())
+        {
+            if ((property.AttributeProvider as MemberInfo)?.GetCustomAttribute<DataMemberAttribute>() == null)
+            {
+                typeInfo.Properties.Remove(property);
+            }
+        }
     }
 
     public static string Serialize<T>(T value, bool indented = false)

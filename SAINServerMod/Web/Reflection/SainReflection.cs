@@ -80,6 +80,29 @@ public static class SainReflection
             .ToList();
     }
 
+    /// <summary>
+    /// Whether the member shows anything: a visible value, or a nested settings class with at least one visible value
+    /// somewhere inside it. Several bot setting categories (Patrol, Lay, Hearing, Change) have no SAIN options at all,
+    /// and Scattering only has Advanced ones; the 4.1 in-game editor skipped such categories, and so does this one.
+    /// </summary>
+    public static bool HasVisibleContent(SainMember member, bool showAdvanced, bool showDeveloper, int depth = 0)
+    {
+        if (!IsVisible(member.Meta, showAdvanced, showDeveloper))
+        {
+            return false;
+        }
+        if (member.Kind != SainFieldKind.Nested)
+        {
+            return true;
+        }
+        var value = member.GetValue();
+        if (value == null || depth > 8)
+        {
+            return false;
+        }
+        return Members(value).Any(m => HasVisibleContent(m, showAdvanced, showDeveloper, depth + 1));
+    }
+
     public static bool IsVisible(SainMeta meta, bool showAdvanced, bool showDeveloper)
     {
         if (meta.Hidden)

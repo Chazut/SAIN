@@ -8,6 +8,7 @@ public static class SAINLayout
     public static void Box(GUIContent content, GUIStyle style, params GUILayoutOption[] options)
     {
         GUILayout.Box(content, style, options);
+        Tooltips.CheckLast(content);
     }
 
     public static void Box(string text, params GUILayoutOption[] options)
@@ -22,12 +23,12 @@ public static class SAINLayout
 
     public static void Box(string text, string tooltip, params GUILayoutOption[] options)
     {
-        GUILayout.Box(new GUIContent(text, tooltip), GetStyle(Style.box), options);
+        Box(new GUIContent(text, tooltip), GetStyle(Style.box), options);
     }
 
     public static void Box(string text, string tooltip, GUIStyle style, params GUILayoutOption[] options)
     {
-        GUILayout.Box(new GUIContent(text, tooltip), style, options);
+        Box(new GUIContent(text, tooltip), style, options);
     }
 
     public static void BlankBox(string text, params GUILayoutOption[] options)
@@ -58,6 +59,7 @@ public static class SAINLayout
     public static void Label(GUIContent content, GUIStyle style, params GUILayoutOption[] options)
     {
         GUILayout.Label(content, style, options);
+        Tooltips.CheckLast(content);
     }
 
     public static void Label(Rect rect, GUIContent content, GUIStyle style = null)
@@ -67,6 +69,7 @@ public static class SAINLayout
             style = GetStyle(Style.label);
         }
         GUI.Label(rect, content, style);
+        Tooltips.Check(rect, content);
     }
 
     public static void Label(Rect rect, string text, GUIStyle style = null)
@@ -146,7 +149,9 @@ public static class SAINLayout
 
     public static bool Button(GUIContent content, GUIStyle style, EUISoundType? sound, params GUILayoutOption[] options)
     {
-        if (GUILayout.Button(content, style, options))
+        bool pressed = GUILayout.Button(content, style, options);
+        Tooltips.CheckLast(content);
+        if (pressed)
         {
             CompareValuePlaySound(true, false, sound);
             return true;
@@ -184,6 +189,7 @@ public static class SAINLayout
     public static bool Toggle(bool value, GUIContent content, GUIStyle style, EUISoundType? sound = null, params GUILayoutOption[] options)
     {
         bool newvalue = GUILayout.Toggle(value, content, style, options);
+        Tooltips.CheckLast(content);
         bool soundPlayed = CompareValuePlaySound(value, newvalue, sound);
 #if DEBUG
         if (soundPlayed && SAINPlugin.DebugMode)

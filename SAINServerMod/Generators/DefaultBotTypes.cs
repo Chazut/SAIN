@@ -97,19 +97,19 @@ public static class DefaultBotTypes
             // scaled so the Goons sit at 1.0: Wedge, his guards and the Scourge 1.2; Black Division leader, guards and
             // raiders and operators 1.0 (the 4.1 Black Division mod used 1.0 for all its roles); RUAF 0.85. Their gear (class 5 armor, high-pen ammo) is on top.
             new("Black Division", ESainWildSpawnType.blackDivision, 1f, "Other", "Black Division operators, in squads on Terminal (role blackDivision)"),
-            new("Black Division Raider", ESainWildSpawnType.pmcBotBlackDiv, 1f, "Other", "Black Division raiders on Icebreaker and Labs (role pmcBotBlackDiv)"),
+            // pmcBotBlackDivSeason (seasonal raiders) and bossWedgeLab (Wedge on Labs) have no entry of their own: the client
+            // gives them the Black Division Raider and Wedge settings (see ToESain), so each shows once in the editor.
             new(
-                "Black Division Raider (Season)",
-                ESainWildSpawnType.pmcBotBlackDivSeason,
+                "Black Division Raider",
+                ESainWildSpawnType.pmcBotBlackDiv,
                 1f,
                 "Other",
-                "Black Division raiders of the seasonal event (role pmcBotBlackDivSeason)"
+                "Black Division raiders on Icebreaker and Labs (roles pmcBotBlackDiv, pmcBotBlackDivSeason)"
             ),
             new("RUAF Soldier", ESainWildSpawnType.vsRF, 0.85f, "Other", "Russian Armed Forces soldiers, in squads on Terminal (role vsRF)"),
             new("RUAF Sniper", ESainWildSpawnType.vsRFSniper, 0.85f, "Other", "Russian Armed Forces snipers on rooftops, Terminal (role vsRFSniper)"),
-            new("Wedge", ESainWildSpawnType.bossWedge, 1.2f, "Bosses", "Black Division boss on Icebreaker (role bossWedge)"),
-            new("Wedge (Labs)", ESainWildSpawnType.bossWedgeLab, 1.2f, "Bosses", "Black Division boss on Labs (role bossWedgeLab)"),
-            new("Wedge Guard (Labs)", ESainWildSpawnType.followerWedgeLab, 1.2f, "Followers", "Wedge's Black Division guards on Labs (role followerWedgeLab)"),
+            new("Wedge", ESainWildSpawnType.bossWedge, 1.2f, "Bosses", "Black Division boss on Icebreaker and Labs (roles bossWedge, bossWedgeLab)"),
+            new("Wedge Guard", ESainWildSpawnType.followerWedgeLab, 1.2f, "Followers", "Wedge's Black Division guards on Labs (role followerWedgeLab)"),
             new(
                 "Black Division Squad Leader",
                 ESainWildSpawnType.bossBullyBlackDiv,
@@ -124,13 +124,13 @@ public static class DefaultBotTypes
                 "Followers",
                 "Guards of the Black Division squad leader (role followerBullyBlackDiv)"
             ),
-            new("Scourge (Labs event)", ESainWildSpawnType.bossScourgeEventLab, 1.2f, "Bosses", "Labs event boss (role bossScourgeEventLab)"),
+            new("Scourge", ESainWildSpawnType.bossScourgeEventLab, 1.2f, "Bosses", "Labs boss during the Scourge event (role bossScourgeEventLab)"),
             new(
-                "Scourge Guard (Labs event)",
+                "Scourge Guard",
                 ESainWildSpawnType.followerScourgeEventLab,
                 1.15f,
                 "Followers",
-                "Labs event boss follower (role followerScourgeEventLab)"
+                "Scourge's guards on Labs (role followerScourgeEventLab)"
             ),
         ];
     }

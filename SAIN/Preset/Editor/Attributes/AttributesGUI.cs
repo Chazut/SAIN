@@ -372,7 +372,10 @@ public class AttributesGUI
     {
         CreateLabelStyle();
         _tempBossPersDict.Clear();
-        _tempBossPersDict.AddRange(persDictionary);
+        foreach (var pair in persDictionary)
+        {
+            _tempBossPersDict[pair.Key] = pair.Value;
+        }
         wasEdited = false;
 
         BeginVertical(5f);

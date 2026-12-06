@@ -11,12 +11,28 @@ public static class SainEnumMirrorExtensions
     
     public static ESainWildSpawnType ToESain(this WildSpawnType type)
     {
-        // SPT 5.0 (game 1.3.5): free-roaming Rogues are a new role the preset doesn't know; they use the Rogues' entries.
-        if (type == WildSpawnType.exUsecFree)
+        return (ESainWildSpawnType)(int)type.PresetType();
+    }
+
+    /// <summary>
+    /// SPT 5.0 (game 1.3.5): the role whose preset entry, personalities and settings this role uses. Some new roles are
+    /// copies of another role and have no preset entry of their own, so each shows once in the editor: free-roaming
+    /// Rogues use the Rogues', Wedge on Labs uses Wedge's, and the seasonal Black Division raiders use the Black Division
+    /// raiders'. The game still loads each role's own difficulty file for the values SAIN doesn't set.
+    /// </summary>
+    public static WildSpawnType PresetType(this WildSpawnType type)
+    {
+        switch (type)
         {
-            return ESainWildSpawnType.exUsec;
+            case WildSpawnType.exUsecFree:
+                return WildSpawnType.exUsec;
+            case WildSpawnType.bossWedgeLab:
+                return WildSpawnType.bossWedge;
+            case WildSpawnType.pmcBotBlackDivSeason:
+                return WildSpawnType.pmcBotBlackDiv;
+            default:
+                return type;
         }
-        return (ESainWildSpawnType)(int)type;
     }
 
     // Rogues: exUsec, and exUsecFree (new in game 1.3.5, the free-roaming Rogues on Lighthouse).

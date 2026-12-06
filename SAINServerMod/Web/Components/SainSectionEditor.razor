@@ -98,17 +98,28 @@ else
     private string? _selected;
     private string _query = string.Empty;
     private object? _lastTarget;
+    private bool _lastAdvanced;
+    private bool _lastDeveloper;
 
     protected override void OnParametersSet()
     {
-        if (ReferenceEquals(_lastTarget, Target))
+        bool sameTarget = ReferenceEquals(_lastTarget, Target);
+        if (sameTarget && _lastAdvanced == ShowAdvanced && _lastDeveloper == ShowDeveloper)
         {
             return;
         }
         _lastTarget = Target;
+        _lastAdvanced = ShowAdvanced;
+        _lastDeveloper = ShowDeveloper;
         _sections = BuildSections();
-        _selected = _sections.FirstOrDefault()?.Name;
-        _query = string.Empty;
+        if (!sameTarget || _sections.All(s => s.Name != _selected))
+        {
+            _selected = _sections.FirstOrDefault()?.Name;
+        }
+        if (!sameTarget)
+        {
+            _query = string.Empty;
+        }
     }
 
     private List<Section> BuildSections()
@@ -120,13 +131,14 @@ else
         }
 
         var members = SainReflection.Members(Target);
-        var leaves = members.Where(IsLeaf).ToList();
+        var leaves = members.Where(m => IsLeaf(m) && Visible(m)).ToList();
         if (leaves.Count > 0)
         {
             sections.Add(new Section("General", null, leaves));
         }
 
-        foreach (var member in members.Where(m => !IsLeaf(m)))
+        // Skip sections with nothing to show (e.g. bot categories with no SAIN options), as the 4.1 editor did.
+        foreach (var member in members.Where(m => !IsLeaf(m) && SainReflection.HasVisibleContent(m, ShowAdvanced, ShowDeveloper)))
         {
             sections.Add(new Section(member.Meta.Name, member, null));
         }

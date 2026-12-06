@@ -216,6 +216,8 @@ public sealed class PresetGenerationService(
             var type = botType.WildSpawnType;
             if (stored.BotSettings.TryGetValue(type, out var group))
             {
+                // Display names come from the current bot type list, so a preset saved before a rename shows the new name.
+                group.Name = botType.Name;
                 merged[type] = group;
             }
             else if (defaults != null && defaults.TryGetValue(type, out var fallback))

@@ -3,7 +3,9 @@ using System;
 using System.Collections.Generic;
 using BepInEx;
 using BepInEx.Logging;
+using BepInEx.Configuration;
 using BepInEx.Unity.IL2CPP;
+using BepInEx.Unity.IL2CPP.Configuration;
 using SAIN.Components.BotController;
 using SAIN.Editor;
 using SAIN.Helpers;
@@ -120,6 +122,7 @@ public class SAINPlugin : BasePlugin
             .Value;
 
         BigBrainHandler.Init();
+        BindEditorConfigs();
 
         // BasePlugin has no Update(); the per-frame work runs on an injected MonoBehaviour.
         AddComponent<SAINPluginUpdater>();
@@ -129,6 +132,22 @@ public class SAINPlugin : BasePlugin
     {
         get { return PresetHandler.LoadedPreset; }
     }
+
+    private void BindEditorConfigs()
+    {
+        string category = "SAIN Editor";
+        OpenEditorButton = Config.Bind(category, "Open Editor", false, "Opens the Editor on press");
+        OpenEditorConfigEntry = Config.Bind(
+            category,
+            "Open Editor Shortcut",
+            new KeyboardShortcut(KeyCode.F6),
+            "The keyboard shortcut that toggles editor"
+        );
+    }
+
+    public static ConfigEntry<bool> OpenEditorButton { get; private set; }
+
+    public static ConfigEntry<KeyboardShortcut> OpenEditorConfigEntry { get; private set; }
 
     /// <summary>
     /// SPT 5.0 port check: patches are enabled one by one (same set PatchManager's auto-patch would pick), so single
@@ -251,6 +270,47 @@ public class SAINPluginUpdater : MonoBehaviour
         ModDetection.ManualUpdate();
         // SPT 5.0: the GameWorld hook target is inlined on IL2CPP; this inits SAIN once per new GameWorld instead.
         SAIN.Patches.GameWorld.AddGameWorldPatch.Poll();
+        RunEditor(SAINEditor.ManualUpdate);
+    }
+
+    private void Start()
+    {
+        RunEditor(SAINEditor.Init);
+    }
+
+    private void LateUpdate()
+    {
+        RunEditor(SAINEditor.LateUpdate);
+    }
+
+    // SPT 5.0: the F6 editor is IMGUI. Unity calls OnGUI on this injected MonoBehaviour as on a Mono one.
+    private void OnGUI()
+    {
+        RunEditor(SAINEditor.OnGUI);
+    }
+
+    // An editor error is logged once and closes the editor, so it can never spam the log every frame or break SAIN.
+    private static string _lastEditorError;
+
+    private static void RunEditor(Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception ex)
+        {
+            string text = ex.ToString();
+            if (text != _lastEditorError)
+            {
+                _lastEditorError = text;
+                SAINPlugin.Log.LogError($"[SAIN] F6 editor error: {ex}");
+            }
+            if (SAINEditor.DisplayingWindow)
+            {
+                SAINEditor.DisplayingWindow = false;
+            }
+        }
     }
 
     private void OnDestroy()
