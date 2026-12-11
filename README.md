@@ -1,3 +1,6 @@
+# Not official - and no support. Do not ask for support anywhere for this, if it works great use it. If it has issues fork it and fix them and maintain your own version. Wait for official version tyty
+
+
 # Solarint's AI Modifications
 
 A Bepinex plugin for Single-player Escape From Tarkov that replaces the combat AI of almost all NPCs.
