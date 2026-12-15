@@ -553,6 +553,11 @@ public class ReloadCheckSwitchHoldPatch : ModulePatch
             {
                 return true;
             }
+            // Only SAIN's bots: bots SAIN leaves on the vanilla brain keep the game's own weapon switching.
+            if (!SAINEnableClass.GetSAIN(owner.ProfileId, out _))
+            {
+                return true;
+            }
             int handRounds = Loaded(inHand);
             if (ReloadCheckScopePatch.Owner != System.IntPtr.Zero && owner.Pointer == ReloadCheckScopePatch.Owner)
             {

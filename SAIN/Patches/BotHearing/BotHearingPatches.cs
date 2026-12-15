@@ -57,7 +57,7 @@ public class DoorSoundPatch : ModulePatch
     [PatchPrefix]
     public static void PatchPrefix(Door __instance, InteractionResult interactionResult)
     {
-        // SPT 5.0 port: a door opened by code (no InteractingPlayer, e.g. ExpandedNavmesh's padlock doors) threw a
+        // SPT 5.0 port: a door opened by code (no InteractingPlayer, e.g. Pathing Fixes' padlock doors) threw a
         // NullReferenceException here, and the exception stopped the door from opening at all.
         var player = __instance.InteractingPlayer;
         if (interactionResult == null || player == null)

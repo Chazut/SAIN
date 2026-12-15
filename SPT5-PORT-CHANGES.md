@@ -164,6 +164,8 @@ One raid per row, so the counts are noisy; the upstream row includes one dry sca
   gun is refused while the main gun, counting its reachable spare magazines (or loose rounds for guns loaded round by
   round), holds fewer rounds than the gun in hand. Once the gun in hand is empty every switch runs as before.
 - COMET carries the same hold (it was found and first fixed there); with both installed they agree.
+- The hold only touches SAIN's bots (`SAINEnableClass.GetSAIN`, which includes bots ORBIT steers on top of SAIN);
+  bot types SAIN leaves on the vanilla brain keep the game's own switching.
 - Raid 15 (Factory, SAIN + COMET + ORBIT): 0 flips, 0 switches to an empty gun; a fuller pistol was kept, a fuller
   AK was taken, and a 3-round main gun with a full spare magazine was drawn and reloaded. The scope patches declare
   their prefix/postfix on each class: SPTushonka's `ModulePatch` ignores patch methods inherited from a base class.
