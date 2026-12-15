@@ -128,9 +128,12 @@ public class LocationClass : GameWorldBase, IGameWorldClass
                 break;
 
             default:
-                Logger.LogError($"{locationString}");
+                // SPT 5.0 port: maps SAIN has no settings for (Icebreaker, the tutorial) logged an error
+                // every frame for the whole raid. Say it once and stop looking: the map id never changes mid-raid.
+                Logger.LogWarning($"{locationString}: SAIN has no map settings for it, so its bots use the defaults");
                 Location = ELocation.None;
-                break;
+                _foundLocation = true;
+                return Location;
         }
 
         _foundLocation = Location != ELocation.None;

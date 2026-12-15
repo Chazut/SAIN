@@ -278,3 +278,10 @@ Removed: `HaveSeenEnemyPatch`, `CanBeSnappedPatch` (folded constant getter) and
   notes are in `SAINServerMod/Web/Updates/LocalReleaseNotes.cs`. They ship in the DLL and always show above the feed,
   online or not. Add an entry there for each new port version. The "update available" banner still compares against
   upstream's newest stable release (4.x), so it stays off.
+
+## Maps SAIN has no settings for (2026-12-14)
+
+- On Icebreaker and the tutorial (`Sandbox_start`), maps SAIN has no `ELocation` for, `LocationClass.parseLocation` logged
+  the map id as an error every frame for the whole raid: 11,079 SAIN error lines in a 3-minute Icebreaker raid.
+- It now logs one warning and stops looking (the map id doesn't change mid-raid). Bots there use SAIN's defaults, as
+  before: `Location.Current()` is null, so the per-map modifiers are skipped (one "No settings for None" line per bot).
