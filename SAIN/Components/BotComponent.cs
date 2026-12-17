@@ -92,6 +92,16 @@ public partial class BotComponent : BotComponentBase, ISPlayer
 
     public bool IsCheater { get; private set; }
 
+    /// <summary>
+    /// AI scav (not a player scav) with the lighter scav AI option on.
+    /// </summary>
+    public bool IsLiteScav
+    {
+        get { return _isAIScav && SAIN.Helpers.LiteScavs.Enabled; }
+    }
+
+    private bool _isAIScav;
+
     public bool BotActive
     {
         get { return BotActivation.BotActive; }
@@ -328,6 +338,7 @@ public partial class BotComponent : BotComponentBase, ISPlayer
         {
             // Must be first, other classes use it
             Info = new SAINBotInfoClass(this);
+            _isAIScav = Info.Profile.IsScav && !Info.Profile.IsPlayerScav;
 
             Squad = new BotSquadContainer(this);
             GlobalEvents = new BotGlobalEventsClass(this);

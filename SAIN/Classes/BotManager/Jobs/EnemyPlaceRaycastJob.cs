@@ -1,5 +1,6 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
+using SAIN.Helpers;
 using SAIN.SAINComponent.Classes.EnemyClasses;
 using Unity.Collections;
 using Unity.Jobs;
@@ -71,6 +72,7 @@ public class EnemyPlaceRaycastJob : BotManagerBase
     }
 
     private readonly List<EnemyPlace> PlacesToCheck = new();
+    private int _pass;
     private readonly List<(float ToBot, float ToEnemy)> distances = new();
     private bool raycastPending;
     private bool disposed;
@@ -101,9 +103,11 @@ public class EnemyPlaceRaycastJob : BotManagerBase
             }
 
             PlacesToCheck.Clear();
+            _pass++;
+            bool liteScavPass = _pass % LiteScavs.PLACE_JOB_STRIDE == 0;
             foreach (BotComponent bot in bots)
             {
-                if (bot?.BotActive == true)
+                if (bot?.BotActive == true && (liteScavPass || !bot.IsLiteScav || bot.EnemyController.ActiveHumanEnemy))
                 {
                     foreach (Enemy enemy in bot.EnemyController.EnemiesArray)
                     {
@@ -169,7 +173,7 @@ public class EnemyPlaceRaycastJob : BotManagerBase
                 {
                     RaycastHit Hit = _hits[i];
                     Place.SetDistances(distances[i].ToBot, distances[i].ToEnemy, Place.PlaceData.Owner);
-                    Place.SetVisibilityOfPlace(Hit.collider == null, Place.PlaceData.Owner);
+                    Place.SetVisibilityOfPlace(Hit.colliderInstanceID == 0, Place.PlaceData.Owner);
                 }
             }
 

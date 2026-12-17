@@ -79,6 +79,11 @@ public class Enemy : BotBase, ISPlayer
         return interval * UnityEngine.Random.Range(0.75f, 1.25f);
     }
 
+    /// <summary>
+    /// Used by lite scavs to tick idle AI enemies less often.
+    /// </summary>
+    public float NextIdleTickTime;
+
     private float _nextCheckLookTime = 0f;
     private float _nextCheckLoSTime = 0f;
 

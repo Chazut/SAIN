@@ -1,5 +1,6 @@
 global using EFTMath = MyExtensions;
 using BepInEx;
+using BepInEx.Configuration;
 using System;
 using SAIN.Components.BotController;
 using SAIN.Components;
@@ -84,6 +85,15 @@ public partial class SAINPlugin : BaseUnityPlugin
     {
         _patchManager = new(this, true);
 
+        LiteScavsEnabled = Config.Bind(
+            "Performance",
+            "Lighter Scav AI",
+            true,
+            "AI scavs (not player scavs) think less often about other bots and update distance and cover data less often. Fights against you are unchanged. PMCs, bosses and other bots are never affected"
+        );
+        LiteScavs.Enabled = LiteScavsEnabled.Value;
+        LiteScavsEnabled.SettingChanged += (_, _) => LiteScavs.Enabled = LiteScavsEnabled.Value;
+
         _startupStep = "presets";
         bool loaded = PresetHandler.Init();
         if (loaded)
@@ -109,6 +119,8 @@ public partial class SAINPlugin : BaseUnityPlugin
         _initialized = true;
         _startupStep = "complete";
     }
+
+    public static ConfigEntry<bool> LiteScavsEnabled { get; private set; }
 
     public static SAINPresetClass LoadedPreset
     {

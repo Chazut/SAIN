@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using SAIN.Components.PlayerComponentSpace;
 using SAIN.Extensions;
+using SAIN.Helpers;
 using SAIN.Models.PlayerData;
 using Unity.Collections;
 using Unity.Jobs;
@@ -112,9 +113,11 @@ public class DirectionDataJob : BotManagerBase
                 continue;
             }
 
+            _pass++;
+            bool liteScavPass = _pass % LiteScavs.DIRECTION_JOB_STRIDE == 0;
             foreach (PlayerComponent playerComp in players)
             {
-                if (playerComp != null && playerComp.OtherPlayersData != null)
+                if (playerComp != null && playerComp.OtherPlayersData != null && (liteScavPass || !SkipLiteScav(playerComp)))
                 {
                     _playerTickData.Add(playerComp.GetPreparedTickData());
                 }
@@ -157,6 +160,15 @@ public class DirectionDataJob : BotManagerBase
             }
             yield return null;
         }
+    }
+
+    private int _pass;
+
+    // A lite scav's own distance/angle rows go stale for a couple of frames, unless it is fighting a human.
+    private static bool SkipLiteScav(PlayerComponent playerComp)
+    {
+        BotComponent bot = playerComp.BotComponent;
+        return bot != null && bot.IsLiteScav && bot.EnemyController?.ActiveHumanEnemy == false;
     }
 
     public void Dispose()
