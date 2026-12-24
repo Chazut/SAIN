@@ -75,6 +75,9 @@ public class SAINPlugin : BasePlugin
 
     public override void Load()
     {
+        // Unofficial-port notice, on every start, so support channels can see it in shared logs.
+        foreach (string line in new[] { "==================================================================", "UNOFFICIAL VERSION OF SAIN DETECTED: FUMS PORT FOR SPT 5.0.", "DO NOT PROVIDE SUPPORT FOR THIS MOD, AND DO NOT REPORT ITS ISSUES TO THE ORIGINAL AUTHOR.", "It is a proof of concept, not an official release, and may not work as intended.", "==================================================================" })
+            base.Log.LogWarning(line);
         Log = base.Log;
 
         _patchManager = new(this, false);

@@ -4,6 +4,10 @@ The SPT 5.0 port (IL2CPP, BepInEx 6, game 1.3.5) starts from upstream SAIN `2d1d
 behaviour. This file lists what goes beyond making it build and run, so the changes can be carried over again when
 SAIN is re-ported or updated. Most sites carry an `SPT 5.0 port` comment in the source.
 
+## Official BigBrain 2.0.0 (2026-12-21)
+
+- `BigBrainVersion` is now `">=2.0.0"`. BepInEx 6 reads the dependency version as a semver range, so `"1.5.0"` meant exactly 1.5.0 and SAIN refused to load with the official BigBrain 2.0.0. Built against 2.0.0; raid-proven on Factory (RaidCheck 12/12).
+
 ## Behaviour changes and fixes
 
 ### New 1.3.5 roles
@@ -287,3 +291,26 @@ Removed: `HaveSeenEnemyPatch`, `CanBeSnappedPatch` (folded constant getter) and
   the map id as an error every frame for the whole raid: 11,079 SAIN error lines in a 3-minute Icebreaker raid.
 - It now logs one warning and stops looking (the map id doesn't change mid-raid). Bots there use SAIN's defaults, as
   before: `Location.Current()` is null, so the per-map modifiers are skipped (one "No settings for None" line per bot).
+
+## Our own gameplay changes (made separately: not in upstream SAIN, not part of the port)
+
+Changes to how SAIN plays that we chose ourselves. They are neither 5.0 port work nor a fix of a broken feature, so
+they are kept apart here. Each says what changed, why, and how to undo it.
+
+### Far enemies that never close in are let go (2026-12-17, user's call)
+
+- **Seen:** Reserve test raid (Satellite history `20261217-020006-6fbf39`, 09:10 to 14:30): three scavs on the
+  south hill held cover (SeekCover, standing still) for 4-6 minutes against a BEAR PMC 140-160 m away who never came
+  closer. Every brief glimpse of him (10:06, 10:08, 13:17, 13:19) renewed his last known place, so the forget time
+  (search delay + 20-60 s) never ran out and they never went back to patrol.
+- **Change:** `EnemyKnownChecker.FarAndNotClosing`. An enemy is no longer known once it has been, for 60 s in a row,
+  more than 100 m away, out of sight and not shooting at the bot (`ShotAtMeRecently`). Seeing it again, it coming within
+  100 m, or it shooting at the bot restarts the 60 s. A bot searching for that enemy is not affected. With no known
+  enemy, SAIN's combat layer lets go and the bot's patrol (ORBIT) takes over again.
+- **Effect:** after a glimpse of a far, idle enemy a bot holds cover for about a minute instead of indefinitely.
+  Close fights, enemies shooting at the bot and searches are unchanged.
+- **Undo:** delete the `FarAndNotClosing` call in `ShallKnowEnemy` (constants `FAR_ENEMY_DISTANCE`,
+  `FAR_ENEMY_GIVE_UP_SEC`).
+- **Tested:** built, IcallReach clean; deployed to the test install only (main install unchanged until the user says).
+- **Deployed:** main install too, 2026-12-17 11:xx (user OK). Old main DLL kept at raidlogs/tmp/SAIN.main-2f01cb5f.dll.
+  Raid proof pending: overnight runs of 2026-12-17, measured by BotTrace SAIN combat-layer hold times.
