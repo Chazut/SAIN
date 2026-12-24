@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 using EFT;
 using EFT.UI;
@@ -37,6 +36,7 @@ public class AttributesGUI
         {
             return value;
         }
+
         return null;
     }
 
@@ -78,6 +78,7 @@ public class AttributesGUI
                 ConfigEditingTracker.Add(attributes.Name, value);
             }
         }
+
         return value;
     }
 
@@ -117,6 +118,7 @@ public class AttributesGUI
             {
                 return value;
             }
+
             //if (CheckEditDictionary(ref value, ref wasEdited, listDepth, config, search))
             //{
             //    return value;
@@ -127,14 +129,17 @@ public class AttributesGUI
                 EditAllValuesInObj(settings, out wasEdited, search, config, listDepth);
                 return value;
             }
+
             if (value is ISettingsGroup group)
             {
                 listDepth++;
                 EditAllValuesInObj(group, out wasEdited, search, config, listDepth);
                 return value;
             }
+
             value = FindListTypeAndEdit(ref value, settingsObject, info, listDepth, out wasEdited, config, search);
         }
+
         return value;
     }
 
@@ -146,6 +151,7 @@ public class AttributesGUI
             EditGenericStructDictionary(dictionary, out wasEdited, config, listDepth, search);
             return true;
         }
+
         return false;
     }
 
@@ -190,10 +196,12 @@ public class AttributesGUI
                     wasEdited = true;
                     changedValues.Add(item.Key, item.Value);
                 }
+
                 attributeInfos.Clear();
                 EndVertical(0f);
             }
         }
+
         foreach (KeyValuePair<T, K> item in changedValues)
         {
             dictionary[item.Key] = item.Value;
@@ -213,6 +221,7 @@ public class AttributesGUI
             if (ExpandableList(suppStateString, null, PresetHandler.EditorDefaults.ConfigEntryHeight, 1, _defaultEntryConfig)) { }
             EndHorizontal(150f);
         }
+
         EndVertical(5f);
     }
 
@@ -236,11 +245,13 @@ public class AttributesGUI
             {
                 entryConfig = _defaultEntryConfig;
             }
+
             StartConfigEntry(listDepth, entryConfig, null);
             if (heightOverride < 0)
             {
                 heightOverride = entryConfig.EntryHeight;
             }
+
             Box(value, Height(heightOverride));
             EndHorizontal(100f);
         }
@@ -361,6 +372,7 @@ public class AttributesGUI
             string outputPers = TextArea(kvp.Value.ToString(), null, Width(300f), Height(PresetHandler.EditorDefaults.ConfigEntryHeight));
             EndHorizontal(150f);
         }
+
         EndVertical(5f);
     }
 
@@ -392,6 +404,7 @@ public class AttributesGUI
                     persDictionary[kvp.Key] = newSelection;
                 }
             }
+
             EndHorizontal(150f);
         }
 
@@ -417,6 +430,7 @@ public class AttributesGUI
             {
                 personalitiesstringList.Add(allPersonalities[i].ToString());
             }
+
             personalities_strings = personalitiesstringList.ToArray();
         }
 
@@ -475,6 +489,7 @@ public class AttributesGUI
         {
             horizDepth *= 25f;
         }
+
         if (info != null && (info.AdvancedOption || info.DeveloperOption) && _labelStyle != null)
         {
             BeginHorizontal(25f);
@@ -531,6 +546,7 @@ public class AttributesGUI
             {
                 layoutParams = [GUILayout.Height(PresetHandler.EditorDefaults.ConfigEntryHeight)];
             }
+
             Box(new GUIContent(info.Name, info.Description), _labelStyle, layoutParams);
         }
 
@@ -543,6 +559,7 @@ public class AttributesGUI
             {
                 value = Toggle((bool)value, (bool)value ? "On" : "Off", EUISoundType.MenuCheckBox, entryConfig.Toggle);
             }
+
             result = value.ToString();
         }
         else if (info.ValueType == typeof(float))
@@ -552,6 +569,7 @@ public class AttributesGUI
             {
                 flValue = BuilderClass.CreateSlider(flValue, info.Min, info.Max, info.Rounding, entryConfig.Toggle);
             }
+
             value = flValue;
             result = flValue.Round(info.Rounding).ToString();
         }
@@ -576,6 +594,7 @@ public class AttributesGUI
             {
                 value = BuilderClass.CleanString(dirtyString, value);
             }
+
             if (value is int || value is float)
             {
                 value = info.Clamp(value);
@@ -632,6 +651,7 @@ public class AttributesGUI
                 {
                     continue;
                 }
+
                 EditStealthValueList(list, defaults);
             }
         }
@@ -653,6 +673,7 @@ public class AttributesGUI
             ItemStealthValue defaultValue = GetDefault(value, defaults);
             EditStealthValue(value, defaultValue);
         }
+
         EndVertical(10f);
     }
 
@@ -670,6 +691,7 @@ public class AttributesGUI
                 return value2;
             }
         }
+
         return null;
     }
 
@@ -693,6 +715,7 @@ public class AttributesGUI
             stealthValue.StealthValue = fvalue;
             ConfigEditingTracker.Add(name, fvalue);
         }
+
         EndHorizontal(150);
     }
 
@@ -709,6 +732,7 @@ public class AttributesGUI
         {
             _listOpen.Add(name, false);
         }
+
         bool isOpen = _listOpen[name];
         isOpen = BuilderClass.ExpandableMenu(name, isOpen, description, height);
         _listOpen[name] = isOpen;
@@ -726,7 +750,7 @@ public class AttributesGUI
 
         var defaultDictionary = info.DefaultDictionary as Dictionary<T, bool>;
         var dictionary = dictValue as Dictionary<T, bool>;
-        List<T> list = dictionary.Keys.ToList();
+        List<T> list = new(dictionary.Keys);
 
         CreateLabelStyle();
 
@@ -767,6 +791,7 @@ public class AttributesGUI
                 dictionary[item] = false;
                 edited = true;
             }
+
             EndHorizontal(150f);
         }
 
@@ -794,12 +819,14 @@ public class AttributesGUI
             {
                 continue;
             }
+
             EditDispStruct(values, soundType, defaultDictionary, out bool newEdit);
             if (newEdit)
             {
                 wasEdited = true;
             }
         }
+
         EndVertical(5f);
     }
 
@@ -826,6 +853,7 @@ public class AttributesGUI
             {
                 continue;
             }
+
             string name = location.ToString();
 
             if (!ExpandableList(name, string.Empty, PresetHandler.EditorDefaults.ConfigEntryHeight + 3, listDepth, config))
@@ -844,6 +872,7 @@ public class AttributesGUI
                 wasEdited = true;
             }
         }
+
         EndVertical(5f);
     }
 
@@ -867,6 +896,7 @@ public class AttributesGUI
             {
                 continue;
             }
+
             BeginHorizontal(200f);
 
             string name = limitSetting.ToString();
@@ -887,8 +917,10 @@ public class AttributesGUI
                 dictionary[limitSetting] = newValue;
                 wasEdited = true;
             }
+
             EndHorizontal(200f);
         }
+
         EndVertical(5f);
     }
 
@@ -1026,6 +1058,7 @@ public class AttributesGUI
             {
                 continue;
             }
+
             list.Add(entry.Key);
         }
 
@@ -1054,8 +1087,10 @@ public class AttributesGUI
                 wasEdited = true;
                 dictionary[item] = floatValue;
             }
+
             EndHorizontal(150f);
         }
+
         list.Clear();
         EndVertical(5f);
     }
@@ -1086,6 +1121,7 @@ public class AttributesGUI
         {
             Box(new GUIContent(configParams.Name), _labelStyle, Height(PresetHandler.EditorDefaults.ConfigEntryHeight));
         }
+
         List<ConfigInfoClass> attributeInfos = [];
         GetAllAttributeInfos(configParams.SettingsObject, attributeInfos, configParams.Search);
         DisplayOptionsByCategory(configParams, attributeInfos, out wasEdited);
@@ -1105,6 +1141,7 @@ public class AttributesGUI
         {
             indent = defaultIndent;
         }
+
         return indent;
     }
 
@@ -1127,75 +1164,90 @@ public class AttributesGUI
             {
                 continue;
             }
+
             if (attributes.DoNotShowGUI)
             {
                 continue;
             }
+
             if (attributes.Category != category)
             {
                 continue;
             }
+
             if (!categoryDrawn)
             {
                 categoryDrawn = true;
                 DrawCategory(configParams, attributes, category);
             }
+
             DisplayConfigGUI(attributes, configParams, count++, out bool newEdit);
             if (newEdit)
             {
                 wasEdited = true;
             }
         }
+
         foreach (ConfigInfoClass attributes in attributeInfos)
         {
             if (attributes.AdvancedOption == false)
             {
                 continue;
             }
+
             if (attributes.DoNotShowGUI)
             {
                 continue;
             }
+
             if (attributes.Category != category)
             {
                 continue;
             }
+
             if (!categoryDrawn)
             {
                 categoryDrawn = true;
                 DrawCategory(configParams, attributes, category);
             }
+
             DisplayConfigGUI(attributes, configParams, count++, out bool newEdit);
             if (newEdit)
             {
                 wasEdited = true;
             }
         }
+
         foreach (ConfigInfoClass attributes in attributeInfos)
         {
             if (attributes.DeveloperOption == false)
             {
                 continue;
             }
+
             if (attributes.DoNotShowGUI)
             {
                 continue;
             }
+
             if (attributes.Category != category)
             {
                 continue;
             }
+
             if (!categoryDrawn)
             {
                 categoryDrawn = true;
                 DrawCategory(configParams, attributes, category);
             }
+
             DisplayConfigGUI(attributes, configParams, count++, out bool newEdit);
             if (newEdit)
             {
                 wasEdited = true;
             }
         }
+
         if (count > 0)
         {
             Space(10f);
@@ -1208,6 +1260,7 @@ public class AttributesGUI
         {
             return;
         }
+
         BeginHorizontal(0f);
         DisplayString($"    Category: {category}    ", configParams.ListDepth, configParams.EntryConfig, 15f);
         FlexibleSpace();
@@ -1227,6 +1280,7 @@ public class AttributesGUI
                 wasEdited = true;
             }
         }
+
         categoriesList.Clear();
     }
 
@@ -1242,6 +1296,7 @@ public class AttributesGUI
             {
                 continue;
             }
+
             outputList.Add(category);
         }
     }
@@ -1273,6 +1328,7 @@ public class AttributesGUI
             edited = true;
             return;
         }
+
         edited = false;
     }
 
@@ -1320,6 +1376,7 @@ public class AttributesGUI
             {
                 continue;
             }
+
             outputList.Add(configInfo);
         }
     }

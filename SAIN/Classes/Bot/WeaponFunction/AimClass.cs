@@ -1,6 +1,5 @@
 ﻿using System;
 using EFT;
-using SAIN.Classes;
 using SAIN.Components;
 using SAIN.SAINComponent.Classes.EnemyClasses;
 using UnityEngine;
@@ -26,19 +25,21 @@ public class AimClass : BotComponentClassBase, IBotClass
         get
         {
             IBotAiming aim = BotOwner.AimingManager.CurrentAiming;
-            if (aim is BotAimingData aimClass)
+            if (aim?.TryCast<BotAimingData>() is { } aimClass)
             {
                 return aimClass._status;
             }
+
             if (aim != null && aim.IsReady)
             {
                 return AimStatus.AimComplete;
             }
+
             return AimStatus.NoTarget;
         }
         set
         {
-            if (BotOwner?.AimingManager?.CurrentAiming is BotAimingData aimClass)
+            if (BotOwner?.AimingManager?.CurrentAiming?.TryCast<BotAimingData>() is { } aimClass)
             {
                 aimClass._status = value;
             }
@@ -54,9 +55,23 @@ public class AimClass : BotComponentClassBase, IBotClass
 
     public bool AimAtTarget(Vector3 shootPoint, Enemy enemy, out bool AimComplete, IBotAiming currentAiming, BotComponent bot)
     {
+        return AimAtContact(shootPoint, enemy, out AimComplete, currentAiming, bot, false);
+    }
+
+    internal bool AimAtContact(
+        Vector3 shootPoint,
+        Enemy enemy,
+        out bool AimComplete,
+        IBotAiming currentAiming,
+        BotComponent bot,
+        bool preparedOpening
+    )
+    {
         BotOwner botOwner = bot.BotOwner;
         BotWeaponManager weaponManager = botOwner.WeaponManager;
-        if (!weaponManager.HaveBullets || weaponManager.Reload.Reloading)
+        // Hands can change before the equipment snapshot catches up. Skip only this tick.
+        var weaponInfo = bot.PlayerComponent?.Equipment?.CurrentWeaponInfo;
+        if (weaponInfo == null || currentAiming == null || !weaponManager.HaveBullets || weaponManager.Reload.Reloading)
         {
             botOwner.ShootData.EndShoot();
             AimComplete = false;
@@ -64,14 +79,13 @@ public class AimClass : BotComponentClassBase, IBotClass
             return false;
         }
 
-        Vector3 firePort = bot.Transform.WeaponData.FirePort;
-        Vector3 ballisticOffset = PlayerMovementController.Util.CalculateBallisticOffset(
-            firePort,
+        Vector3 aimPoint = ContactAimPoint.Calculate(
+            bot.Transform.WeaponData.FirePort,
             shootPoint,
             enemy.EnemyPlayer.Velocity,
-            bot.PlayerComponent.Equipment.CurrentWeaponInfo.BulletSpeed
+            weaponInfo.BulletSpeed,
+            preparedOpening
         );
-        Vector3 aimPoint = shootPoint + ballisticOffset;
 
         var smoother = enemy.PositionSmoother;
 
@@ -88,10 +102,16 @@ public class AimClass : BotComponentClassBase, IBotClass
         // Input the final aim point to EFT's bot aim system.
         // SPT 5.0: SetTarget takes a BotAimTarget (point + "attacking an enemy" + obstacle type). Fields set directly, no bridge call.
         BotAimTarget aimTarget = default;
-        aimTarget.Point = smoother.Position;
+        aimTarget.Point = preparedOpening ? aimPoint : smoother.Position;
         aimTarget.AttackEnemy = true;
         aimTarget.BotToTargetObstacleType = ELookObstacleType.None;
         currentAiming.SetTarget(aimTarget);
+        if (preparedOpening && currentAiming.TryCast<BotAimingData>() is { } aim)
+        {
+            // Derive this frame's correction from SAIN's original sample, never
+            // from a previously scaled endpoint. Keep native timing and safety checks.
+            aim.EndTargetPoint = aim.RealTargetPoint + aim._offsetStandart * MarksmanRules.OpeningError(aim._timeCoef, true);
+        }
 
         if (
             !bot.FriendlyFire.UpdateFriendlyFireStatus(
@@ -107,6 +127,7 @@ public class AimClass : BotComponentClassBase, IBotClass
             Bot.Aim.LoseAimTarget();
             return false;
         }
+
         currentAiming.NodeUpdate();
         Bot.Steering.LookToPoint(currentAiming.EndTargetPoint);
         AimComplete =
@@ -133,20 +154,23 @@ public class AimClass : BotComponentClassBase, IBotClass
         {
             return false;
         }
+
         if (BotOwner.WeaponManager.Reload.Reloading)
         {
             //return false;
         }
+
         if (!Bot.HasEnemy)
         {
             //return false;
         }
+
         return true;
     }
 
     public void LoseAimTarget()
     {
-        if (BotOwner.AimingManager.CurrentAiming is BotAimingData aimClass && aimClass._status != AimStatus.NoTarget)
+        if (BotOwner.AimingManager?.CurrentAiming?.TryCast<BotAimingData>() is { } aimClass && aimClass._status != AimStatus.NoTarget)
         {
             aimClass._status = AimStatus.NoTarget;
         }

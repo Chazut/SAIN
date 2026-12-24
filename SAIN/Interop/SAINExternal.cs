@@ -12,8 +12,14 @@ namespace SAIN.Interop;
 /// <summary>
 /// A class containing various static methods that can be called with reflection
 /// </summary>
-public static class SAINExternal
+public static partial class SAINExternal
 {
+    /// <summary>Identifies the initialized tactical provider. Per-bot role and authority gates still apply.</summary>
+    public static string GetTacticalProvider()
+    {
+        return SAINPlugin.NativeStartupComplete ? TacticalIntegration.ProviderStatus : "startup-incomplete";
+    }
+
     public static bool IgnoreHearing(BotOwner bot, bool value, bool ignoreUnderFire, float duration)
     {
         var component = GetBotComponent(bot);
@@ -28,12 +34,19 @@ public static class SAINExternal
 
     public static string GetPersonality(BotOwner bot)
     {
-        var component = GetBotComponent(bot);
-        if (component == null)
+        // A spectator can see the owner between component attachment and Info initialization.
+        if (bot == null)
         {
             return string.Empty;
         }
-        return component.Info.Personality.ToString();
+
+        var component = GetBotComponent(bot);
+        if (component == null || component.Info is not { } info)
+        {
+            return string.Empty;
+        }
+
+        return info.Personality.ToString();
     }
 
     private static BotComponent GetBotComponent(BotOwner bot)
@@ -42,6 +55,7 @@ public static class SAINExternal
         {
             return botComponent;
         }
+
         return bot.GetComponent<BotComponent>();
     }
 
@@ -68,6 +82,7 @@ public static class SAINExternal
 #endif
             return;
         }
+
         var extractedBots = botController.BotExtractManager?.ExtractedBots;
         if (extractedBots == null)
         {
@@ -76,6 +91,7 @@ public static class SAINExternal
 #endif
             return;
         }
+
         list.Clear();
         list.AddRange(extractedBots);
     }
@@ -90,6 +106,7 @@ public static class SAINExternal
 #endif
             return;
         }
+
         var extractedBots = botController.BotExtractManager?.BotExtractionInfos;
         if (extractedBots == null)
         {
@@ -98,6 +115,7 @@ public static class SAINExternal
 #endif
             return;
         }
+
         list.Clear();
         list.AddRange(extractedBots);
     }
@@ -127,7 +145,7 @@ public static class SAINExternal
 
     private static bool DebugExternal
     {
-        get { return SAINPlugin.DebugSettings.Logs.DebugExternal; }
+        get { return SAINPlugin.DebugSettings.Logs.DebugExternal && Logger.InfoEnabled; }
     }
 
     public static float TimeSinceSenseEnemy(BotOwner botOwner)
@@ -177,6 +195,7 @@ public static class SAINExternal
         {
             return false;
         }
+
         if (IsBotInCombat(component, out var reason))
         {
             if (DebugExternal)
@@ -186,6 +205,7 @@ public static class SAINExternal
 
             return false;
         }
+
         if (IsBotSearching(component))
         {
             if (DebugExternal)
@@ -195,6 +215,7 @@ public static class SAINExternal
 
             return false;
         }
+
         return true;
     }
 
@@ -222,6 +243,7 @@ public static class SAINExternal
         {
             return !component.Search.PathFinder.SearchedTargetPosition;
         }
+
         return false;
     }
 
@@ -237,32 +259,38 @@ public static class SAINExternal
         {
             return false;
         }
+
         if (enemy.IsVisible)
         {
             reason = ECombatReason.EnemyVisible;
             return true;
         }
+
         if (enemy.TimeSinceSeen < TimeSinceSeenThreshold)
         {
             reason = ECombatReason.EnemySeenRecently;
             return true;
         }
+
         if (enemy.TimeSinceHeard < TimeSinceHeardThreshold)
         {
             reason = ECombatReason.EnemyHeardRecently;
             return true;
         }
+
         BotMemory memory = component.BotOwner.Memory;
         if (memory.IsUnderFire)
         {
             reason = ECombatReason.UnderFireNow;
             return true;
         }
+
         if (memory.UnderFireTime + TimeSinceUnderFireThreshold < Time.time)
         {
             reason = ECombatReason.UnderFireRecently;
             return true;
         }
+
         return false;
     }
 

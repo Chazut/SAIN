@@ -60,7 +60,7 @@ internal class ShiftCoverAction(BotOwner bot) : BotAction(bot, nameof(ShiftCover
             return true;
         }
 
-        var coverInUse = Bot.Cover.CoverInUse;
+        var coverInUse = Bot.Cover.TakeShiftOrigin(this);
         if (coverInUse != null)
         {
             if (NewPoint == null)
@@ -92,16 +92,19 @@ internal class ShiftCoverAction(BotOwner bot) : BotAction(bot, nameof(ShiftCover
                     }
                 }
             }
+
             if (NewPoint == null)
             {
                 Bot.Decision.EnemyDecisions.ShiftCoverComplete = true;
             }
         }
+
         return false;
     }
 
     public override void Start()
     {
+        Bot.Cover.BindShift(this);
         base.Start();
         Bot.Decision.EnemyDecisions.ShiftCoverComplete = false;
     }
@@ -111,6 +114,7 @@ internal class ShiftCoverAction(BotOwner bot) : BotAction(bot, nameof(ShiftCover
 
     public override void Stop()
     {
+        Bot.Cover.ClearShift();
         base.Stop();
         NewPoint = null;
         UsedPoints.Clear();

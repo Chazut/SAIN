@@ -32,33 +32,33 @@ public static class Vector
         return result;
     }
 
-    private static bool CheckThreePoints(Vector3 from, Vector3 midPoint, Vector3 target, out Vector3 hitPos)
+    // Both results share the first scene query. Other consumers retain the original
+    // result while managed actors check the remaining segment toward its endpoint.
+    internal static Vector3 DangerPoints(Vector3 position, Vector3 force, float mass, out Vector3 forwardPoint)
     {
-        Vector3 direction = midPoint - from;
-        if (
-            Physics.Raycast(
-                new Ray(from, direction),
-                out RaycastHit raycastHit,
-                direction.magnitude,
-                LayersMaskController.HighPolyWithTerrainMask
-            )
-        )
+        Vector3 end = CalculateForce(position, force / mass);
+        Vector3 middle = (position + end) / 2f;
+        if (TrySegment(position, middle - position, out var first))
         {
-            hitPos = raycastHit.point;
-            return false;
+            return forwardPoint = first;
         }
 
-        Vector3 direction2 = midPoint - target;
-        if (
-            Physics.Raycast(
-                new Ray(midPoint, direction2),
-                out raycastHit,
-                direction2.magnitude,
-                LayersMaskController.HighPolyWithTerrainMask
-            )
-        )
+        Vector3 remaining = end - middle;
+        forwardPoint = TrySegment(middle, remaining, out var forward) ? forward : end;
+        return TrySegment(middle, -remaining, out var legacy) ? legacy : end;
+    }
+
+    private static bool TrySegment(Vector3 start, Vector3 delta, out Vector3 point)
+    {
+        bool blocked = Physics.Raycast(new Ray(start, delta), out var hit, delta.magnitude, LayersMaskController.HighPolyWithTerrainMask);
+        point = hit.point;
+        return blocked;
+    }
+
+    private static bool CheckThreePoints(Vector3 from, Vector3 midPoint, Vector3 target, out Vector3 hitPos)
+    {
+        if (TrySegment(from, midPoint - from, out hitPos) || TrySegment(midPoint, midPoint - target, out hitPos))
         {
-            hitPos = raycastHit.point;
             return false;
         }
 
@@ -88,6 +88,7 @@ public static class Vector
         {
             return false;
         }
+
         bool flag = false;
         Vector3 vector = shootToPoint.Point - firePos;
         Ray ray = new(firePos, vector);
@@ -106,6 +107,7 @@ public static class Vector
                 flag = true;
             }
         }
+
         return flag;
     }
 

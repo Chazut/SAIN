@@ -12,8 +12,9 @@ using UnityEngine.AI;
 
 namespace SAIN.SAINComponent.Classes.Decision;
 
-public class EnemyDecisionClass : BotBase
+public partial class EnemyDecisionClass : BotBase
 {
+    private float _nextShiftDiagnostic;
     private static readonly float RushEnemyMaxPathDistance = 10f;
     private static readonly float RushEnemyMaxPathDistanceSprint = 20f;
     private static readonly float RushEnemyLowAmmoRatio = 0.5f;
@@ -31,7 +32,7 @@ public class EnemyDecisionClass : BotBase
 
     public Vector3? FiringPosition
     {
-        get { return _firingPositionFinder.Position; }
+        get { return _selectedLossDestination ?? _firingPositionFinder.Position; }
     }
 
     public EnemyDecisionClass(BotComponent sain)
@@ -44,6 +45,11 @@ public class EnemyDecisionClass : BotBase
 
     public bool GetDecision(out ECombatDecision result, Enemy enemy, EnemyList knownEnemies)
     {
+        BeginProposal();
+        ReplayPush = null;
+        _selectedLossDestination = null;
+        _selectedPost = false;
+        LossWatchPoint = null;
         if (enemy == null)
         {
             result = ECombatDecision.None;
@@ -57,6 +63,21 @@ public class EnemyDecisionClass : BotBase
 #endif
 
         BotWeaponManager weaponManager = BotOwner.WeaponManager;
+        bool tacticsAllowed = TacticalRoleScope.Supports(Bot) && TacticalIntegration.Allows(Bot);
+        bool nativeHandsBusy =
+            weaponManager == null
+            || weaponManager.Selector?.IsChanging == true
+            || weaponManager.Grenades?.ThrowindNow == true
+            || Bot.Player.HandsController?.TryCast<IMedsController>() != null
+            || Bot.Player.HandsController?.TryCast<IGrenadeController>() != null;
+        ObserveOutcome(enemy, tacticsAllowed, nativeHandsBusy || !weaponManager.HaveBullets || weaponManager.Reload.Reloading);
+        if (tacticsAllowed && !nativeHandsBusy && !weaponManager.HaveBullets && !weaponManager.Reload.Reloading && TryDryWithdrawal(enemy))
+        {
+            result = ECombatDecision.SeekCover;
+            ProposeTactic(enemy, result, "A14-CLIENT");
+            return true;
+        }
+
         if (weaponManager == null || !weaponManager.HaveBullets || weaponManager.Reload.Reloading)
         {
             result = ECombatDecision.Retreat;
@@ -71,7 +92,77 @@ public class EnemyDecisionClass : BotBase
         }
 #endif
 
+        if (tacticsAllowed && GlobalSettings.General.TacticalEnvironment.Relocation)
+        {
+            Bot.ActiveContactMotion()?.RememberIncoming(enemy);
+        }
+
+        if (tacticsAllowed && Bot.DoorTactic.ShallEmergencyRetreat(enemy, out reason))
+        {
+            result = Bot.DoorTactic.RecoveryDecision;
+            ProposeTactic(enemy, result, "D13");
+            return true;
+        }
+
+        if (tacticsAllowed && Bot.DoorOpener.HasTacticalEntry)
+        {
+            result = Bot.DoorOpener.TacticalEntryDecision;
+            ProposeTactic(enemy, result, "D15");
+            return true;
+        }
+
+        if (nativeHandsBusy)
+        {
+            _sight.Clear();
+        }
+
+        if (tacticsAllowed && !nativeHandsBusy && !Bot.DoorTactic.Active && Bot.ContactMotion?.FeintPullBack(enemy) == true)
+        {
+            result = ECombatDecision.Retreat;
+            ProposeTactic(enemy, result, "M14");
+            return true;
+        }
+
+        if (tacticsAllowed && !nativeHandsBusy && !Bot.DoorTactic.Active && TryAvoidFight(enemy, out result))
+        {
+            ProposeTactic(enemy, result, "A14-CLIENT");
+            return true;
+        }
+
+        if (tacticsAllowed && !nativeHandsBusy && !Bot.DoorTactic.Active && TryReactToLoss(enemy, out result))
+        {
+            ProposeTactic(enemy, result, "S05");
+            return true;
+        }
+
+        if (tacticsAllowed && !nativeHandsBusy && !Bot.DoorTactic.Active && Bot.AfterContact.CoverMateInCombat(Bot))
+        {
+            result = ECombatDecision.Freeze;
+            ProposeTactic(enemy, result, "S04");
+            return true;
+        }
+
+        if (enemy.IsScavMarksman && tacticsAllowed && !nativeHandsBusy && !Bot.DoorTactic.Active && ShouldRepositionForPost(enemy))
+        {
+            _selectedPost = true;
+            result = ECombatDecision.MoveToEngage;
+            ProposeTactic(enemy, result, "X-OPEN");
+            return true;
+        }
+
+        if (tacticsAllowed && !nativeHandsBusy && KeepLastSeenAngle(enemy, knownEnemies, out result))
+        {
+            ProposeTactic(enemy, result, "A03");
+            return true;
+        }
+
         bool canTakeAggressiveAction = CanBeAggressive(ref reason);
+        if (tacticsAllowed && canTakeAggressiveAction && !nativeHandsBusy && Bot.DoorTactic.TryResumeInterruptedDoor(enemy))
+        {
+            result = ECombatDecision.DoorTactic;
+            ProposeTactic(enemy, result, "D12");
+            return true;
+        }
 #if DEBUG
         if (SAINPlugin.DebugMode)
         {
@@ -79,7 +170,53 @@ public class EnemyDecisionClass : BotBase
         }
 #endif
 
-        bool shallShoot = shallStandAndShoot(enemy, out reason, knownEnemies);
+        if (tacticsAllowed && Bot.ContactMotion?.CanContinueRelocation(enemy) == true)
+        {
+            result = ECombatDecision.Freeze;
+            ProposeTactic(enemy, result, "M13");
+            return true;
+        }
+
+        if (
+            tacticsAllowed
+            && !nativeHandsBusy
+            && canTakeAggressiveAction
+            && !Bot.DoorTactic.Active
+            && Bot.ActiveContactMotion()?.SelectCoverAction(enemy) is string coverFeature
+        )
+        {
+            result = ECombatDecision.Freeze;
+            ProposeTactic(enemy, result, coverFeature);
+            return true;
+        }
+
+        if (
+            tacticsAllowed
+            && canTakeAggressiveAction
+            && !nativeHandsBusy
+            && !Bot.DoorTactic.Active
+            && Bot.SquadCombat.ShallUse(enemy, out reason)
+        )
+        {
+            result = ECombatDecision.SquadTactic;
+            return true;
+        }
+
+        if (tacticsAllowed && canTakeAggressiveAction && TryCombatUtility(enemy, knownEnemies, nativeHandsBusy, out result))
+        {
+            ProposeTactic(
+                enemy,
+                result,
+                result == ECombatDecision.DoorTactic ? "D01"
+                    : _choseVisible ? "A02"
+                    : "A01"
+            );
+            return true;
+        }
+
+        _tacticalEnemy = null;
+
+        bool shallShoot = shallStandAndShoot(enemy, out reason);
 #if DEBUG
         if (SAINPlugin.DebugMode)
         {
@@ -92,9 +229,11 @@ public class EnemyDecisionClass : BotBase
             {
                 Bot.Info.CalcHoldGroundDelay();
             }
+
             result = ECombatDecision.StandAndShoot;
             return true;
         }
+
         bool shallShootDistant = shallShootDistantEnemy(enemy, out reason);
 #if DEBUG
         if (SAINPlugin.DebugMode)
@@ -119,7 +258,19 @@ public class EnemyDecisionClass : BotBase
 #endif
             if (shallRush)
             {
+                if (tacticsAllowed && Bot.DoorTactic.Active)
+                {
+                    Bot.DoorTactic.End("rushInstead");
+                }
+
+                SetPushContext(enemy, reason);
                 result = ECombatDecision.RushEnemy;
+                return true;
+            }
+
+            if (tacticsAllowed && Bot.DoorTactic.ShallUse(enemy, out reason))
+            {
+                result = ECombatDecision.DoorTactic;
                 return true;
             }
 
@@ -158,10 +309,12 @@ public class EnemyDecisionClass : BotBase
 #endif
             if (search)
             {
-                if (Bot.Decision.CurrentCombatDecision != ECombatDecision.Search)
+                if (tacticsAllowed && Bot.DoorTactic.ShallClearOnSearch(enemy, out reason))
                 {
-                    enemy.Status.NumberOfSearchesStarted++;
+                    result = ECombatDecision.DoorTactic;
+                    return true;
                 }
+
                 result = ECombatDecision.Search;
                 return true;
             }
@@ -199,6 +352,14 @@ public class EnemyDecisionClass : BotBase
             DecisionReasons.AppendLine($"8. Seek Cover: [{true}, {Bot.Cover.CoverSeekingState}]");
         }
 #endif
+        if (tacticsAllowed && !nativeHandsBusy && GlobalSettings.General.UseHiddenContactTactics && HoldWithoutCover(enemy, knownEnemies))
+        {
+            result = ECombatDecision.Freeze;
+            return true;
+        }
+
+        _hiddenFallback = false;
+        MarkNativeFallback(enemy);
         result = ECombatDecision.SeekCover;
         return true;
     }
@@ -231,26 +392,31 @@ public class EnemyDecisionClass : BotBase
             reason = "wontFreeze";
             return false;
         }
+
         if (!enemy.Hearing.EnemyHeardFromPeace)
         {
             reason = "notHeardFromPeace";
             return false;
         }
+
         if (!Bot.Memory.Location.IsIndoors)
         {
             reason = "outside";
             return false;
         }
+
         if (enemy.Seen && enemy.TimeSinceSeen < FREEZE_MIN_TIMESINCESEEN)
         {
             reason = "seenRecent";
             return false;
         }
+
         if (enemy.TimeSinceLastKnownUpdated > FREEZE_MAX_TIMESINCEHEARD)
         {
             reason = "haventHeard";
             return false;
         }
+
         if (enemy.KnownPlaces.BotDistanceFromLastKnown > FREEZE_MAX_DISTANCE)
         {
             reason = "tooFar";
@@ -269,6 +435,7 @@ public class EnemyDecisionClass : BotBase
             reason = "frozenTooLong";
             return false;
         }
+
         reason = "timeForFreeze";
         return true;
     }
@@ -276,6 +443,25 @@ public class EnemyDecisionClass : BotBase
     private bool shallThrowGrenade(Enemy enemy, out string reason)
     {
         return Bot.Grenade.GrenadeThrowDecider.GetDecision(enemy, out reason);
+    }
+
+    internal string ReplayPush { get; private set; }
+
+    private void SetPushContext(Enemy enemy, string reason)
+    {
+        ReplayPush = reason switch
+        {
+            "enemyHurtBad" or "enemyHurtAndProne" => "SAIN:Action:Pushing:Target looks badly hurt",
+            "heardOpportunity" => "SAIN:Action:Pushing:Heard an opening",
+            "enemyVulnerable" => enemy.Status.VulnerableAction switch
+            {
+                EEnemyAction.Healing or EEnemyAction.UsingSurgery => "SAIN:Action:Pushing:Target is healing",
+                EEnemyAction.Reloading => "SAIN:Action:Pushing:Target is reloading",
+                EEnemyAction.Looting => "SAIN:Action:Pushing:Target is looting",
+                _ => "SAIN:Action:Pushing:Target looks vulnerable",
+            },
+            _ => null,
+        };
     }
 
     private bool shallRushEnemy(Enemy enemy, out string reason)
@@ -286,21 +472,53 @@ public class EnemyDecisionClass : BotBase
             reason = "imDying";
             return false;
         }
+
+        if (Bot.Decision.SelfActionDecisions.WantsFirstAid)
+        {
+            reason = "needsFirstAid";
+            return false;
+        }
+
         if (enemy.Path.PathToEnemyStatus != UnityEngine.AI.NavMeshPathStatus.PathComplete)
         {
             reason = "incompletePath";
             return false;
         }
+
         if (Bot.Decision.SelfActionDecisions.LowOnAmmo(RushEnemyLowAmmoRatio))
         {
             reason = "lowAmmo";
             return false;
         }
+
+        var opportunities = SAINPlugin.LoadedPreset.GlobalSettings.General.HeardOpportunities;
+        bool personal = opportunities.Enabled && TacticalRoleScope.Supports(Bot) && TacticalIntegration.Allows(Bot);
+        if (
+            personal
+            && enemy.Events.PersonalOpportunity.HasEpisode
+            && enemy.EnemyKnown
+            && enemy.Status.VulnerableAction != EEnemyAction.HasGrenade
+            && Bot.Info.PersonalitySettings.Rush.CanRushEnemyReloadHeal
+            && enemy.Events.PersonalOpportunity.Reachable(
+                UnityEngine.Time.time,
+                enemy.Path.PathLength,
+                Bot.Info.Personality,
+                BotOwner.Memory.IsUnderFire,
+                HasOtherVisibleThreat(enemy),
+                opportunities
+            )
+        )
+        {
+            reason = "heardOpportunity";
+            return true;
+        }
+
         if (!checkInRangeForRush(enemy))
         {
             reason = "outOfRange";
             return false;
         }
+
         if (
             enemy.Hearing.EnemyHeardFromPeace
             && Bot.Info.PersonalitySettings.Search.HeardFromPeaceBehavior == EHeardFromPeaceBehavior.Charge
@@ -309,29 +527,53 @@ public class EnemyDecisionClass : BotBase
             reason = "heardFromPeaceCharge";
             return true;
         }
+
         if (!Bot.Info.PersonalitySettings.Rush.CanRushEnemyReloadHeal)
         {
             reason = "cantRush";
             return false;
         }
 
-        if (enemy.Status.VulnerableAction != EEnemyAction.None)
+        var vulnerableAction = enemy.Status.VulnerableAction;
+        if (
+            vulnerableAction != EEnemyAction.None
+            && (
+                !personal
+                || vulnerableAction != EEnemyAction.HasGrenade && (enemy.IsVisible || !enemy.Events.PersonalOpportunity.HasEpisode)
+            )
+        )
         {
             reason = "enemyVulnerable";
             return true;
         }
+
         ETagStatus enemyHealth = enemy.EnemyPlayer.HealthStatus;
         if (enemyHealth == ETagStatus.Dying)
         {
             reason = "enemyHurtBad";
             return true;
         }
+
         if (enemyHealth == ETagStatus.BadlyInjured && enemy.EnemyPlayer.IsInPronePose)
         {
             reason = "enemyHurtAndProne";
             return true;
         }
+
         reason = "notGoodTimeTo";
+        return false;
+    }
+
+    private bool HasOtherVisibleThreat(Enemy target)
+    {
+        foreach (var other in Bot.EnemyController.KnownEnemies)
+        {
+            if (other != null && other != target && other.EnemyKnown && other.IsVisible)
+            {
+                return true;
+            }
+        }
+
         return false;
     }
 
@@ -343,10 +585,12 @@ public class EnemyDecisionClass : BotBase
         {
             return true;
         }
+
         if (enemy.Path.PathLength < RushEnemyMaxPathDistanceSprint * modifier && BotOwner.CanSprintPlayer)
         {
             return true;
         }
+
         return false;
     }
 
@@ -357,6 +601,7 @@ public class EnemyDecisionClass : BotBase
             reason = "cantShift";
             return false;
         }
+
         if (Bot.Suppression.IsSuppressed)
         {
             reason = "suppressed";
@@ -369,23 +614,36 @@ public class EnemyDecisionClass : BotBase
             return true;
         }
 
+        if (Bot.Cover.WaitForShiftCandidate())
+        {
+            reason = "no-native-shift-candidate";
+            if (Logger.DebugEnabled && Time.time >= _nextShiftDiagnostic)
+            {
+                _nextShiftDiagnostic = Time.time + 5f;
+                Logger.LogDebug($"{Bot.ProfileId} kept SeekCover: {reason}");
+            }
+
+            return false;
+        }
+
+        float waitFactor = Bot.Info.PersonalitySettings.Cover.ShiftCoverTimeMultiplier;
         if (
             Bot.Cover.CoverInUse != null
-            && Bot.Info.PersonalitySettings.Cover.CanShiftCoverPosition
-            && Bot.Decision.TimeSinceChangeDecision > ShiftCoverChangeDecisionTime
+            && Bot.Decision.TimeSinceChangeDecision > ShiftCoverChangeDecisionTime * waitFactor
             && TimeForNewShift < Time.time
         )
         {
             if (enemy != null)
             {
-                if (enemy.Seen && !enemy.IsVisible && enemy.TimeSinceSeen > ShiftCoverTimeSinceSeen)
+                if (enemy.Seen && !enemy.IsVisible && enemy.TimeSinceSeen > ShiftCoverTimeSinceSeen * waitFactor)
                 {
                     TimeForNewShift = Time.time + ShiftCoverNewCoverTime;
                     ShiftResetTimer = Time.time + ShiftCoverResetTime;
                     reason = "enemyNotSeen";
                     return true;
                 }
-                if (!enemy.Seen && enemy.KnownPlaces.TimeSinceLastKnownUpdated > ShiftCoverTimeSinceEnemyCreated)
+
+                if (!enemy.Seen && enemy.KnownPlaces.TimeSinceLastKnownUpdated > ShiftCoverTimeSinceEnemyCreated * waitFactor)
                 {
                     TimeForNewShift = Time.time + ShiftCoverNewCoverTime;
                     ShiftResetTimer = Time.time + ShiftCoverResetTime;
@@ -393,7 +651,8 @@ public class EnemyDecisionClass : BotBase
                     return true;
                 }
             }
-            if (enemy == null && Bot.Decision.TimeSinceChangeDecision > ShiftCoverNoEnemyResetTime)
+
+            if (enemy == null && Bot.Decision.TimeSinceChangeDecision > ShiftCoverNoEnemyResetTime * waitFactor)
             {
                 TimeForNewShift = Time.time + ShiftCoverNewCoverTime;
                 ShiftResetTimer = Time.time + ShiftCoverResetTime;
@@ -417,15 +676,18 @@ public class EnemyDecisionClass : BotBase
                 ShiftResetTimer = -1f;
                 return false;
             }
+
             if (!Bot.Mover.Moving)
             {
                 return false;
             }
+
             if (!ShiftCoverComplete)
             {
                 return true;
             }
         }
+
         return false;
     }
 
@@ -436,11 +698,13 @@ public class EnemyDecisionClass : BotBase
             reason = "enemyVisible";
             return false;
         }
+
         if (Bot.Memory.Health.HealthStatus == ETagStatus.Dying)
         {
             reason = "imDying";
             return false;
         }
+
         if (enemy.KnownPlaces.TimeSinceLastKnownUpdated > MOVE_TO_ENGAGE_MAX_TIME_SINCE_KNOWN)
         {
             reason = "knownTooOld";
@@ -475,6 +739,7 @@ public class EnemyDecisionClass : BotBase
             reason = "shootingDistantEnemy";
             return true;
         }
+
         if (
             _nextShootDistTargetTime < Time.time
             && enemy.RealDistance > Bot.Info.FileSettings.Shoot.MaxPointFireDistance
@@ -489,6 +754,7 @@ public class EnemyDecisionClass : BotBase
             reason = "shootingDistantEnemy";
             return true;
         }
+
         reason = string.Empty;
         return false;
     }
@@ -506,53 +772,49 @@ public class EnemyDecisionClass : BotBase
         {
             reason = "cantSearch";
         }
+
         return shallSearch;
     }
 
-    private bool shallStandAndShoot(Enemy enemy, out string reason, EnemyList KnownEnemies)
+    private bool shallStandAndShoot(Enemy enemy, out string reason)
     {
         if (!enemy.IsVisible)
         {
             reason = "cantSeeEnemy";
             return false;
         }
+
         if (!enemy.CanShoot)
         {
             reason = "cantShootEnemy";
             return false;
         }
+
         if (BotOwner.WeaponManager?.HaveBullets == false)
         {
             reason = "noBullets";
             return false;
         }
+
         if (enemy.RealDistance > Bot.Info.WeaponInfo.EffectiveWeaponDistance * 1.25f)
         {
             reason = "outOfRange";
             return false;
         }
-        if (enemy.IsZombie)
-        {
-            bool hasShooterContact = false;
-            foreach (var knownEnemy in KnownEnemies)
-            {
-                if (knownEnemy?.IsZombie != true)
-                {
-                    hasShooterContact = true;
-                }
-            }
-            if (!hasShooterContact)
-            {
-                reason = "shootZombie";
-                return true;
-            }
-        }
+
         bool searchingForEnemy = enemy.Events.OnSearch.Value;
         float holdGroundInterval = Bot.Info.HoldGroundDelay;
         if (searchingForEnemy)
         {
-            holdGroundInterval = Mathf.Max(holdGroundInterval, 0.5f) * UnityEngine.Random.Range(0.66f, 1.33f);
+            if (_holdGroundSighting != enemy.Vision.VisibleStartTime)
+            {
+                _holdGroundSighting = enemy.Vision.VisibleStartTime;
+                _holdGroundRoll = UnityEngine.Random.Range(0.66f, 1.33f);
+            }
+
+            holdGroundInterval = Mathf.Max(holdGroundInterval, 0.5f) * _holdGroundRoll;
         }
+
         if (holdGroundInterval <= 0.0f)
         {
             reason = "wontHoldGround";
@@ -582,6 +844,7 @@ public class EnemyDecisionClass : BotBase
             reason = "holdingHaveSomeCover";
             return true;
         }
+
         reason = "outOfTime";
         return false;
     }
@@ -625,4 +888,6 @@ public class EnemyDecisionClass : BotBase
     private float _endShootDistTargetTime;
     private float TimeForNewShift;
     private float ShiftResetTimer;
+    private float _holdGroundSighting = -1f;
+    private float _holdGroundRoll = 1f;
 }

@@ -45,6 +45,7 @@ public sealed class WriteOnlyAttribute : Attribute { }
 public struct NativeArray<T> : IDisposable, IEnumerable<T>
 {
     private T[] _array;
+    private int? _prefixLength;
 
     public NativeArray(int length, Allocator allocator, NativeArrayOptions options = NativeArrayOptions.ClearMemory)
     {
@@ -75,7 +76,14 @@ public struct NativeArray<T> : IDisposable, IEnumerable<T>
 
     public readonly int Length
     {
-        get { return _array?.Length ?? 0; }
+        get { return _prefixLength ?? _array?.Length ?? 0; }
+    }
+
+    // Keep the persistent backing arrays alive while scheduling only the current frame's commands.
+    internal readonly NativeArray<T> Prefix(int count)
+    {
+        if ((uint)count > (uint)Length) throw new ArgumentOutOfRangeException(nameof(count));
+        return new NativeArray<T>(_array) { _prefixLength = count };
     }
 
     public T this[int index]
@@ -87,11 +95,12 @@ public struct NativeArray<T> : IDisposable, IEnumerable<T>
     public void Dispose()
     {
         _array = null;
+        _prefixLength = null;
     }
 
     public readonly T[] ToArray()
     {
-        return _array == null ? [] : (T[])_array.Clone();
+        return AsSpan().ToArray();
     }
 
     public readonly void CopyFrom(T[] array)
@@ -106,13 +115,13 @@ public struct NativeArray<T> : IDisposable, IEnumerable<T>
 
     public readonly Span<T> AsSpan()
     {
-        return _array;
+        return _array.AsSpan(0, Length);
     }
 
     public readonly IEnumerator<T> GetEnumerator()
     {
         T[] array = _array ?? [];
-        for (int i = 0; i < array.Length; i++)
+        for (int i = 0; i < Length; i++)
         {
             yield return array[i];
         }

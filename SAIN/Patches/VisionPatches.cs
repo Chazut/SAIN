@@ -25,15 +25,17 @@ public class UpdateLightEnablePatch : ModulePatch
     [PatchPrefix]
     public static bool PatchPrefix(float curLightDist, ref float __result, BotLight __instance)
     {
+        if (!__instance._owner || !SAINEnableClass.GetSAIN(__instance._owner, out var flashedBot))
+        {
+            return true;
+        }
+
         __result = curLightDist;
-        if (SAINEnableClass.GetSAIN(__instance._owner, out var flashedBot) && flashedBot.Flashed.IsFlashed)
+        if (flashedBot.Flashed.IsFlashed)
         {
             return false;
         }
-        if (!__instance._owner)
-        {
-            return false;
-        }
+
         __instance._curLightDist = curLightDist;
 
         float timeModifier = BotManagerComponent.Instance.TimeVision.TimeVisionDistanceModifier;
@@ -54,6 +56,7 @@ public class UpdateLightEnablePatch : ModulePatch
             }
             catch { }
         }
+
         if (wantOff)
         {
             try
@@ -85,6 +88,7 @@ public class UpdateLightEnablePatch : ModulePatch
 #endif
                     return false;
                 }
+
                 PlayerComponent playerComponent = gameworld.PlayerTracker.GetPlayerComponent(__instance._owner.ProfileId);
                 if (playerComponent == null)
                 {
@@ -93,6 +97,7 @@ public class UpdateLightEnablePatch : ModulePatch
 #endif
                     return false;
                 }
+
                 if (playerComponent.Flashlight.WhiteLight || (__instance._owner.NightVision.UsingNow && playerComponent.Flashlight.IRLight))
                 {
                     float min = __instance._owner.Settings.FileSettings.Look.VISIBLE_DISNACE_WITH_LIGHT;
@@ -100,6 +105,7 @@ public class UpdateLightEnablePatch : ModulePatch
                 }
             }
         }
+
         return false;
     }
 }
@@ -114,10 +120,16 @@ public class UpdateLightEnablePatch2 : ModulePatch
     [PatchPrefix]
     public static bool PatchPrefix(BotLight __instance)
     {
+        if (!SAINEnableClass.GetSAIN(__instance._owner, out _))
+        {
+            return true;
+        }
+
         if (!__instance.IsEnable)
         {
             return false;
         }
+
         float timeModifier = BotManagerComponent.Instance.TimeVision.TimeVisionDistanceModifier;
         float turnOffRatio = GlobalSettingsClass.Instance.Look.Light.LightOffRatio;
         bool wantOff = timeModifier >= turnOffRatio;
@@ -125,6 +137,7 @@ public class UpdateLightEnablePatch2 : ModulePatch
         {
             __instance.TurnOff(true, true);
         }
+
         return false;
     }
 }
@@ -139,7 +152,12 @@ public class ToggleNightVisionPatch : ModulePatch
     [PatchPrefix]
     public static bool PatchPrefix(BotNightVisionData __instance)
     {
-        if (SAINEnableClass.GetSAIN(__instance._owner, out var flashedBot) && flashedBot.Flashed.IsFlashed)
+        if (!SAINEnableClass.GetSAIN(__instance._owner, out var flashedBot))
+        {
+            return true;
+        }
+
+        if (flashedBot.Flashed.IsFlashed)
         {
             return false;
         }
@@ -163,11 +181,13 @@ public class ToggleNightVisionPatch : ModulePatch
             {
                 __instance.ToggleOnIfNeed();
             }
+
             if (timeModifier >= turnOffRatio)
             {
                 __instance.MoveToHeadPocket();
             }
         }
+
         return false;
     }
 }
@@ -237,8 +257,13 @@ public class NoAIESPPatch : ModulePatch
     }
 
     [PatchPrefix]
-    public static bool PatchPrefix(ref bool __result)
+    public static bool PatchPrefix(BotOwner __instance, ref bool __result)
     {
+        if (!SAINEnableClass.GetSAIN(__instance, out _))
+        {
+            return true;
+        }
+
         __result = false;
         return false;
     }
@@ -254,18 +279,26 @@ public class BotLightTurnOnPatch : ModulePatch
     [PatchPrefix]
     public static bool PatchPrefix(BotLight __instance)
     {
+        if (!SAINEnableClass.GetSAIN(__instance._owner, out _))
+        {
+            return true;
+        }
+
         if (__instance._isInDarkPlace && !SAINPlugin.LoadedPreset.GlobalSettings.General.Flashlight.AllowLightOnForDarkBuildings)
         {
             __instance._isInDarkPlace = false;
         }
+
         if (__instance._isInDarkPlace || __instance._owner.Memory.GoalEnemy != null)
         {
             return true;
         }
+
         if (!ShallTurnLightOff(__instance._owner.Profile.Info.Settings.Role))
         {
             return true;
         }
+
         __instance._owner.BotLight.TurnOff(false, true);
         return false;
     }
@@ -277,22 +310,27 @@ public class BotLightTurnOnPatch : ModulePatch
         {
             return settings.TurnLightOffNoEnemySCAV;
         }
+
         if (wildSpawnType.IsPmcBot())
         {
             return settings.TurnLightOffNoEnemyPMC;
         }
+
         if (EnumValues.WildSpawn.IsGoons(wildSpawnType))
         {
             return settings.TurnLightOffNoEnemyGOONS;
         }
+
         if (wildSpawnType.IsBoss())
         {
             return settings.TurnLightOffNoEnemyBOSS;
         }
+
         if (wildSpawnType.IsFollower())
         {
             return settings.TurnLightOffNoEnemyFOLLOWER;
         }
+
         return settings.TurnLightOffNoEnemyRAIDERROGUE;
     }
 }
@@ -351,7 +389,7 @@ public class WeatherVisionPatch : ModulePatch
     [PatchPrefix]
     public static bool PatchPrefix(EnemyInfo __instance, ref float __result)
     {
-        if (SAINEnableClass.IsBotExcluded(__instance.Owner))
+        if (SAINEnableClass.IsSAINDisabledForBot(__instance.Owner))
         {
             return true;
         }
@@ -500,9 +538,9 @@ public class CheckFlashlightPatch : ModulePatch
             var flashLight = playerComponent.Flashlight;
             flashLight.CheckDevice();
 
-            if (!flashLight.WhiteLight && !flashLight.Laser)
+            if (!flashLight.WhiteLight && !flashLight.Laser && GameIdentity.Cast<AIData>(__instance._player.AIData) is { } data)
             {
-                (__instance._player.AIData as AIData).UsingLight = false;
+                data.UsingLight = false;
             }
         }
     }

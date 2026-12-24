@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using EFT;
 using SAIN.Components;
 using SAIN.Models.Enums;
@@ -11,6 +11,17 @@ namespace SAIN.SAINComponent.Classes.Mover;
 
 public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
 {
+    private const float OFF_NAVMESH_GRACE_TIME = 0.5f;
+    private const float OFF_NAVMESH_DIRECT_TIME = 1.75f;
+    private const float OFF_NAVMESH_GIVE_UP_TIME = 3f;
+    private const float OFF_NAVMESH_MIN_PROGRESS = 0.2f;
+
+    internal Vector3 PathOrigin(Vector3 original)
+    {
+        var nav = Bot.Transform.NavData;
+        return nav.OffSampleEdge && TacticalRoleScope.OwnsNativeCorrections(Bot) ? nav.LastValidHit.position : original;
+    }
+
     public IBotPathData ActivePath
     {
         get { return _activePath; }
@@ -19,6 +30,63 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
     public bool Moving
     {
         get { return _activePath != null && _activePath.Moving; }
+    }
+
+    internal void CancelTacticalRoute(NavMeshPath route)
+    {
+        if (route == null)
+        {
+            return;
+        }
+
+        if (GameIdentity.Same(_preparedPath1.NavMeshPath, route))
+        {
+            _preparedPath1.Cancel();
+        }
+
+        if (GameIdentity.Same(_preparedPath2.NavMeshPath, route))
+        {
+            _preparedPath2.Cancel();
+        }
+    }
+
+    internal bool TryStopForFiringPause(NavMeshPath ownedRoute)
+    {
+        if (_activePath == null)
+        {
+            return true;
+        }
+
+        if (ownedRoute == null || !GameIdentity.Same(_activePath.NavMeshPath, ownedRoute))
+        {
+            return false;
+        }
+
+        var queued = ReferenceEquals(_activePath, _preparedPath1) ? _preparedPath2 : _preparedPath1;
+        if (queued.Status == EBotMoveStatus.ReadyToMove)
+        {
+            return false;
+        }
+
+        // Normal cancellation lets the path drive for at least 0.33 s, longer than a short firing pause.
+        _activePath.Stop(false, "firing pause");
+        return _activePath == null;
+    }
+
+    internal IBotPathData FindTacticalRoute(NavMeshPath route)
+    {
+        if (route == null || _activePath == null)
+        {
+            return null;
+        }
+
+        var queued = ReferenceEquals(_activePath, _preparedPath1) ? _preparedPath2 : _preparedPath1;
+        if (queued.Status == EBotMoveStatus.ReadyToMove && GameIdentity.Same(queued.NavMeshPath, route))
+        {
+            return queued;
+        }
+
+        return GameIdentity.Same(_activePath.NavMeshPath, route) ? _activePath : null;
     }
 
     public bool Running
@@ -52,6 +120,11 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
 
     public override void ManualUpdate()
     {
+        if (Bot.ActiveLayer is ESAINLayer.Combat or ESAINLayer.AvoidThreat or ESAINLayer.Flashed)
+        {
+            _lastCombatTime = Time.time;
+        }
+
         Pose.ManualUpdate();
         Lean.ManualUpdate();
         BlindFire.ManualUpdate();
@@ -65,14 +138,74 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
             }
 #endif
             Bot.CurrentAction?.UpdateMovement();
-            if (!CheckTickPath())
+            if (ReturnToNavMesh() || !CheckTickPath())
             {
                 Bot.CurrentAction?.OnSteeringTicked();
                 Bot.Steering.TickPlayerSteering();
             }
         }
+
         UpdateStance(Time.time);
         base.ManualUpdate();
+    }
+
+    // A bot that has left the navmesh cannot get a path, so it walks straight back
+    private bool ReturnToNavMesh()
+    {
+        var navData = Bot.Transform.NavData;
+        if (navData.IsOnNavMesh)
+        {
+            _offNavMeshSince = -1f;
+            return false;
+        }
+
+        float time = Time.time;
+        if (_offNavMeshSince < 0f)
+        {
+            _offNavMeshSince = time;
+            _returnStartDistance = -1f;
+            _returnToLastSpot = false;
+        }
+
+        float offFor = time - _offNavMeshSince;
+        if (offFor > OFF_NAVMESH_GIVE_UP_TIME)
+        {
+            // The way back can be blocked. The bot's action gets a moment, then the walk back starts over.
+            _offNavMeshSince = -1f;
+            return false;
+        }
+
+        if (offFor < OFF_NAVMESH_GRACE_TIME)
+        {
+            return false;
+        }
+
+        Vector3 target = navData.Position;
+        Vector3 toTarget = target - Bot.Position;
+        toTarget.y = 0f;
+        float distance = toTarget.magnitude;
+        if (_returnStartDistance < 0f)
+        {
+            _returnStartDistance = distance;
+        }
+
+        // The closest navmesh can be up a ledge or behind a rail, so the spot the bot left it from is tried next
+        if (
+            offFor > OFF_NAVMESH_DIRECT_TIME
+            && _returnStartDistance - distance < OFF_NAVMESH_MIN_PROGRESS
+            && navData.TimeLastOnNavMesh > 0f
+        )
+        {
+            _returnToLastSpot = true;
+        }
+
+        if (_returnToLastSpot)
+        {
+            target = navData.LastOnNavMeshPosition;
+        }
+
+        Bot.PlayerComponent.CharacterController.SetTargetMoveDirection(target - Bot.Position, target, Bot.PlayerComponent, 0.33f, 1.33f);
+        return true;
     }
 
     private bool CheckTickPath()
@@ -81,6 +214,17 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
         {
             return false;
         }
+
+        if (
+            Bot.EnemyController?.GoalEnemy is { IsScavMarksman: true } post
+            && Bot.ActiveLayer is ESAINLayer.Combat or ESAINLayer.Squad
+            && Bot.Decision.EnemyDecisions.RefusePostApproach(post, stackalloc Vector3[] { _activePath.GetCurrentCorner().Position })
+        )
+        {
+            _activePath.Stop(false, "route below known post");
+            return false;
+        }
+
         if (_activePath.PathRecalcRequested && !_activePath.CancelRequested)
         {
             _activePath.PathRecalcRequested = false;
@@ -93,6 +237,7 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
                 return false;
             }
         }
+
         _activePath.TickPath(Time.fixedDeltaTime, Time.time);
         return true;
     }
@@ -101,6 +246,11 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
 
     public void PathComplete(OperationResult result, IBotPathData pathData)
     {
+        if (!_disposing && result.Success && ReferenceEquals(_activePath, pathData))
+        {
+            Bot.Decision?.EnemyDecisions.ObserveTacticalArrival(pathData);
+        }
+
         // We are swapping between two preallocated paths, so we need to check which one is active and check if the other one is prepared.
         if (pathData == _preparedPath1)
         {
@@ -136,6 +286,9 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
         }
     }
 
+    private float _offNavMeshSince = -1f;
+    private float _returnStartDistance = -1f;
+    private bool _returnToLastSpot;
     private BotPathDataManual _activePath;
     private readonly BotPathDataManual _preparedPath1;
     private readonly BotPathDataManual _preparedPath2;
@@ -148,6 +301,11 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
         bool checkSameWay = true
     )
     {
+        if (Bot.DoorOpener?.ProtectEntryPath == true)
+        {
+            return false;
+        }
+
         if (reachDist <= 0)
         {
             reachDist = BASE_DESTINATION_REACH_DIST;
@@ -169,17 +327,16 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
             {
                 _activePath.RequestStartSprint(urgency, "path updated");
             }
+
             _activePath.SetDestinationReachDistance(reachDist);
             return true;
         }
 
         if (Bot.Mover.CanGoToPoint(point, out NavMeshPath path, mustHaveCompletePath))
         {
-            TriggerNewMove(path.corners, point, true, urgency, path);
-            _activePath.SetDestinationReachDistance(reachDist);
-            _activePath.PathStatus = path.status;
-            return true;
+            return TriggerNewMove(path.corners, point, true, urgency, path, reachDist);
         }
+
         return false;
     }
 
@@ -191,6 +348,11 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
         bool checkSameWay = true
     )
     {
+        if (Bot.DoorOpener?.ProtectEntryPath == true)
+        {
+            return false;
+        }
+
         if (path == null)
         {
             return false;
@@ -238,15 +400,19 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
             _activePath.SetDestinationReachDistance(reachDist);
             return true;
         }
-        TriggerNewMove(path.corners, lastCorner, true, urgency, path);
-        _activePath.SetDestinationReachDistance(reachDist);
-        return true;
+
+        return TriggerNewMove(pathCorners, lastCorner, true, urgency, path, reachDist);
     }
 
     private const float BASE_DESTINATION_REACH_DIST = 0.5f;
 
     public bool WalkToPoint(Vector3 point, bool mustHaveCompletePath = true, float reachDist = -1, bool checkSameWay = true)
     {
+        if (Bot.DoorOpener?.ProtectEntryPath == true)
+        {
+            return false;
+        }
+
         if (reachDist <= 0)
         {
             reachDist = BASE_DESTINATION_REACH_DIST;
@@ -271,18 +437,22 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
 
             return true;
         }
+
         if (Bot.Mover.CanGoToPoint(point, out NavMeshPath path, mustHaveCompletePath))
         {
-            TriggerNewMove(path.corners, point, false, ESprintUrgency.None, path);
-            _activePath.SetDestinationReachDistance(reachDist);
-            _activePath.PathStatus = path.status;
-            return true;
+            return TriggerNewMove(path.corners, point, false, ESprintUrgency.None, path, reachDist);
         }
+
         return false;
     }
 
     public bool WalkToPointByWay(NavMeshPath path, bool mustHaveCompletePath = true, float reachDist = -1, bool checkSameWay = true)
     {
+        if (Bot.DoorOpener?.ProtectEntryPath == true)
+        {
+            return false;
+        }
+
         if (path == null)
         {
             return false;
@@ -326,12 +496,11 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
             {
                 _activePath.RequestEndSprint(ESprintUrgency.None, "path updated");
             }
+
             return true;
         }
 
-        TriggerNewMove(pathCorners, lastCorner, false, ESprintUrgency.None, path);
-        _activePath.SetDestinationReachDistance(reachDist);
-        return true;
+        return TriggerNewMove(pathCorners, lastCorner, false, ESprintUrgency.None, path, reachDist);
     }
 
     private bool TryUpdatePath(Vector3 point)
@@ -339,24 +508,43 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
         return _preparedPath1.TryUpdatePath(point) || _preparedPath2.TryUpdatePath(point);
     }
 
-    private void TriggerNewMove(Vector3[] pathCorners, Vector3 point, bool shallSprint, ESprintUrgency urgency, NavMeshPath path)
+    private bool TriggerNewMove(
+        Vector3[] pathCorners,
+        Vector3 point,
+        bool shallSprint,
+        ESprintUrgency urgency,
+        NavMeshPath path,
+        float reachDist
+    )
     {
-        if (_activePath != null)
+        if (pathCorners.Length < 2)
         {
-            _activePath.Cancel();
-            if (_activePath == _preparedPath1)
-            {
-                _preparedPath2.Initialize(Bot.NavMeshPosition, point, shallSprint, urgency, pathCorners, path);
-            }
-            else
-            {
-                _preparedPath1.Initialize(Bot.NavMeshPosition, point, shallSprint, urgency, pathCorners, path);
-            }
-            return;
+            return false;
         }
-        _activePath = _preparedPath1;
-        _activePath.Initialize(Bot.NavMeshPosition, point, shallSprint, urgency, pathCorners, path);
-        _activePath.Start();
+
+        if (
+            Bot.EnemyController?.GoalEnemy is { IsScavMarksman: true } post
+            && Bot.ActiveLayer is ESAINLayer.Combat or ESAINLayer.Squad
+            && Bot.Decision.EnemyDecisions.RefusePostApproach(post, pathCorners.AsSpan(1))
+        )
+        {
+            return false;
+        }
+
+        var previous = _activePath;
+        var next = ReferenceEquals(previous, _preparedPath1) ? _preparedPath2 : _preparedPath1;
+        previous?.Cancel();
+        next.Initialize(Bot.NavMeshPosition, point, shallSprint, urgency, pathCorners, path);
+        next.SetDestinationReachDistance(reachDist);
+        next.PathStatus = path.status;
+        if (previous != null)
+        {
+            return true;
+        }
+
+        _activePath = next;
+        next.Start();
+        return true;
     }
 
     private bool TriggerRecalcPath()
@@ -374,12 +562,33 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
         return WalkToPoint(_activePath.Destination, true, -1, false);
     }
 
+    private float _lastCombatTime = float.NegativeInfinity;
+
+    internal bool HoldingPostCombatReady
+    {
+        get
+        {
+            float sinceCombat = Time.time - _lastCombatTime;
+            var settings = GlobalSettings.General;
+            return settings.HoldPostCombatReady
+                && sinceCombat >= 0f
+                && sinceCombat <= settings.PostCombatReadySeconds
+                && TacticalRoleScope.Supports(Bot)
+                && TacticalIntegration.Allows(Bot);
+        }
+    }
+
     private bool WantsPatrolStance()
     {
+        if (HoldingPostCombatReady)
+        {
+            return false;
+        }
+
         return !Player.MovementContext.IsSprintEnabled
             && Bot.GoalEnemy == null
             && (BotOwner.Mover.CurrentState != EBotMoverState.NearDoor && !BotOwner.DoorOpener.Interacting) // Door interact animations won't play
-            && (Player.HandsController is Player.FirearmController fireCont && !fireCont.IsInRemoveOperation()); // Gets stuck indefinitely in operation
+            && (Player.HandsController?.TryCast<Player.FirearmController>() is { } fireCont && !fireCont.IsInRemoveOperation()); // Gets stuck indefinitely in operation
     }
 
     // SPT 5.0 (game 1.3.5) [game]: a weapon check (check-ammo / check-chamber) started in patrol stance (animator Patrol=1)
@@ -438,7 +647,7 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
 
         // Credit to Fontaine, these checks are taken from realism mod's code.
         if (
-            Player.HandsController is Player.FirearmController firearmController
+            Player.HandsController?.TryCast<Player.FirearmController>() is { } firearmController
             && !firearmController.IsAiming
             && !firearmController.IsInReloadOperation()
             && !firearmController.IsInventoryOpen()
@@ -450,6 +659,7 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
         {
             return true;
         }
+
         return false;
     }
 
@@ -475,30 +685,61 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
 
     public bool CanGoToPoint(Vector3 point, out NavMeshPath path, bool mustHaveCompletePath = true, float navSampleRange = 0.5f)
     {
+        if (
+            !float.IsFinite(point.x)
+            || !float.IsFinite(point.y)
+            || !float.IsFinite(point.z)
+            || !float.IsFinite(navSampleRange)
+            || navSampleRange < 0f
+            || Bot == null
+            || Bot.IsDead
+            || Bot.GameEnding
+        )
+        {
+            path = null;
+            return false;
+        }
+
         var navData = Bot.Transform.NavData;
         if (!navData.IsOnNavMesh)
         {
             path = null;
             return false;
         }
+
         if (NavMesh.SamplePosition(point, out NavMeshHit targetHit, navSampleRange, -1))
         {
             path = new NavMeshPath();
-            if (NavMesh.CalculatePath(navData.Position, targetHit.position, -1, path) && path.corners.Length > 1)
+            if (NavMesh.CalculatePath(PathOrigin(navData.Position), targetHit.position, -1, path) && path.corners.Length > 1)
             {
                 if (mustHaveCompletePath && path.status != NavMeshPathStatus.PathComplete)
                 {
                     return false;
                 }
+
                 return true;
             }
         }
+
         path = null;
         return false;
     }
 
     public bool GoToCoverPoint(CoverPoint point, bool sprint, ESprintUrgency urgency = ESprintUrgency.Low)
     {
+        if (!Bot.Cover.CanKeepCover(point))
+        {
+            return false;
+        }
+
+        if (
+            Bot.Cover.CoverFinder.UsesCompletedResults
+            && (point == null || point.Collider == null || point.CoverData.IsBad || point.Spotted)
+        )
+        {
+            return false;
+        }
+
         if (CanGoToCoverPoint(point, Bot.Transform.NavData))
         {
             if (sprint)
@@ -512,10 +753,11 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
         {
             //Logger.LogDebug("cant go to point");
         }
+
         return false;
     }
 
-    private static bool CanGoToCoverPoint(CoverPoint point, PlayerNavData navData)
+    private bool CanGoToCoverPoint(CoverPoint point, PlayerNavData navData)
     {
         //if (point.GetDistance(navData.Position) < BASE_DESTINATION_REACH_DIST * BASE_DESTINATION_REACH_DIST) return false;
         if (navData.IsOnNavMesh)
@@ -524,29 +766,32 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
             if (coverPathData.TimeSinceLastUpdated > 0.5f)
             {
                 coverPathData.Path.ClearCorners();
-                NavMesh.CalculatePath(navData.Position, point.Position, -1, coverPathData.Path);
+                NavMesh.CalculatePath(PathOrigin(navData.Position), point.Position, -1, coverPathData.Path);
             }
+
             if (coverPathData.Path.status == NavMeshPathStatus.PathComplete)
             {
                 return true;
             }
         }
+
         return false;
     }
 
-    private static bool TryRecalcCoverPointPath(CoverPoint point, PlayerNavData navData, PathData coverPathData)
+    private bool TryRecalcCoverPointPath(CoverPoint point, PlayerNavData navData, PathData coverPathData)
     {
         coverPathData.Path.ClearCorners();
         if (
-            NavMesh.CalculatePath(navData.Position, point.Position, -1, coverPathData.Path)
+            NavMesh.CalculatePath(PathOrigin(navData.Position), point.Position, -1, coverPathData.Path)
             && coverPathData.Path.status == NavMeshPathStatus.PathComplete
         )
         {
             return true;
         }
-#if DEBUG
-#endif
-        Logger.LogDebug($"Failed to recalculate path to cover point, path status: {coverPathData.Path.status}");
+        if (Logger.DebugEnabled)
+        {
+            Logger.LogDebug($"Failed to recalculate path to cover point, path status: {coverPathData.Path.status}");
+        }
         return false;
     }
 
@@ -566,6 +811,26 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
         _activePath?.Cancel();
     }
 
+    internal void StopForSiege()
+    {
+        // A normal cancellation can keep driving the bot beyond its one-metre post.
+        // Completing a path promotes the other buffer. Drop that stale route too,
+        // only at the handoff to guarding, before the next decision can issue one.
+        BotOwner?.Mover?.Stop();
+        if (_activePath != null)
+        {
+            var queued = ReferenceEquals(_activePath, _preparedPath1) ? _preparedPath2 : _preparedPath1;
+            _activePath.Stop(false, "siege post");
+            if (ReferenceEquals(_activePath, queued))
+            {
+                queued.Stop(false, "siege post");
+            }
+        }
+
+        Bot.PlayerComponent.CharacterController.SetWantToSprint(false);
+        Bot.Player.Move(Vector2.zero);
+    }
+
     public void PauseMovement(float forDuration)
     {
         _activePath?.Pause(forDuration);
@@ -581,6 +846,11 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
 
     public bool TryJump()
     {
+        if (Bot.Medical?.ProtectPosture == true)
+        {
+            return false;
+        }
+
         if (_nextJumpTime < Time.time && Player.MovementContext?.CanJump == true)
         {
             _nextJumpTime = Time.time + 0.5f;
@@ -588,6 +858,7 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
             TimeLastJumped = Time.time;
             return true;
         }
+
         return false;
     }
 
@@ -598,6 +869,7 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
         {
             TimeLastVaulted = Time.time;
         }
+
         return vaulted;
     }
 
@@ -635,41 +907,6 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
         }
     }
 
-    private void CheckSetBotToNavMesh()
-    {
-        if (Player.UpdateQueue != EUpdateQueue.Update)
-        {
-            return;
-        }
-        // Is the bot currently Moving somewhere?
-        if (Moving || BotOwner.Mover.HasPathAndNoComplete)
-        {
-            _movingTime = Time.time + 1f;
-            return;
-        }
-        if (_movingTime > Time.time)
-        {
-            return;
-        }
-        // Did the bot jump recently?
-        if (Time.time - TimeLastJumped < _timeAfterJumpVaultReset)
-        {
-            return;
-        }
-        // Did the bot vault recently?
-        if (Time.time - TimeLastVaulted < _timeAfterJumpVaultReset)
-        {
-            return;
-        }
-        // Is the bot currently falling?
-        if (!Player.MovementContext.IsGrounded)
-        {
-            _ungroundedTime = Time.time + 1f;
-            return;
-        }
-        if (_ungroundedTime < Time.time) { }
-    }
-
     public void PathCornerSet(BotPathCorner corner, int index, int totalCorners)
     {
         OnPathCornerSet?.Invoke(corner, index, totalCorners);
@@ -686,10 +923,6 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
         Bot.Steering.TickPlayerSteering();
     }
 
-    private float _ungroundedTime;
-    private float _movingTime;
-
-    private readonly float _timeAfterJumpVaultReset = 1.25f;
     private bool _wantLeftStance
     {
         get { return Lean.LeanAngleValue.TargetValue < 0; }

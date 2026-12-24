@@ -68,6 +68,7 @@ public static class SAINLayout
         {
             style = GetStyle(Style.label);
         }
+
         GUI.Label(rect, content, style);
         Tooltips.Check(rect, content);
     }
@@ -78,6 +79,7 @@ public static class SAINLayout
         {
             style = GetStyle(Style.label);
         }
+
         GUI.Label(rect, text, style);
     }
 
@@ -156,6 +158,7 @@ public static class SAINLayout
             CompareValuePlaySound(true, false, sound);
             return true;
         }
+
         return false;
     }
 
@@ -207,6 +210,7 @@ public static class SAINLayout
             Sounds.PlaySound(sound.Value, volume);
             return true;
         }
+
         return false;
     }
 
@@ -269,6 +273,7 @@ public static class SAINLayout
         {
             GUILayout.Space(indent);
         }
+
         GUILayout.EndHorizontal();
     }
 
@@ -278,6 +283,7 @@ public static class SAINLayout
         {
             GUILayout.FlexibleSpace();
         }
+
         GUILayout.EndHorizontal();
     }
 
@@ -296,6 +302,7 @@ public static class SAINLayout
         {
             GUILayout.Space(indent);
         }
+
         GUILayout.EndVertical();
     }
 

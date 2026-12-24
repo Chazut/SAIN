@@ -16,6 +16,13 @@ public class BotDecisionManager(SAINDecisionClass decisionClass) : BotSubClass<S
     private const float MELEE_CHARGE_COMMIT_TIME = 4f;
     private const float MELEE_CHARGE_MIN_PROGRESS = 0.75f;
     private const float MELEE_SWAP_RETRY_TIME = 2f;
+    private const float COMMIT_TIME = 1.5f;
+    private const float COMMIT_TIME_SHOOTING = 0.75f;
+    private const float COMMIT_TIME_DOGFIGHT = 0.5f;
+
+    // The rules run ten times a second, and one that fails for a single tick should not change what the bot is doing
+    private const float CANDIDATE_STABLE_TIME = 0.3f;
+    private const float CANDIDATE_HELD_TIME = 0.6f;
 
     public event Action<ECombatDecision, ESquadDecision, ESelfActionType, Enemy, BotComponent> OnDecisionMade;
 
@@ -34,6 +41,7 @@ public class BotDecisionManager(SAINDecisionClass decisionClass) : BotSubClass<S
     }
 
     public float ChangeDecisionTime { get; private set; }
+
     public float TimeSinceChangeDecision
     {
         get { return Time.time - ChangeDecisionTime; }
@@ -67,6 +75,7 @@ public class BotDecisionManager(SAINDecisionClass decisionClass) : BotSubClass<S
         {
             return false;
         }
+
         bool alreadyAttacking = CurrentCombatDecision == ECombatDecision.MeleeAttack;
         ETagStatus status = Bot.Memory.Health.HealthStatus;
 
@@ -76,28 +85,34 @@ public class BotDecisionManager(SAINDecisionClass decisionClass) : BotSubClass<S
             {
                 return false;
             }
+
             if (status != ETagStatus.Healthy && status != ETagStatus.Injured)
             {
                 return false;
             }
+
             if (enemy.Path.PathToEnemyStatus != UnityEngine.AI.NavMeshPathStatus.PathComplete)
             {
                 return false;
             }
+
             if (enemy.RealDistance < 35 && enemy.Path.PathLength < 30 && enemy.Status.VulnerableAction != EEnemyAction.None)
             {
                 enemy.BotOwner.WeaponManager.Melee.ShallEndRun = false;
                 BeginMeleeCharge(enemy);
                 return true;
             }
+
             if (enemy.RealDistance < 20 && enemy.Path.PathLength < 15)
             {
                 enemy.BotOwner.WeaponManager.Melee.ShallEndRun = false;
                 BeginMeleeCharge(enemy);
                 return true;
             }
+
             return false;
         }
+
         if (enemy.BotOwner.WeaponManager.Melee.ShallEndRun)
         {
             return false;
@@ -116,6 +131,7 @@ public class BotDecisionManager(SAINDecisionClass decisionClass) : BotSubClass<S
             {
                 return false;
             }
+
             if (
                 Time.time - _meleeChargeStartTime > MELEE_CHARGE_COMMIT_TIME
                 && enemy.Path.PathLength > _meleeChargeStartPathLength * MELEE_CHARGE_MIN_PROGRESS
@@ -124,10 +140,12 @@ public class BotDecisionManager(SAINDecisionClass decisionClass) : BotSubClass<S
                 return false;
             }
         }
+
         if (status != ETagStatus.Dying && enemy.RealDistance < 40 && enemy.Path.PathLength < 35)
         {
             return true;
         }
+
         return false;
     }
 
@@ -140,6 +158,7 @@ public class BotDecisionManager(SAINDecisionClass decisionClass) : BotSubClass<S
         {
             return;
         }
+
         _gunIsDry = !weaponManager.HaveBullets;
     }
 
@@ -152,11 +171,13 @@ public class BotDecisionManager(SAINDecisionClass decisionClass) : BotSubClass<S
             _nextMeleeSwapTime = 0f;
             return;
         }
+
         if (_gunIsDry)
         {
             // Nothing to switch to. Keep the melee weapon rather than drawing a weapon that cannot fire.
             return;
         }
+
         if (_nextMeleeSwapTime > Time.time)
         {
             return;
@@ -192,6 +213,7 @@ public class BotDecisionManager(SAINDecisionClass decisionClass) : BotSubClass<S
             SetDecisions(ECombatDecision.None, ESquadDecision.None, ESelfActionType.None, enemy);
             return;
         }
+
         BaseClass.EnemyDecisions.DebugShallSearch = null;
         if (BaseClass.SelfActionDecisions.GetDecision(out ESelfActionType selfDecision, enemy))
         {
@@ -207,67 +229,56 @@ public class BotDecisionManager(SAINDecisionClass decisionClass) : BotSubClass<S
                 SetDecisions(ECombatDecision.MeleeAttack, ESquadDecision.None, ESelfActionType.None, enemy);
                 return;
             }
+
             RequestMainWeapon();
         }
 
-        if (enemy != null && enemy.IsZombie)
+        // Target selection already weighs zombies against armed enemies. Cover, search, rush and squad plans all assume an enemy that shoots back.
+        if (enemy.IsZombie)
         {
-            bool hasShooterContact = false;
-            foreach (var knownEnemy in Bot.EnemyController.KnownEnemies)
-            {
-                if (knownEnemy?.IsZombie != true)
-                {
-                    hasShooterContact = true;
-                }
-            }
-
-            if (!hasShooterContact)
-            {
-                BaseClass.SelfActionDecisions.GetDecision(out ESelfActionType zombieDecision, enemy);
-                BaseClass.SquadDecisions.GetDecision(out ESquadDecision zombieSqdDecision, enemy);
-                SetDecisions(ECombatDecision.FightZombies, zombieSqdDecision, zombieDecision, enemy);
-                return;
-            }
+            SetDecisions(ECombatDecision.FightZombies, ESquadDecision.None, ESelfActionType.None, enemy);
+            return;
         }
+
         if (Bot.Decision.DogFightDecision.DogFightActive)
         {
             SetDecisions(ECombatDecision.DogFight, ESquadDecision.None, ESelfActionType.None, enemy);
             return;
         }
+
         if (BotOwner.WeaponManager.IsMelee)
         {
             SetDecisions(ECombatDecision.MeleeAttack, ESquadDecision.None, ESelfActionType.None, enemy);
             return;
         }
+
         if (ContinueMoveToCover())
         {
-            // SPT 5.0 port: a Retreat (no bullets or reloading) that is still running to cover stays Retreat. Relabelled
-            // SeekCover here, it went back to Retreat as soon as the run paused for a tick, and every change restarted
-            // the cover action: Retreat/SeekCover was the commonest decision flip on Customs.
-            ECombatDecision keep = CurrentCombatDecision == ECombatDecision.Retreat && GunDryOrReloading()
-                ? ECombatDecision.Retreat
-                : ECombatDecision.SeekCover;
-            SetDecisions(keep, ESquadDecision.None, Bot.Decision.CurrentSelfDecision, enemy);
+            // The run keeps the decision that started it. The self action check above found nothing to do, so none is carried through.
+            SetDecisions(CurrentCombatDecision, ESquadDecision.None, ESelfActionType.None, enemy);
             return;
         }
-        if (BaseClass.SquadDecisions.GetDecision(out ESquadDecision squadDecision, enemy))
+
+        bool hasSquadDecision = BaseClass.SquadDecisions.GetDecision(out ESquadDecision squadDecision, enemy);
+        if (Bot.Medical.HitByEnemy.TrySelectIncomingFireCover(enemy, hasSquadDecision ? squadDecision : ESquadDecision.None))
+        {
+            ApplyDecisions(ECombatDecision.SeekCover, ESquadDecision.None, ESelfActionType.None, enemy, true);
+            Bot.Medical.HitByEnemy.RecordIncomingFireDecision(CurrentCombatDecision, enemy);
+            return;
+        }
+
+        if (hasSquadDecision && !BaseClass.EnemyDecisions.NeedsPostDetour(enemy, squadDecision))
         {
             SetDecisions(ECombatDecision.None, squadDecision, ESelfActionType.None, enemy);
             return;
         }
-        if (ShallHoldDecision(enemy))
-        {
-            // Don't ask EnemyDecisions at all while holding: its checks have side effects keyed on a decision change
-            // (search counters, hold-ground and freeze timers), which would fire every tick if its answer were overridden.
-            SetDecisions(CurrentCombatDecision, ESquadDecision.None, ESelfActionType.None, enemy);
-            SAIN.Plugin.DecisionStats.Held();
-            return;
-        }
+
         if (BaseClass.EnemyDecisions.GetDecision(out ECombatDecision combatDecision, enemy, Bot.EnemyController.KnownEnemies))
         {
             SetDecisions(combatDecision, ESquadDecision.None, ESelfActionType.None, enemy);
             return;
         }
+
         SetDecisions(ECombatDecision.None, ESquadDecision.None, ESelfActionType.None, enemy);
     }
 
@@ -318,10 +329,18 @@ public class BotDecisionManager(SAINDecisionClass decisionClass) : BotSubClass<S
     private bool GunDryOrReloading()
     {
         var weaponManager = BotOwner.WeaponManager;
-        return weaponManager == null || !weaponManager.HaveBullets || weaponManager.Reload.Reloading;
+        return weaponManager == null || !weaponManager.HaveBullets || weaponManager.Reload?.Reloading == true;
     }
 
+    // ORBIT patches this exact four-argument method to bias ordinary sniper decisions.
+    // Emergency cover bypasses that preference and the normal commitment delay.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private void SetDecisions(ECombatDecision solo, ESquadDecision squad, ESelfActionType self, Enemy enemy)
+    {
+        ApplyDecisions(solo, squad, self, enemy, false);
+    }
+
+    private void ApplyDecisions(ECombatDecision solo, ESquadDecision squad, ESelfActionType self, Enemy enemy, bool urgent)
     {
 #if DEBUG
         if (SAINPlugin.DebugMode)
@@ -330,10 +349,12 @@ public class BotDecisionManager(SAINDecisionClass decisionClass) : BotSubClass<S
             {
                 solo = SAINPlugin.ForceSoloDecision;
             }
+
             if (SAINPlugin.ForceSquadDecision != ESquadDecision.None)
             {
                 squad = SAINPlugin.ForceSquadDecision;
             }
+
             if (SAINPlugin.ForceSelfDecision != ESelfActionType.None)
             {
                 self = SAINPlugin.ForceSelfDecision;
@@ -341,8 +362,29 @@ public class BotDecisionManager(SAINDecisionClass decisionClass) : BotSubClass<S
         }
 #endif
 
+        if (!MayChangeTo(solo, squad, self, enemy, urgent))
+        {
+            BaseClass.EnemyDecisions.DropProposedTactic();
+            return;
+        }
+
+        BaseClass.EnemyDecisions.ObserveNativeDecision(enemy, solo, squad, self);
+        bool startsSearch = solo == ECombatDecision.Search && CurrentCombatDecision != ECombatDecision.Search;
+        ECombatDecision wasSolo = CurrentCombatDecision;
+        ESquadDecision wasSquad = CurrentSquadDecision;
         if (checkForNewDecision(solo, squad, self, enemy))
         {
+            if (wasSolo != solo || wasSquad != squad)
+            {
+                _leftSolo = wasSolo;
+                _leftSquad = wasSquad;
+            }
+
+            if (startsSearch && enemy != null)
+            {
+                enemy.Status.NumberOfSearchesStarted++;
+            }
+
             bool hasDecision = solo != ECombatDecision.None || self != ESelfActionType.None || squad != ESquadDecision.None;
 
             if (hasDecision)
@@ -353,6 +395,143 @@ public class BotDecisionManager(SAINDecisionClass decisionClass) : BotSubClass<S
             ChangeDecisionTime = Time.time;
             HasDecisionToggle.CheckToggle(hasDecision, ChangeDecisionTime);
             OnDecisionMade?.Invoke(solo, squad, self, enemy, Bot);
+        }
+    }
+
+    // A new plan has to be urgent, or has to outlast both the current decision's commitment and a few ticks of its own
+    private bool MayChangeTo(ECombatDecision solo, ESquadDecision squad, ESelfActionType self, Enemy enemy, bool urgent)
+    {
+        bool same = solo == CurrentCombatDecision && squad == CurrentSquadDecision && self == CurrentSelfDecision;
+        if (same || urgent || enemy != _lastDecisionEnemy || EndsAtOnce() || IsUrgent(solo, squad, self))
+        {
+            _candidateSince = -1f;
+            return true;
+        }
+
+        // Observe candidate stability during the movement hold. Urgent tactical changes already passed the checks above.
+        float time = Time.time;
+        if (_candidateSince < 0f || solo != _candidateSolo || squad != _candidateSquad)
+        {
+            _candidateSolo = solo;
+            _candidateSquad = squad;
+            _candidateSince = time;
+        }
+
+        if (squad == ESquadDecision.None && ShallHoldDecision(enemy))
+        {
+            SAIN.Plugin.DecisionStats.Held();
+            return false;
+        }
+
+        float held = time - _candidateSince;
+        bool waited = held >= CANDIDATE_STABLE_TIME && time - ChangeDecisionTime >= GetCommitTime();
+        // A plan the rules ask for tick after tick is no flicker. Going straight back to the decision just left still waits.
+        bool goesBack = solo == _leftSolo && squad == _leftSquad;
+        if (!waited && (goesBack || held < CANDIDATE_HELD_TIME))
+        {
+            return false;
+        }
+
+        _candidateSince = -1f;
+        return true;
+    }
+
+    // These run their own steps and hand back when they are done
+    private bool EndsAtOnce()
+    {
+        if (CurrentSquadDecision is ESquadDecision.CoverSquadThrow or ESquadDecision.WatchBuildingExit)
+        {
+            return true;
+        }
+
+        return CurrentSquadDecision == ESquadDecision.None
+            && CurrentCombatDecision
+                is ECombatDecision.None
+                    or ECombatDecision.DoorTactic
+                    or ECombatDecision.SquadTactic
+                    or ECombatDecision.ThrowGrenade;
+    }
+
+    private bool IsUrgent(ECombatDecision solo, ESquadDecision squad, ESelfActionType self)
+    {
+        if (solo == ECombatDecision.None && squad == ESquadDecision.None && self == ESelfActionType.None)
+        {
+            return true;
+        }
+
+        // Starting or ending a heal or reload is decided by the self action rules, which have their own timers
+        if (self != CurrentSelfDecision)
+        {
+            return true;
+        }
+
+        if (squad != ESquadDecision.None)
+        {
+            return squad is ESquadDecision.CoverSquadThrow or ESquadDecision.WatchBuildingExit;
+        }
+
+        if (BaseClass.EnemyDecisions.ProposesManeuver)
+        {
+            return true;
+        }
+
+        switch (solo)
+        {
+            case ECombatDecision.AvoidGrenade:
+            case ECombatDecision.DogFight:
+            case ECombatDecision.MeleeAttack:
+            case ECombatDecision.FightZombies:
+            case ECombatDecision.DebugNoDecision:
+            // The rules ask for these only once, so a wait would lose them
+            case ECombatDecision.ThrowGrenade:
+            case ECombatDecision.ShiftCover:
+            case ECombatDecision.DoorTactic:
+            case ECombatDecision.SquadTactic:
+                return true;
+
+            // An enemy that can be shot is acted on at once. Leaving a shooting decision is what waits.
+            case ECombatDecision.StandAndShoot:
+            case ECombatDecision.ShootDistantEnemy:
+                return CurrentCombatDecision is not (ECombatDecision.StandAndShoot or ECombatDecision.ShootDistantEnemy);
+
+            case ECombatDecision.Retreat:
+                return GunDryOrReloading() || BotOwner.Memory.IsUnderFire;
+
+            case ECombatDecision.SeekCover:
+            case ECombatDecision.RunAway:
+                return BotOwner.Memory.IsUnderFire
+                    && CurrentCombatDecision is not (ECombatDecision.SeekCover or ECombatDecision.Retreat or ECombatDecision.RunAway);
+
+            default:
+                return false;
+        }
+    }
+
+    private float GetCommitTime()
+    {
+        if (CurrentSquadDecision != ESquadDecision.None)
+        {
+            return COMMIT_TIME;
+        }
+
+        switch (CurrentCombatDecision)
+        {
+            case ECombatDecision.StandAndShoot:
+            case ECombatDecision.ShootDistantEnemy:
+                return COMMIT_TIME_SHOOTING;
+
+            case ECombatDecision.DogFight:
+                return COMMIT_TIME_DOGFIGHT;
+
+            // These end by their own rules
+            case ECombatDecision.AvoidGrenade:
+            case ECombatDecision.MeleeAttack:
+            case ECombatDecision.FightZombies:
+            case ECombatDecision.DebugNoDecision:
+                return 0f;
+
+            default:
+                return COMMIT_TIME;
         }
     }
 
@@ -397,6 +576,12 @@ public class BotDecisionManager(SAINDecisionClass decisionClass) : BotSubClass<S
     }
 
     private Enemy _lastDecisionEnemy;
+
+    private ECombatDecision _leftSolo;
+    private ESquadDecision _leftSquad;
+    private ECombatDecision _candidateSolo;
+    private ESquadDecision _candidateSquad;
+    private float _candidateSince = -1f;
 
     public void ResetDecisions(bool active)
     {

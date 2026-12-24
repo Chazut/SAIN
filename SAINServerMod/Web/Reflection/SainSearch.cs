@@ -18,14 +18,23 @@ public static class SainSearch
         return hits;
     }
 
-    private static void Walk(object target, string[] tokens, bool adv, bool dev, string prefix, int depth, List<SainSearchHit> hits)
+    private static void Walk(
+        object target,
+        string[] tokens,
+        bool adv,
+        bool dev,
+        string prefix,
+        int depth,
+        List<SainSearchHit> hits,
+        Action<object?>? writeBack = null
+    )
     {
         if (depth > MaxDepth)
         {
             return;
         }
 
-        foreach (var member in SainReflection.Members(target))
+        foreach (var member in SainReflection.Members(target, writeBack))
         {
             if (!SainReflection.IsVisible(member.Meta, adv, dev))
             {
@@ -43,14 +52,16 @@ public static class SainSearch
                     {
                         hits.Add(new SainSearchHit(prefix, member));
                     }
+
                     break;
 
                 case SainFieldKind.Nested:
                     var value = member.GetValue();
                     if (value != null)
                     {
-                        Walk(value, tokens, adv, dev, Append(prefix, member.Meta.Name), depth + 1, hits);
+                        Walk(value, tokens, adv, dev, Append(prefix, member.Meta.Name), depth + 1, hits, member.WriteBack);
                     }
+
                     break;
             }
         }
@@ -62,6 +73,7 @@ public static class SainSearch
         {
             return true;
         }
+
         var haystack = $"{meta.Name} {meta.Description} {meta.Category}".ToLowerInvariant();
         return tokens.All(haystack.Contains);
     }

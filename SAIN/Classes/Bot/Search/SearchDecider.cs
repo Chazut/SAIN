@@ -7,7 +7,7 @@ using static SAIN.SAINComponent.Classes.Search.SearchReasonsStruct;
 
 namespace SAIN.Classes.Bot.Search;
 
-public class SearchDecider : BotSubClass<SearchClass>
+public partial class SearchDecider : BotSubClass<SearchClass>
 {
     private const float CHECK_LOOT_INTERVAL = 1f;
     private const float SEARCH_LOOT_CHANCE_PERCENT = 40f;
@@ -36,6 +36,7 @@ public class SearchDecider : BotSubClass<SearchClass>
                 reasons.NotSearchReason = ENotSearchReason.NullTargetPlace;
                 return false;
             }
+
             return true;
         }
 
@@ -45,6 +46,7 @@ public class SearchDecider : BotSubClass<SearchClass>
             reasons.PathCalcFailReason = pathCalcFailReason;
             return false;
         }
+
         return true;
     }
 
@@ -80,7 +82,7 @@ public class SearchDecider : BotSubClass<SearchClass>
             return false;
         }
 
-        if (!enemy.Seen && !Bot.Info.PersonalitySettings.Search.WillSearchFromAudio)
+        if (!enemy.Seen && !Bot.Info.PersonalitySettings.Search.WillSearchFromAudio && !QuietHeardSearch(enemy))
         {
             reasons.NotWantToSearchReason = ENotWantToSearchReason.WontSearchFromAudio;
             return false;
@@ -171,6 +173,7 @@ public class SearchDecider : BotSubClass<SearchClass>
             _nextCheckLootTime = Time.time + CHECK_LOOT_INTERVAL;
             return EFTMath.RandomBool(SEARCH_LOOT_CHANCE_PERCENT);
         }
+
         return false;
     }
 
@@ -212,12 +215,19 @@ public class SearchDecider : BotSubClass<SearchClass>
                 reason = EWantToSearchReason.NewSearch_EnemyNotHeard;
                 return true;
             }
+
             var squadHeardPlace = enemy.KnownPlaces.LastSquadHeardPlace;
             if (squadHeardPlace != null && squadHeardPlace.TimeSincePositionUpdated >= timeBeforeSearch)
             {
                 reason = EWantToSearchReason.NewSearch_EnemyNotHeard_Squad;
                 return true;
             }
+        }
+
+        if (QuietHeardSearch(enemy))
+        {
+            reason = EWantToSearchReason.NewSearch_EnemyNotHeard;
+            return true;
         }
 
         reason = EWantToSearchReason.None;
@@ -237,6 +247,13 @@ public class SearchDecider : BotSubClass<SearchClass>
         if (Bot.Suppression.IsHeavySuppressed)
         {
             reason = ECantStartReason.Suppressed;
+            return false;
+        }
+
+        var selfActions = Bot.Decision.SelfActionDecisions;
+        if (!Bot.Decision.IsSearching && selfActions.WantsFirstAid && !selfActions.EnemyTooNearToHeal)
+        {
+            reason = ECantStartReason.WantsToHeal;
             return false;
         }
 
@@ -277,6 +294,7 @@ public class SearchDecider : BotSubClass<SearchClass>
             reason = EWantToSearchReason.ContinueSearch_EnemyNotSeen_Personal;
             return true;
         }
+
         var squadSeenPlace = enemy.KnownPlaces.LastSquadSeenPlace;
         if (squadSeenPlace != null && squadSeenPlace.TimeSincePositionUpdated >= timeBeforeSearch)
         {
@@ -298,6 +316,12 @@ public class SearchDecider : BotSubClass<SearchClass>
                 reason = EWantToSearchReason.ContinueSearch_EnemyNotHeard_Squad;
                 return true;
             }
+        }
+
+        if (QuietHeardSearch(enemy))
+        {
+            reason = EWantToSearchReason.ContinueSearch_EnemyNotHeard;
+            return true;
         }
 
         reason = EWantToSearchReason.None;

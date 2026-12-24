@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Text;
 using Comfort.Common;
 using Diz.Utils;
@@ -34,7 +33,10 @@ public class BotExtractManager(BotManagerComponent botController) : BotManagerBa
 
     public void LogExtractionOfBot(BotOwner bot, Vector3 point, string reason, ExfiltrationPoint exfil)
     {
-        Logger.LogInfo($"{bot.name} Extracted because {reason} at {point} for extract {exfil.Settings.Name} at {System.DateTime.UtcNow}");
+        if (Logger.InfoEnabled)
+        {
+            Logger.LogInfo($"{bot.name} Extracted because {reason} at {point} for extract {exfil.Settings.Name} at {System.DateTime.UtcNow}");
+        }
         BotExtractionInfos.Add(new ExtractionInfo(bot, reason, exfil));
         ExtractedBots.Add(bot.GetPlayer.ProfileId);
     }
@@ -84,7 +86,7 @@ public class BotExtractManager(BotManagerComponent botController) : BotManagerBa
 
         // Trains are blacklisted right now, so this is just to protect for future changes. Ideally this needs to return the time when the train leaves,
         // but I'm not sure how to get that value.
-        if (exfil.Requirements.Any(x => x.Requirement == ERequirementState.Train))
+        if (HasRequirement(exfil, ERequirementState.Train))
         {
             return exfilTime;
         }
@@ -186,7 +188,10 @@ public class BotExtractManager(BotManagerComponent botController) : BotManagerBa
             return false;
         }
 
-        Logger.LogInfo($"{bot.name} has selected {bot.Memory.Extract.ExfilPoint.Settings.Name} for extraction");
+        if (Logger.InfoEnabled)
+        {
+            Logger.LogInfo($"{bot.name} has selected {bot.Memory.Extract.ExfilPoint.Settings.Name} for extraction");
+        }
 
         return true;
     }
@@ -263,6 +268,7 @@ public class BotExtractManager(BotManagerComponent botController) : BotManagerBa
                     sb.Append(kvp.Key.Settings.Name);
                     first = false;
                 }
+
                 Logger.LogInfo(sb.ToString());
             }
 #endif
@@ -285,6 +291,19 @@ public class BotExtractManager(BotManagerComponent botController) : BotManagerBa
         return selectedExfil.Key;
     }
 
+    private static bool HasRequirement(ExfiltrationPoint exfil, ERequirementState state)
+    {
+        foreach (var requirement in exfil.Requirements)
+        {
+            if (requirement.Requirement == state)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public bool CanBotsUseExtract(ExfiltrationPoint exfil)
     {
         // Only use the extract if it's available in the raid
@@ -296,7 +315,7 @@ public class BotExtractManager(BotManagerComponent botController) : BotManagerBa
         }
 
         // Having an unfriendly bot follow another one to a coop exfil would be pretty challenging, so let's just disable them entirely
-        if (exfil.Requirements.Any(x => x.Requirement == ERequirementState.ScavCooperation))
+        if (HasRequirement(exfil, ERequirementState.ScavCooperation))
         {
             return false;
         }
@@ -305,7 +324,7 @@ public class BotExtractManager(BotManagerComponent botController) : BotManagerBa
         // NOTE: The exfil Status will be EExfiltrationStatus.UncompleteRequirements until the train arrives. After it arrives, the exfil Status is
         // EExfiltrationStatus.AwaitsManualActivation. When it leaves, it changes to EExfiltrationStatus.NotPresent.
         // TODO: Even if NavMeshObstacles are added, how do we get the time when the train will leave?
-        if (exfil.Requirements.Any(x => x.Requirement == ERequirementState.Train))
+        if (HasRequirement(exfil, ERequirementState.Train))
         {
             return false;
         }
@@ -313,10 +332,7 @@ public class BotExtractManager(BotManagerComponent botController) : BotManagerBa
         // These extracts typically require a switch to be activated, which can get complicated. An example is the Medical Elevator extract on Labs. You first need
         // to turn on the power, then call the elevator, then press the elevator button. However, the ExfiltrationPoint only monitors the final button press inside
         // the elevator, so there isn't an easy way to check the status of the other switches (without hard-coding the sequence). Therefore, let's just disable these.
-        if (
-            (exfil.Status == EExfiltrationStatus.UncompleteRequirements)
-            && (exfil.Requirements.Any(x => x.Requirement == ERequirementState.WorldEvent))
-        )
+        if ((exfil.Status == EExfiltrationStatus.UncompleteRequirements) && (HasRequirement(exfil, ERequirementState.WorldEvent)))
         {
             return false;
         }
@@ -347,6 +363,7 @@ public class BotExtractManager(BotManagerComponent botController) : BotManagerBa
                     return false;
                 }
             }
+
             if (bot.Memory.Extract.ExfilPosition != null)
             {
                 if (squad.Members != null && squad.Members.Count > 0)
@@ -383,6 +400,7 @@ public class BotExtractManager(BotManagerComponent botController) : BotManagerBa
     }
 
     private float CheckRaidProgressTimer = 0f;
+
     public float TimeRemaining { get; private set; } = 999f;
     public float PercentageRemaining { get; private set; } = 100f;
 

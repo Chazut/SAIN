@@ -19,9 +19,11 @@ public class EnemyAnglesClass
     public float AngleToEnemyVertical { get; private set; }
     public float AngleToEnemyVerticalSigned { get; private set; }
 
+    internal bool IsDue(float currentTime) => _calcAngleTime < currentTime;
+
     public void CalcAngles(Enemy Enemy, float currentTime)
     {
-        if (_calcAngleTime < currentTime)
+        if (IsDue(currentTime))
         {
             float delay;
             if (Enemy.IsAI)
@@ -66,6 +68,7 @@ public class EnemyAnglesClass
         {
             return 0;
         }
+
         float angle = Vector3.Angle(lookDirection, enemyElevDir);
         return angle;
     }

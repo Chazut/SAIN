@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using EFT;
 using SAIN.Components;
 using SAIN.Preset.Shared.Enums;
@@ -11,6 +10,7 @@ namespace SAIN.SAINComponent.Classes.Mover;
 
 public class LeanClass : BotBase
 {
+    private MovementSampleClock _leanClock;
     private const float LEAN_UPDATE_FOUND_FREQ = 0.33f;
     private const float LEAN_UPDATE_NOT_FOUND_FREQ = 0.25f;
     private const float LEAN_RAYCAST_OFFSET_DIST = 0.66f;
@@ -36,17 +36,27 @@ public class LeanClass : BotBase
     public override void ManualUpdate()
     {
         float time = Time.time;
-        UpdateLeanSetting(time);
+        if (Bot.Medical?.ProtectPosture == true)
+        {
+            ResetHoldLean();
+            ResetLean();
+        }
+        else
+        {
+            UpdateLeanSetting(time);
+        }
+
         SetTilt();
     }
 
     private void SetTilt()
     {
+        float elapsed = _leanClock.Elapsed(Time.timeAsDouble);
         if (Player.IsSprintEnabled)
         {
             Player.MovementContext.SetTilt(0);
             LeanAngleValue.Set(0);
-            LeanAngleValue.Get(Time.fixedDeltaTime);
+            LeanAngleValue.Get(elapsed);
         }
         else
         {
@@ -57,13 +67,18 @@ public class LeanClass : BotBase
                 _ => 0f,
             };
             LeanAngleValue.Set(num);
-            float tiltValue = LeanAngleValue.Get(Time.fixedDeltaTime);
+            float tiltValue = LeanAngleValue.Get(elapsed);
             Player.MovementContext.SetTilt(tiltValue);
         }
     }
 
     public void FastLean(LeanSetting value)
     {
+        if (value != LeanSetting.None && Bot.Medical?.ProtectPosture == true)
+        {
+            value = LeanSetting.None;
+        }
+
         if (value != LeanSetting.None)
         {
             _timeLastLeaned = Time.time;
@@ -90,8 +105,10 @@ public class LeanClass : BotBase
                     float timeAdd = LeanDirection == LeanSetting.None ? LEAN_UPDATE_NOT_FOUND_FREQ : LEAN_UPDATE_FOUND_FREQ;
                     _leanTimer = Time.time + timeAdd;
                 }
+
                 return;
             }
+
             if (resetLean)
             {
                 ResetLean();
@@ -102,42 +119,50 @@ public class LeanClass : BotBase
     private bool CheckCanLeanByState(out bool resetLean)
     {
         resetLean = true;
-        if (!Bot.Info.FileSettings.Move.LEAN_TOGGLE || !GlobalSettingsClass.Instance.Move.LEAN_TOGGLE)
+        if (!Bot.Info.FileSettings.Move.LEAN_TOGGLE || !TacticalPresetPermissions.Lean)
         {
             return false;
         }
+
         if (!Bot.SAINLayersActive && !Bot.HasEnemy)
         {
             return false;
         }
+
         if (Bot.Mover.Running)
         {
             return false;
         }
+
         var CurrentDecision = Bot.Decision.CurrentCombatDecision;
         var enemy = Bot.GoalEnemy;
-        if (enemy == null || DontLean.Contains(CurrentDecision) || Bot.Suppression.IsHeavySuppressed)
+        if (enemy == null || System.Array.IndexOf(DontLean, CurrentDecision) >= 0 || Bot.Suppression.IsHeavySuppressed)
         {
             return false;
         }
+
         if (IsHoldingLean)
         {
             resetLean = false;
             return false;
         }
+
         if (enemy.IsVisible && Bot.Decision.CurrentSelfDecision != ESelfActionType.None)
         {
             return false;
         }
+
         if (GlobalSettingsClass.Instance.General.AILimit.LimitAIvsAIGlobal && enemy.IsAI && Bot.CurrentAILimit != AILimitSetting.None)
         {
             return false;
         }
+
         if (Bot.Cover.CoverInUse != null)
         {
             resetLean = false;
             return false;
         }
+
         return true;
     }
 
@@ -178,20 +203,24 @@ public class LeanClass : BotBase
         {
             return LeanSetting.None;
         }
+
         var blindCorner = enemy.VisiblePathPoint;
         if (blindCorner == null)
         {
             return LeanSetting.None;
         }
+
         float? signedAngle = enemy.VisiblePathPointSignedAngle;
         if (signedAngle == null)
         {
             return LeanSetting.None;
         }
+
         if (minAngle > 0f && Mathf.Abs(signedAngle.Value) < minAngle)
         {
             return LeanSetting.None;
         }
+
         Vector3 direction = blindCorner.Value - Bot.Position;
         if (direction.sqrMagnitude > MAX_CORNER_DISTANCE_LEAN_SQR)
         {
@@ -275,6 +304,7 @@ public class LeanClass : BotBase
             LeftLosPos = null;
             LeftHalfLosPos = null;
         }
+
         return GetSettingFromResults();
     }
 

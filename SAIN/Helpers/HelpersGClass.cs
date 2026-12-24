@@ -74,6 +74,7 @@ public class EFTCoreSettings
                 Logger.LogError("[SAIN] Could not deserialize the core overrides sent by the server.");
                 return false;
             }
+
             return true;
         }
         catch (Exception ex)

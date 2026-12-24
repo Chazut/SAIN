@@ -2,6 +2,9 @@
 using Comfort.Common;
 using EFT;
 using HarmonyLib;
+using SAIN.Components;
+using SAIN.Plugin;
+using SAIN.Patches.Shoot.Aim;
 using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
@@ -20,12 +23,13 @@ public class SprintLookDirPatch : ModulePatch
     [PatchPrefix]
     public static bool Patch(BotMover __instance, bool val)
     {
-        if (__instance.Sprinting == val)
-        {
-            return false;
-        }
         BotOwner botOwner = __instance._owner;
-        if (SAINEnableClass.IsBotInCombat(botOwner))
+        if (!SAINEnableClass.GetSAIN(botOwner, out BotComponent bot))
+        {
+            return true;
+        }
+
+        if (__instance.Sprinting == val || bot.SAINLayersActive)
         {
             return false;
         }
@@ -35,6 +39,7 @@ public class SprintLookDirPatch : ModulePatch
             __instance._player.EnableSprint(false);
             return false;
         }
+
         if (val && botOwner.Mover.HasPathAndNoComplete)
         {
             Vector3 destinationDirection = botOwner.Mover.RealDestPoint - botOwner.Position;
@@ -48,11 +53,13 @@ public class SprintLookDirPatch : ModulePatch
                 val = false;
             }
         }
+
         __instance.Sprinting = val;
         if (val)
         {
             botOwner.SetTargetMoveSpeed(1f);
         }
+
         __instance._player.EnableSprint(val);
         return false;
     }
@@ -74,11 +81,12 @@ public class PlayerSetPosePatch : ModulePatch
         // SPT 5.0: interop fields are properties, so read _player directly (FieldRefAccess finds no field).
         if (__instance.MovementContext?._player is Player player)
         {
-            if (player.IsAI && __instance.MovementContext.IsSprintEnabled)
+            if (player.IsAI && __instance.MovementContext.IsSprintEnabled && SAINEnableClass.GetSAIN(player, out _))
             {
                 __instance.MovementContext.SetPoseLevel(1f, true);
                 return false;
             }
+
             return true;
         }
         else
@@ -87,6 +95,7 @@ public class PlayerSetPosePatch : ModulePatch
             Logger.LogError("nope");
 #endif
         }
+
         return true;
     }
 }
@@ -102,8 +111,13 @@ public class MovementContextIsAIPatch : ModulePatch
     }
 
     [PatchPrefix]
-    public static bool Patch(ref bool __result)
+    public static bool Patch(MovementContext __instance, ref bool __result)
     {
+        if (!SAINEnableClass.GetSAIN(__instance._player, out _))
+        {
+            return true;
+        }
+
         __result = false;
         return false;
     }
@@ -147,6 +161,11 @@ public class StopShootCauseAnimatorPatch : ModulePatch
     [PatchPrefix]
     public static bool PatchPostfix(ShootData __instance)
     {
+        if (!SAINEnableClass.GetSAIN(__instance._owner, out _))
+        {
+            return true;
+        }
+
         __instance.CanShootByState = true;
         return false;
     }
@@ -162,11 +181,7 @@ public class PoseStaminaPatch : ModulePatch
     [PatchPrefix]
     public static bool PatchPrefix(Physical __instance)
     {
-        if (__instance._player.IsAI)
-        {
-            return false;
-        }
-        return true;
+        return !SAINEnableClass.GetSAIN(__instance._player, out _);
     }
 }
 
@@ -181,12 +196,19 @@ public class BotMoverManualUpdatePatch : ModulePatch
     }
 
     [PatchPrefix]
-    public static bool PatchPrefix(BotMover __instance)
+    public static bool PatchPrefix(BotMover __instance, out float? __state)
     {
+        __state = null;
         if (!SAINEnableClass.IsBotInCombat(__instance._owner))
         {
+            // ChangePose is fully inlined into ManualUpdate on SPT 5. Restore the original
+            // coefficient after the native tick so scaling never accumulates across frames.
+            float coefficient = __instance._poseSpeedChangeFactor;
+            __state = coefficient;
+            __instance._poseSpeedChangeFactor = BotPoseTimingPatch.ScalePoseStep(coefficient);
             return true;
         }
+
         __instance.LocalAvoidance.DropOffset();
         __instance.PositionOnWayInner = __instance._owner.Position;
 
@@ -195,6 +217,15 @@ public class BotMoverManualUpdatePatch : ModulePatch
         __instance.CheckPause(); // SPT 5.0: 4.1 method_14
         //__instance.LocalAvoidance.ManualUpdate();
         return false;
+    }
+
+    [PatchFinalizer]
+    private static void RestorePoseStep(BotMover __instance, float? __state)
+    {
+        if (__state.HasValue)
+        {
+            __instance._poseSpeedChangeFactor = __state.Value;
+        }
     }
 }
 
@@ -228,11 +259,7 @@ public class AimStaminaPatch : ModulePatch
     [PatchPrefix]
     public static bool PatchPrefix(Physical __instance)
     {
-        if (__instance._player.IsAI)
-        {
-            return false;
-        }
-        return true;
+        return !SAINEnableClass.GetSAIN(__instance._player, out _);
     }
 }
 
@@ -250,6 +277,7 @@ public class CrawlPatch : ModulePatch
         {
             return true;
         }
+
         __result = false;
         return false;
     }
@@ -265,10 +293,6 @@ public class EncumberedPatch : ModulePatch
     [PatchPrefix]
     public static bool PatchPrefix(PhysicalBase __instance)
     {
-        //if (___bool_7)
-        //{
-        //    return true;
-        //}
         IPlayer player = __instance._playerBridge.iPlayer;
         if (player == null)
         {
@@ -277,10 +301,12 @@ public class EncumberedPatch : ModulePatch
 #endif
             return true;
         }
+
         if (!player.IsAI)
         {
             return true;
         }
+
         if (SAINEnableClass.IsSAINDisabledForBot(player.AIData.BotOwner))
         {
             return true;
@@ -294,10 +320,6 @@ public class EncumberedPatch : ModulePatch
             0f
         );
         __instance.BaseInertiaLimits = inertia.InertiaLimits + b2;
-        //__instance.WalkOverweightLimits = stamina.WalkOverweightLimits * d + b;
-        //__instance.BaseOverweightLimits = stamina.BaseOverweightLimits * d + b;
-        //__instance.SprintOverweightLimits = stamina.SprintOverweightLimits * d + b;
-        //__instance.WalkSpeedOverweightLimits = stamina.WalkSpeedOverweightLimits * d + b;
         __instance.WalkOverweightLimits.Set(9000f, 10000f);
         __instance.BaseOverweightLimits.Set(9000f, 10000f);
         __instance.SprintOverweightLimits.Set(9000f, 10000f);

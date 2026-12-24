@@ -28,9 +28,9 @@ public sealed class SAINPresetWebSocketHandler(ISptLogger<SAINPresetWebSocketHan
 
     public Task OnConnectionAsync(WebSocket ws, HttpContext context, string sessionIdContext)
     {
-        string sessionId = SessionIdFrom(context);
+        string sessionId = context.Request.Cookies["PHPSESSID"] ?? sessionIdContext;
         _sockets.AddOrUpdate(ws, sessionId, (_, _) => sessionId);
-        logger.Info($"[SAIN] Preset sync socket connected for session {sessionId}.");
+        logger.Info("[SAIN] Preset sync socket connected.");
         return Task.CompletedTask;
     }
 
@@ -71,15 +71,8 @@ public sealed class SAINPresetWebSocketHandler(ISptLogger<SAINPresetWebSocketHan
             }
             catch (Exception ex)
             {
-                logger.Error($"[SAIN] Failed to push preset change to session {session}: {ex.Message}");
+                logger.Error($"[SAIN] Failed to push preset change: {ex.Message}");
             }
         }
-    }
-
-    private static string SessionIdFrom(HttpContext context)
-    {
-        string path = context.Request.Path.Value ?? string.Empty;
-        string last = path.TrimEnd('/').Split('/').LastOrDefault() ?? string.Empty;
-        return last;
     }
 }

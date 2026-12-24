@@ -64,18 +64,22 @@ public class SAINEnemyPath(EnemyData enemyData) : EnemyBase(enemyData, enemyData
             {
                 return EPathDistance.VeryClose;
             }
+
             if (distance <= ENEMY_DISTANCE_CLOSE)
             {
                 return EPathDistance.Close;
             }
+
             if (distance <= ENEMY_DISTANCE_MID)
             {
                 return EPathDistance.Mid;
             }
+
             if (distance <= ENEMY_DISTANCE_FAR)
             {
                 return EPathDistance.Far;
             }
+
             return EPathDistance.VeryFar;
         }
     }
@@ -90,6 +94,7 @@ public class SAINEnemyPath(EnemyData enemyData) : EnemyBase(enemyData, enemyData
     public float DistanceToEnemyPositionFromLastCorner { get; private set; }
 
     public NavMeshPath PathToEnemy { get; } = new NavMeshPath();
+
     public NavMeshPathStatus PathToEnemyStatus
     {
         get { return PathToEnemy.status; }
@@ -113,6 +118,7 @@ public class SAINEnemyPath(EnemyData enemyData) : EnemyBase(enemyData, enemyData
 
     public BotVisiblePathNode[] AllPathNodes { get; } =
         enemyData.EnemyPlayer.IsAI ? new BotVisiblePathNode[512] : new BotVisiblePathNode[1024];
+
     public List<BotVisiblePathNode> VisibleNodes { get; } = [];
 
     public int AllPathNodeCount { get; private set; } = 0;
@@ -137,7 +143,7 @@ public class SAINEnemyPath(EnemyData enemyData) : EnemyBase(enemyData, enemyData
         {
             Vector3 enemyPosition = Enemy.KnownPlaces.LastKnownPosition.Value;
             PathToEnemy.ClearCorners();
-            NavMesh.CalculatePath(Bot.NavMeshPosition, enemyPosition, NavMesh.AllAreas, PathToEnemy);
+            NavMesh.CalculatePath(Bot.Mover.PathOrigin(Bot.NavMeshPosition), enemyPosition, NavMesh.AllAreas, PathToEnemy);
             CacheCorners();
             _newPath = true;
             int max = AllPathNodes.Length;
@@ -182,22 +188,26 @@ public class SAINEnemyPath(EnemyData enemyData) : EnemyBase(enemyData, enemyData
         {
             interval = Enemy.IsCurrentEnemy ? 1f / 20f : 1f / 4f;
         }
+
         _nextPathVisionCheck = currentTime + (interval * UnityEngine.Random.Range(0.85f, 1.15f));
 
         if (!Enemy.IsEnemyActive(Enemy))
         {
             return false;
         }
+
         if (_newPath)
         {
             _newPath = false;
             _lastBotHeadPos = botWeaponRoot;
             return true;
         }
+
         if ((botWeaponRoot - _lastBotHeadPos).sqrMagnitude < 0.01f)
         {
             return false;
         }
+
         _lastBotHeadPos = botWeaponRoot;
         return true;
     }
@@ -226,15 +236,23 @@ public class SAINEnemyPath(EnemyData enemyData) : EnemyBase(enemyData, enemyData
         }
 
         // Did we already check the current enemy position and has the bot not moved? dont recalc path then
-        if (!checkPositionsChanged(Bot.Position, LastKnown.Value))
+        var position = Bot.Position;
+        if (!PositionsChanged(position, LastKnown.Value))
         {
             return false;
         }
 
         if (_calcPathTime + calcDelayOnDistance() > currentTime)
         {
+            if (!TacticalRoleScope.OwnsNativeCorrections(Bot))
+            {
+                CachePositions(position, LastKnown.Value);
+            }
+
             return false;
         }
+
+        CachePositions(position, LastKnown.Value);
         _calcPathTime = currentTime;
         return true;
     }
@@ -287,6 +305,7 @@ public class SAINEnemyPath(EnemyData enemyData) : EnemyBase(enemyData, enemyData
                     {
                         continue;
                     }
+
                     // Create Equal dist points along the line between two corners.
                     if (magnitude > minGenerationMagnitude)
                     {
@@ -329,7 +348,7 @@ public class SAINEnemyPath(EnemyData enemyData) : EnemyBase(enemyData, enemyData
                         );
                     }
                 }
-                else if (i == pathCorners.Length - 2)
+                else if (i == cornerCount - 2)
                 {
                     GeneratePoints(
                         allPathPoints,
@@ -346,7 +365,8 @@ public class SAINEnemyPath(EnemyData enemyData) : EnemyBase(enemyData, enemyData
                 }
             }
         }
-        for (int i = nodeCount + 1; i < allPathPoints.Length; i++)
+
+        for (int i = nodeCount; i < allPathPoints.Length; i++)
         {
             allPathPoints[i] = default;
         }
@@ -375,6 +395,7 @@ public class SAINEnemyPath(EnemyData enemyData) : EnemyBase(enemyData, enemyData
                 full = true;
                 break;
             }
+
             Vector3 nodePosition = point + step * i;
             allPathPoints[currentIndex] = new BotVisiblePathNode(nodePosition, cornerAindex, cornerBindex);
             currentIndex++;
@@ -384,6 +405,11 @@ public class SAINEnemyPath(EnemyData enemyData) : EnemyBase(enemyData, enemyData
     public void Clear()
     {
         _calcPathTime = 0;
+        if (TacticalRoleScope.OwnsNativeCorrections(Bot))
+        {
+            _enemyLastPosChecked = null;
+        }
+
         PathToEnemy.ClearCorners();
         PathCornerCount = 0;
         PathLength = float.MaxValue;
@@ -408,6 +434,7 @@ public class SAINEnemyPath(EnemyData enemyData) : EnemyBase(enemyData, enemyData
         {
             maxDelay *= PERFORMANCE_MODE_COEF;
         }
+
         //if (searchingForEnemy)
         //    maxDelay *= ACTIVE_SEARCH_COEF;
 
@@ -426,6 +453,7 @@ public class SAINEnemyPath(EnemyData enemyData) : EnemyBase(enemyData, enemyData
         {
             minDelay *= PERFORMANCE_MODE_COEF;
         }
+
         //if (searchingForEnemy)
         //    minDelay *= ACTIVE_SEARCH_COEF;
 
@@ -470,22 +498,17 @@ public class SAINEnemyPath(EnemyData enemyData) : EnemyBase(enemyData, enemyData
     private const float MAX_CALCPATH_RANGE = 500f;
     private const float MAX_CALCPATH_RANGE_AI = 300f;
 
-    private bool checkPositionsChanged(Vector3 botPosition, Vector3 enemyPosition)
+    private bool PositionsChanged(Vector3 botPosition, Vector3 enemyPosition)
     {
-        // Did we already check the current enemy position and has the bot not moved? dont recalc path then
-        if (
-            _enemyLastPosChecked != null
-            && (_enemyLastPosChecked.Value - enemyPosition).sqrMagnitude < 0.1f
-            && (_botLastPosChecked - botPosition).sqrMagnitude < 0.1f
-        )
-        {
-            return false;
-        }
+        return !_enemyLastPosChecked.HasValue
+            || (_enemyLastPosChecked.Value - enemyPosition).sqrMagnitude >= .1f
+            || (_botLastPosChecked - botPosition).sqrMagnitude >= .1f;
+    }
 
-        // cache the positions we are currently checking
+    private void CachePositions(Vector3 botPosition, Vector3 enemyPosition)
+    {
         _enemyLastPosChecked = enemyPosition;
         _botLastPosChecked = botPosition;
-        return true;
     }
 
     private Vector3? _enemyLastPosChecked;

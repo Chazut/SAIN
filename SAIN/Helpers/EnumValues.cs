@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using EFT;
 using SAIN.Preset.Shared.Enums;
 
@@ -26,46 +25,70 @@ internal static class EnumValues
                     list.Add(type);
                 }
             }
+
             return list;
         }
 
         public static bool IsScav(WildSpawnType type)
         {
-            return Scavs.Contains(type);
+            return Array.IndexOf(Scavs, type) >= 0;
         }
 
         public static bool IsGoons(WildSpawnType type)
         {
-            return Goons.Contains(type);
+            return Array.IndexOf(Goons, type) >= 0;
         }
 
         public static bool IsNormalBoss(WildSpawnType type)
         {
-            return NormalBosses.Contains(type);
+            return Array.IndexOf(NormalBosses, type) >= 0;
         }
 
         public static bool IsNormalFollower(WildSpawnType type)
         {
-            return NormalFollowers.Contains(type);
+            return Array.IndexOf(NormalFollowers, type) >= 0;
         }
 
         public static bool IsLabyrinthBot(WildSpawnType type)
         {
-            return LabyrinthBots.Contains(type);
+            return Array.IndexOf(LabyrinthBots, type) >= 0;
         }
 
         public static bool IsSpecialBot(WildSpawnType type)
         {
-            return SpecialBots.Contains(type);
+            return Array.IndexOf(SpecialBots, type) >= 0;
         }
 
+        public static bool IsAlwaysVanilla(WildSpawnType type)
+        {
+            return type.IsInfected() || System.Array.IndexOf(AlwaysVanilla, type) >= 0;
+        }
+
+        // The game gives these roles brains SAIN registers no layers on, so SAIN must never take them over.
+        public static WildSpawnType[] AlwaysVanilla =
+        [
+            WildSpawnType.marksman,
+            WildSpawnType.bossBoarSniper,
+            WildSpawnType.bossZryachiy,
+            WildSpawnType.followerZryachiy,
+            WildSpawnType.peacefullZryachiyEvent,
+            WildSpawnType.ravangeZryachiyEvent,
+            WildSpawnType.sectactPriestEvent,
+            WildSpawnType.shooterBTR,
+        ];
+
+        // Every role the game puts on the Assault or CursAssault brain, plus assaultGroup on the PMC brain.
         public static WildSpawnType[] Scavs =
         [
             WildSpawnType.assault,
             WildSpawnType.assaultGroup,
-            WildSpawnType.crazyAssaultEvent,
             WildSpawnType.cursedAssault,
-            WildSpawnType.marksman,
+            WildSpawnType.followerTest,
+            WildSpawnType.test,
+            WildSpawnType.spiritWinter,
+            WildSpawnType.spiritSpring,
+            WildSpawnType.peacemaker,
+            WildSpawnType.skier,
         ];
 
         public static WildSpawnType[] Goons = [WildSpawnType.bossKnight, WildSpawnType.followerBigPipe, WildSpawnType.followerBirdEye];
@@ -138,6 +161,7 @@ internal static class EnumValues
             WildSpawnType.followerGluharAssault,
             WildSpawnType.followerGluharSecurity,
             WildSpawnType.followerGluharScout,
+            WildSpawnType.followerGluharSnipe,
             WildSpawnType.followerKojaniy,
             WildSpawnType.followerSanitar,
             WildSpawnType.followerTagilla,
@@ -168,6 +192,7 @@ internal static class EnumValues
         {
             return result;
         }
+
         Logger.LogError($"Weapon Class [{weaponClass}] does not exist in IWeaponClass Enum!");
         return EWeaponClass.Default;
     }
@@ -179,6 +204,7 @@ internal static class EnumValues
         {
             return result;
         }
+
         Logger.LogError($"[{_string}] does not exist in [{typeof(T)}] Enum!");
         return default;
     }

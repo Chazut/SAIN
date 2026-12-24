@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using EFT;
+using SAIN.SAINComponent.Classes;
 using SAIN.SAINComponent.Classes.EnemyClasses;
 using SAIN.ManagedJobs;
 using UnityEngine;
@@ -74,12 +75,14 @@ public struct RaycastJob : IRaycastJob, IBotRaycastJobSingleOwner, IBotRaycastJo
 
     public readonly IPlayer Owner { get; }
     public readonly IPlayer Target { get; }
+
     public readonly bool IsCreated
     {
         get { return Hits.IsCreated || Commands.IsCreated; }
     }
 
     public readonly int TotalRaycasts { get; }
+
     public readonly bool IsScheduled
     {
         get { return !IsCompleted && _IsScheduled; }
@@ -125,6 +128,7 @@ public struct RaycastJob : IRaycastJob, IBotRaycastJobSingleOwner, IBotRaycastJo
                 Direction.magnitude
             );
         }
+
         return Result;
     }
 
@@ -133,9 +137,9 @@ public struct RaycastJob : IRaycastJob, IBotRaycastJobSingleOwner, IBotRaycastJo
         var Result = new NativeArray<RaycastCommand>(Count, Allocator.TempJob);
         for (int i = 0; i < Count; i++)
         {
-            Vector3 Direction = Points[i] - ViewPosition;
-            Result[i] = new RaycastCommand(ViewPosition, Direction, new QueryParameters { layerMask = Mask }, 1f);
+            Result[i] = PathVisionJob.PathRay(ViewPosition, Points[i], new QueryParameters { layerMask = Mask });
         }
+
         return Result;
     }
 
@@ -153,6 +157,7 @@ public struct RaycastJob : IRaycastJob, IBotRaycastJobSingleOwner, IBotRaycastJo
                 Direction.Magnitude
             );
         }
+
         return Result;
     }
 
@@ -170,20 +175,30 @@ public struct RaycastJob : IRaycastJob, IBotRaycastJobSingleOwner, IBotRaycastJo
                 Direction.Magnitude
             );
         }
+
         return Result;
     }
 }
 
 public struct PathVisionJob
 {
+    // Unity needs a direction of unit length. A full length direction with a range of 1 gives wrong answers on long rays
+    internal static RaycastCommand PathRay(Vector3 origin, Vector3 target, QueryParameters query)
+    {
+        Vector3 delta = target - origin;
+        float distance = delta.magnitude;
+        return new RaycastCommand(origin, distance > 0 ? delta / distance : Vector3.zero, query, distance);
+    }
+
     public PathVisionJob(BotVisiblePathNode[] allPathNodes, int nodeCount, Vector3 origin, Enemy enemy, QueryParameters queryParameters)
     {
         Enemy = enemy;
         NativeArray<RaycastCommand> commands = new(nodeCount, Allocator.TempJob);
         for (int i = 0; i < nodeCount; i++)
         {
-            commands[i] = new RaycastCommand(origin, (allPathNodes[i].Point - origin), queryParameters, 1f);
+            commands[i] = PathRay(origin, allPathNodes[i].Point, queryParameters);
         }
+
         Commands = commands;
         Hits = new NativeArray<RaycastHit>(nodeCount, Allocator.TempJob);
     }
@@ -195,8 +210,9 @@ public struct PathVisionJob
         NativeArray<RaycastCommand> commands = new(nodeCount, Allocator.TempJob);
         for (int i = 0; i < nodeCount; i++)
         {
-            commands[i] = new RaycastCommand(origin, (nodes[i].Point - origin), queryParameters, 1f);
+            commands[i] = PathRay(origin, nodes[i].Point, queryParameters);
         }
+
         Commands = commands;
         Hits = new NativeArray<RaycastHit>(nodeCount, Allocator.TempJob);
     }

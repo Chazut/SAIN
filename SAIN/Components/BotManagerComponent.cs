@@ -16,7 +16,12 @@ public class BotManagerComponent : MonoBehaviour
     public BotManagerComponent(System.IntPtr pointer)
         : base(pointer) { }
 
-    public static BotManagerComponent Instance { get; private set; }
+    public static BotManagerComponent Instance
+    {
+        get { return ActiveRaidOwner<BotManagerComponent>.Current; }
+    }
+
+    private bool _disposing;
 
     public Dictionary<string, BotComponent> Bots
     {
@@ -38,21 +43,35 @@ public class BotManagerComponent : MonoBehaviour
 
     public GlobalEventDispatcher BotEventHandler
     {
-        get
-        {
-            if (_eventHandler == null)
-            {
-                _eventHandler = Singleton<GlobalEventDispatcher>.Instance;
-                if (_eventHandler != null)
-                {
-                    GrenadeController.Subscribe(_eventHandler);
-                }
-            }
-            return _eventHandler;
-        }
+        get { return BindEventHandler(); }
     }
 
     private GlobalEventDispatcher _eventHandler;
+
+    private GlobalEventDispatcher BindEventHandler()
+    {
+        if (_disposing || GrenadeController == null)
+        {
+            return null;
+        }
+
+        var current = Singleton<GlobalEventDispatcher>.Instance;
+        if (!GameIdentity.Same(current, _eventHandler))
+        {
+            if (!ReferenceEquals(_eventHandler, null))
+            {
+                GrenadeController.UnSubscribe(_eventHandler);
+            }
+
+            _eventHandler = current;
+            if (current != null)
+            {
+                GrenadeController.Subscribe(current);
+            }
+        }
+
+        return current;
+    }
 
     // SPT 5.0: managed-only members (HideFromIl2Cpp) keep class injection from tripping on SAIN's own injected types.
     [Il2CppInterop.Runtime.Attributes.HideFromIl2Cpp]
@@ -70,6 +89,7 @@ public class BotManagerComponent : MonoBehaviour
     }
 
     private BotSpawner _spawner;
+
     public GrenadeController GrenadeController { get; private set; }
     public BotJobsClass BotJobs { get; private set; }
     public BotExtractManager BotExtractManager { get; private set; }
@@ -87,7 +107,7 @@ public class BotManagerComponent : MonoBehaviour
     [Il2CppInterop.Runtime.Attributes.HideFromIl2Cpp]
     public void Activate(GameWorldComponent gameWorldComp)
     {
-        Instance = this;
+        ActiveRaidOwner<BotManagerComponent>.Set(this);
         SAINGameWorld = gameWorldComp;
         BotSpawnController = new BotSpawnController(this);
         BotExtractManager = new BotExtractManager(this);
@@ -97,11 +117,12 @@ public class BotManagerComponent : MonoBehaviour
         BotHearing = new BotHearingClass(this);
         BotJobs = new BotJobsClass(this);
         GrenadeController = new GrenadeController(this);
-        GameWorld.OnDispose += Dispose;
+        BindEventHandler();
     }
 
     public void ManualUpdate(float currentTime, float deltaTime)
     {
+        BindEventHandler();
         BotSpawnController.ManualUpdate(currentTime, deltaTime);
         BotExtractManager.Update(currentTime, deltaTime);
         TimeVision.Update(currentTime, deltaTime);
@@ -136,34 +157,53 @@ public class BotManagerComponent : MonoBehaviour
 
     public void Dispose()
     {
+        ReleaseRaid(true);
+    }
+
+    private void OnDestroy()
+    {
+        ReleaseRaid(false);
+    }
+
+    private void ReleaseRaid(bool destroyComponent)
+    {
+        if (_disposing)
+        {
+            return;
+        }
+
+        _disposing = true;
+        ActiveRaidOwner<BotManagerComponent>.Release(this);
         try
         {
-            GameWorld.OnDispose -= Dispose;
             StopAllCoroutines();
-            BotJobs.Dispose();
-            BotSpawnController.UnSubscribe();
-
-            if (BotEventHandler != null)
+            // The property getter subscribes when accessed. Only detach a dispatcher we actually used.
+            if (_eventHandler != null)
             {
-                GrenadeController.UnSubscribe(BotEventHandler);
+                GrenadeController?.UnSubscribe(_eventHandler);
             }
 
-            if (Bots != null && Bots.Count > 0)
-            {
-                foreach (var bot in Bots.Values)
-                {
-                    bot?.Dispose();
-                }
-            }
-
-            Bots?.Clear();
+            _eventHandler = null;
+            BotJobs?.Dispose();
         }
         catch (Exception ex)
         {
             Logger.LogError($"Dispose SAIN BotController Error: {ex}");
         }
 
-        Destroy(this);
+        try
+        {
+            BotSpawnController?.Dispose();
+        }
+        finally
+        {
+            BotSquads?.Dispose();
+            ActiveRaidOwner<SAINWeatherClass>.Release(WeatherVision);
+            if (destroyComponent)
+            {
+                Destroy(this);
+            }
+        }
     }
 
     [Il2CppInterop.Runtime.Attributes.HideFromIl2Cpp]

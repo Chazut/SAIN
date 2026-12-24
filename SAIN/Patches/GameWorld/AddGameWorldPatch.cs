@@ -51,7 +51,7 @@ public class AddGameWorldPatch : ModulePatch
         }
         _lastWorld = gameWorld;
 
-        if (gameWorld is HideoutGameWorld)
+        if (GameIdentity.Cast<HideoutGameWorld>(gameWorld) != null)
         {
             return;
         }
@@ -69,6 +69,7 @@ public class AddGameWorldPatch : ModulePatch
                 Logger.LogWarning($"Old SAIN Gameworld is not null! Destroying...");
                 GameWorldComponent.Instance.DestroyComponent();
             }
+
             GameWorldComponent gameWorldComponent = gameWorld.gameObject.AddComponent<GameWorldComponent>();
             BotManagerComponent botController = gameWorld.gameObject.AddComponent<BotManagerComponent>();
             gameWorldComponent.Init(gameWorld, botController);

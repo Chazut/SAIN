@@ -60,6 +60,7 @@ public class BotBackpackDropClass : BotComponentClassBase
         {
             return;
         }
+
         _dropCoroutine = Bot.StartCoroutine(ExecuteBackpackDrop());
     }
 
@@ -74,6 +75,7 @@ public class BotBackpackDropClass : BotComponentClassBase
             {
                 DroppedBackpack = backpack;
             }
+
             Player.DropBackpack();
         }
 
@@ -84,7 +86,10 @@ public class BotBackpackDropClass : BotComponentClassBase
             //_wantToDrop = false;
             BackpackDropPosition = new Vector3?(Bot.Position);
             BackpackStatus = EBackpackStatus.Dropped;
-            Logger.LogInfo($"{BotOwner.name} Dropped Backpack at {Bot.Position} at {Time.time}");
+            if (Logger.InfoEnabled)
+            {
+                Logger.LogInfo($"{BotOwner.name} Dropped Backpack at {Bot.Position} at {Time.time}");
+            }
         }
     }
 

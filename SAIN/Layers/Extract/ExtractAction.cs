@@ -90,6 +90,7 @@ internal class ExtractAction(BotOwner bot) : BotAction(bot, "Extract"), IBotActi
             {
                 SetStatus(EExtractStatus.MovingTo);
             }
+
             MoveToExtract(distance, point);
             Bot.Mover.SetTargetPose(1f);
             Bot.Mover.SetTargetMoveSpeed(1f);
@@ -173,6 +174,7 @@ internal class ExtractAction(BotOwner bot) : BotAction(bot, "Extract"), IBotActi
         {
             ExtractStarted = false;
         }
+
         if (distance < MinDistanceToStartExtract)
         {
             ExtractStarted = true;
@@ -227,15 +229,21 @@ internal class ExtractAction(BotOwner bot) : BotAction(bot, "Extract"), IBotActi
             ActivateExfil(Bot.Memory.Extract.ExfilPoint);
 
             float timeRemaining = ExtractTimer - Time.time;
-            Logger.LogInfo($"{BotOwner.name} Starting Extract Timer of {timeRemaining}");
+            if (Logger.InfoEnabled)
+            {
+                Logger.LogInfo($"{BotOwner.name} Starting Extract Timer of {timeRemaining}");
+            }
             Bot.Mover.PauseMovement(timeRemaining);
         }
 
         if (ExtractTimer < Time.time)
         {
-            Logger.LogInfo(
-                $"{BotOwner.name} Extracted at {point} for extract {Bot.Memory.Extract.ExfilPoint.Settings.Name} at {System.DateTime.UtcNow}"
-            );
+            if (Logger.InfoEnabled)
+            {
+                Logger.LogInfo(
+                    $"{BotOwner.name} Extracted at {point} for extract {Bot.Memory.Extract.ExfilPoint.Settings.Name} at {System.DateTime.UtcNow}"
+                );
+            }
             BotManagerComponent.Instance?.BotExtractManager?.LogExtractionOfBot(
                 BotOwner,
                 point,
@@ -246,7 +254,7 @@ internal class ExtractAction(BotOwner bot) : BotAction(bot, "Extract"), IBotActi
             // For robustness, set HealthController.IsAlive to false.
             // For some reason, not all EnemyInfo for this bot is removed from other bots. Causing problems for HaveSeenEnemyPatch,
             // and maybe other places too.
-            if (BotOwner.GetPlayer.HealthController is ActiveHealthController healthController)
+            if (BotOwner.GetPlayer.HealthController?.TryCast<ActiveHealthController>() is { } healthController)
             {
                 healthController.IsAlive = false;
             }

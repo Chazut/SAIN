@@ -5,6 +5,7 @@ using Il2CppInterop.Runtime.InteropTypes;
 using EFT;
 using SAIN.Components;
 using SAIN.Components.BotController;
+using SAIN.Plugin;
 using SAIN.Preset.Shared.GlobalSettings.Categories.General;
 using static SAIN.Helpers.EnumValues;
 
@@ -12,39 +13,21 @@ namespace SAIN;
 
 public static class SAINEnableClass
 {
-    static SAINEnableClass()
-    {
-        GameWorld.OnDispose += Clear;
-    }
-
-    private static readonly HashSet<string> _excludedBots = [];
-    private static readonly HashSet<string> _enabledBots = [];
-
     /// <summary>
     /// Checks if this bot has SAIN enabled or if it is a vanilla bot.
     /// </summary>
     public static bool IsSAINDisabledForBot(BotOwner botOwner)
     {
-        if (botOwner == null)
+        Player player = botOwner?.GetPlayer;
+        if (player == null || string.IsNullOrEmpty(player.ProfileId))
         {
             return true;
         }
 
-        Player player = botOwner.GetPlayer;
-        if (player == null)
+        var cache = GameWorldComponent.Instance?.BotEligibility;
+        if (cache != null && cache.TryGet(player, out var cached))
         {
-            return true;
-        }
-
-        string id = player.ProfileId;
-        if (_excludedBots.Contains(id))
-        {
-            return true;
-        }
-
-        if (_enabledBots.Contains(id))
-        {
-            return false;
+            return cached;
         }
 
         ProfileSettings settings = botOwner.Profile?.Info?.Settings;
@@ -53,21 +36,14 @@ public static class SAINEnableClass
             return true;
         }
 
-        player.OnIPlayerDeadOrUnspawn += ClearBot;
-
-        if (IsBotExcluded(botOwner))
+        bool excluded = IsBotExcluded(botOwner);
+        var registered = BotSpawnController.Instance?.GetSAIN(player.ProfileId);
+        if (registered == null || registered.BotOwner == botOwner)
         {
-            _excludedBots.Add(id);
-#if DEBUG
-            Logger.LogDebug($"Added Excluded Bot [{player.Profile.Nickname},{id}]");
-#endif
-            return true;
+            cache?.Remember(player, excluded);
         }
-        _enabledBots.Add(id);
-#if DEBUG
-        Logger.LogDebug($"Added Enabled Bot [{player.Profile.Nickname},{id}]");
-#endif
-        return false;
+
+        return excluded;
     }
 
     /// <summary>
@@ -75,74 +51,23 @@ public static class SAINEnableClass
     /// </summary>
     public static bool IsSAINDisabledForBot(IPlayer iPlayer)
     {
-        if (iPlayer == null || !iPlayer.IsAI)
-        {
-            return true;
-        }
-
-        BotOwner botOwner = iPlayer.AIData?.BotOwner;
-        if (botOwner == null)
-        {
-            return true;
-        }
-
-        string id = iPlayer.ProfileId;
-        if (_excludedBots.Contains(id))
-        {
-            return true;
-        }
-
-        if (_enabledBots.Contains(id))
-        {
-            return false;
-        }
-
-        ProfileSettings settings = iPlayer.Profile?.Info?.Settings;
-        if (settings == null)
-        {
-            return true;
-        }
-
-        botOwner.GetPlayer.OnIPlayerDeadOrUnspawn += ClearBot;
-
-        if (IsBotExcluded(botOwner))
-        {
-            _excludedBots.Add(id);
-            return true;
-        }
-        _enabledBots.Add(id);
-        return false;
-    }
-
-    private static void Clear()
-    {
-        _excludedBots.Clear();
-        _enabledBots.Clear();
-        _byPointer.Clear();
-    }
-
-    private static void ClearBot(IPlayer player)
-    {
-        if (player != null)
-        {
-            player.OnIPlayerDeadOrUnspawn -= ClearBot;
-            string id = player.ProfileId;
-            _excludedBots.Remove(id);
-            _enabledBots.Remove(id);
-            if ((player as IIl2CppObjectBase) is { } native && _byPointer.TryGetValue(native.Pointer, out BotComponent bot))
-            {
-                UnregisterBot(bot);
-            }
-        }
+        return iPlayer?.IsAI != true || IsSAINDisabledForBot(iPlayer.AIData?.BotOwner);
     }
 
     // SPT 5.0: hot patches (vision per body part, MovePlayer per FixedUpdate) find the bot by native pointer. Reading
     // ProfileId marshals an IL2CPP string (an allocation) on every call. Both the BotOwner and its Player are keys,
-    // because patches pass either (BotOwner is an IPlayer too). Same lifetime as the ProfileId sets above.
+    // because patches pass either (BotOwner is an IPlayer too). Cleared with the raid eligibility cache.
     private static readonly Dictionary<IntPtr, BotComponent> _byPointer = [];
 
     /// <summary>Managed frame counter, bumped once per Update by SAINPluginUpdater (Time.frameCount is a bridge call).</summary>
     internal static int Frame;
+
+    internal static void ClearRegisteredBots()
+    {
+        _byPointer.Clear();
+        Patches.Fixes.FirstAidStartPatch.ClearStarts();
+        SAINComponent.Classes.Mover.DoorOpener.ClearDoorHistories();
+    }
 
     internal static void RegisterBot(BotComponent bot)
     {
@@ -184,7 +109,7 @@ public static class SAINEnableClass
     /// </summary>
     public static bool IsBotExcluded(string profileId)
     {
-        return !_enabledBots.Contains(profileId);
+        return GameWorldComponent.Instance?.BotEligibility.IsEnabled(profileId) != true;
     }
 
     /// <summary>
@@ -200,7 +125,7 @@ public static class SAINEnableClass
 
         WildSpawnType type = settings.Role;
 
-        if (BotSpawnController.IsExcluded(type))
+        if (WildSpawn.IsAlwaysVanilla(type) || BotSpawnController.IsExcluded(type))
         {
             return true;
         }
@@ -233,7 +158,10 @@ public static class SAINEnableClass
 
     private static bool IsAlwaysEnabled(WildSpawnType wildSpawnType, BotOwner botOwner)
     {
-        return wildSpawnType.IsPmcBot() || BotManagerComponent.Instance?.Bots?.ContainsKey(botOwner.ProfileId) == true;
+        return wildSpawnType.IsPmcBot()
+            || (
+                BotSpawnController.Instance?.GetSAIN(botOwner.ProfileId) is { } registered && registered.BotOwner == botOwner
+            );
     }
 
     private static bool ExcludeScav(WildSpawnType wildSpawnType, BotOwner botOwner)
@@ -295,12 +223,13 @@ public static class SAINEnableClass
     public static bool IsPlayerScav(Profile profile)
     {
         // Handle the old version of creating player Scavs
-        if (profile.Info.Nickname.Contains(" ("))
+        if (profile?.Info?.Nickname?.Contains(" (") == true)
         {
             return true;
         }
+
         // Check for player Scavs created by SPT
-        return profile.Info.Settings.Role == WildSpawnType.assault && !string.IsNullOrEmpty(profile.Info.MainProfileNickname);
+        return profile?.Info?.Settings?.Role == WildSpawnType.assault && !string.IsNullOrEmpty(profile.Info.MainProfileNickname);
     }
 
     /// <summary>
@@ -321,7 +250,7 @@ public static class SAINEnableClass
             return false;
         }
 
-        if (!_enabledBots.Contains(profileId))
+        if (IsBotExcluded(profileId))
         {
             return false;
         }
@@ -330,8 +259,9 @@ public static class SAINEnableClass
             && BotManagerComponent.Instance.BotSpawnController.BotDictionary.TryGetValue(profileId, out sain);
     }
 
+    // The switches as last applied to the brain layers, so a bot's component always matches its layers
     private static VanillaBotSettings SAINEnabled
     {
-        get { return SAINPlugin.LoadedPreset.GlobalSettings.General.VanillaBots; }
+        get { return BigBrainHandler.BrainAssignment.AppliedVanillaBots; }
     }
 }

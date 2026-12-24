@@ -74,6 +74,7 @@ public sealed class PresetService(ModHelper modHelper, JsonFileStoreUtil jsonFil
                     diff.SkipFile(file);
                     continue;
                 }
+
                 var settings = await ReadEntryAsync<PersonalitySettingsClass>(file, diff, "Personalities[*]");
                 if (settings != null)
                 {
@@ -93,11 +94,13 @@ public sealed class PresetService(ModHelper modHelper, JsonFileStoreUtil jsonFil
                 {
                     continue;
                 }
+
                 if (!stealth.TryGetValue(item.EquipmentType, out var list))
                 {
                     list = [];
                     stealth[item.EquipmentType] = list;
                 }
+
                 list.Add(item);
             }
         }
@@ -183,6 +186,20 @@ public sealed class PresetService(ModHelper modHelper, JsonFileStoreUtil jsonFil
         CustomPresetsChanged?.Invoke();
     }
 
+    // Windows ignores casing in file names, so two such names share one file that must not be deleted after a save
+    internal bool MoveIfSameFile(string oldName, string newName)
+    {
+        string oldPath = CustomPathFor(oldName);
+        string newPath = CustomPathFor(newName);
+        if (!string.Equals(oldPath, newPath, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        File.Move(oldPath, newPath, overwrite: true);
+        return true;
+    }
+
     public bool DeleteCustom(string name)
     {
         string path = CustomPathFor(name);
@@ -190,6 +207,7 @@ public sealed class PresetService(ModHelper modHelper, JsonFileStoreUtil jsonFil
         {
             return false;
         }
+
         File.Delete(path);
         CustomPresetsChanged?.Invoke();
         return true;
@@ -268,6 +286,7 @@ public sealed class PresetService(ModHelper modHelper, JsonFileStoreUtil jsonFil
                 {
                     continue;
                 }
+
                 current = SAINJsonUtil.Serialize(bundle);
                 diff = PresetUpgrader.Diff(name, saved, current);
             }

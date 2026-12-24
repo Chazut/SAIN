@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
 using Comfort.Common;
+using EFT;
 using EFT.Interactive;
+using SAIN.Interop;
 using SAIN.Preset.Shared.GlobalSettings;
+using SAIN.SAINComponent.Classes.Mover;
 using UnityEngine;
 
 namespace SAIN.Components;
@@ -16,15 +19,99 @@ public class DoorHandler : GameWorldBase, IGameWorldClass
     public DoorHandler(GameWorldComponent component)
         : base(component) { }
 
+    private readonly Dictionary<Collider, bool> _coverDoorParts = new();
+
+    internal bool IsDoorCover(Collider collider)
+    {
+        if (collider == null)
+        {
+            return false;
+        }
+
+        if (_coverDoorParts.TryGetValue(collider, out bool cached))
+        {
+            return cached;
+        }
+
+        bool isDoor = collider.GetComponentInParent<Door>() != null;
+        var parent = collider.transform.parent;
+        if (!isDoor && parent != null)
+        {
+            for (int i = 0; i < parent.childCount; i++)
+            {
+                var sibling = parent.GetChild(i).GetComponent<Door>();
+                if (sibling == null || (sibling.transform.position - collider.bounds.center).sqrMagnitude >= 2.25f)
+                {
+                    continue;
+                }
+
+                isDoor = true;
+                break;
+            }
+        }
+
+        _coverDoorParts.Add(collider, isDoor);
+        return isDoor;
+    }
+
+    private OpenLeafCarver _openLeaves;
+    private BotDoorsController _controller;
+    private float _nextControllerSearch;
+
+    internal OpenLeafCarver OpenLeaves
+    {
+        get { return _openLeaves; }
+    }
+
+    internal SAINComponent.Classes.SquadPlay.SquadRoomIndex TacticalRooms { get; } = new();
+
+    internal BotDoorsController ResolveController()
+    {
+        if (_controller != null || Time.time < _nextControllerSearch)
+        {
+            return _controller;
+        }
+
+        _nextControllerSearch = Time.time + 5;
+        return _controller = UnityEngine.Object.FindObjectOfType<BotDoorsController>();
+    }
+
     public void Init() { }
 
     public void ManualUpdate(float currentTime, float deltaTime)
     {
         checkDoors();
+        var world = Singleton<EFT.GameWorld>.Instance;
+        var settings = SAINPlugin.LoadedPreset?.GlobalSettings?.General;
+        if (TacticalRooms.Requested && !TacticalRooms.Complete)
+        {
+            TacticalRooms.Refresh(ResolveController());
+        }
+
+        if (
+            settings?.Doors.CarveOpenDoorLeaves == true
+            && !settings.Doors.DisableAllDoors
+            && world != null
+            && !BepInEx.Unity.IL2CPP.IL2CPPChainloader.Instance.Plugins.ContainsKey("com.chazut.comet")
+            && (!ModDetection.ProjectFikaLoaded || ModDetection.FikaInterop.IsServer())
+        )
+        {
+            _openLeaves ??= new OpenLeafCarver(currentTime, ResolveController);
+            _openLeaves.Tick(currentTime);
+        }
+        else if (_openLeaves != null)
+        {
+            _openLeaves.Dispose();
+            _openLeaves = null;
+        }
     }
 
     public void Dispose()
     {
+        _openLeaves?.Dispose();
+        _openLeaves = null;
+        _controller = null;
+        _coverDoorParts.Clear();
         foreach (var door in _doorsWithTriggers)
         {
             var collider = door.Value?.gameObject?.GetComponent<SphereCollider>();
@@ -32,8 +119,10 @@ public class DoorHandler : GameWorldBase, IGameWorldClass
             {
                 GameObject.Destroy(collider);
             }
+
             GameObject.Destroy(door.Value);
         }
+
         _doorsWithTriggers.Clear();
     }
 
@@ -74,6 +163,7 @@ public class DoorHandler : GameWorldBase, IGameWorldClass
             disableDoors();
             return;
         }
+
         if (_doorsDisabled && !shallDisable)
         {
             OnDoorsDisabled?.Invoke(false);
@@ -111,34 +201,35 @@ public class DoorHandler : GameWorldBase, IGameWorldClass
 
     private void disableDoors()
     {
-        int doorCount = 0;
+        int before = _disabledDoors.Count;
         // Code taken from Drakia's Door Randomizer Mod
-        UnityEngine
-            .Object.FindObjectsOfType<Door>()
-            .ExecuteForEach(door =>
-            {
-                if (DisableDoor(door))
-                {
-                    doorCount++;
-                }
-            });
+        foreach (var door in UnityEngine.Object.FindObjectsOfType<Door>())
+        {
+            DisableDoor(door);
+        }
 
         _doorsDisabled = true;
-        Logger.LogDebug($"Disabled Doors: {doorCount}");
+        if (Logger.DebugEnabled)
+        {
+            Logger.LogDebug($"Disabled Doors: {_disabledDoors.Count - before}");
+        }
     }
 
     private void enableDoors()
     {
-        int doorCount = 0;
         foreach (var door in _disabledDoors)
         {
             door.Value.gameObject.SmartEnable();
             door.Value.enabled = true;
-            doorCount++;
         }
+
+        if (Logger.DebugEnabled)
+        {
+            Logger.LogDebug($"Enabled Doors: {_disabledDoors.Count}");
+        }
+
         _disabledDoors.Clear();
         _doorsDisabled = false;
-        Logger.LogDebug($"Enabled Doors: {doorCount}");
     }
 
     private bool _doorsDisabled;

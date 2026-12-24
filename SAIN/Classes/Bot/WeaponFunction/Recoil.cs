@@ -13,7 +13,11 @@ public class Recoil(BotComponent sain) : BotBase(sain)
 {
     public float ArmInjuryModifier
     {
-        get { return calcModFromInjury(Bot.Medical.HitReaction.LeftArmInjury) * calcModFromInjury(Bot.Medical.HitReaction.RightArmInjury); }
+        get
+        {
+            var hitEffect = Bot.Medical.HitReaction.BodyHitEffect;
+            return calcModFromInjury(hitEffect.LeftArmInjury) * calcModFromInjury(hitEffect.RightArmInjury);
+        }
     }
 
     private static bool _debugRecoilLogs
@@ -26,7 +30,10 @@ public class Recoil(BotComponent sain) : BotBase(sain)
         get { return SAINPlugin.LoadedPreset.GlobalSettings.Shoot.BOT_RECOIL_DECAY_COEF; }
     }
 
-    private bool _recoilFinished;
+    private Weapon _shotWeapon;
+    private double _lastDecay;
+    private bool _recoilFinished = true;
+
     private bool _armsInjured
     {
         get { return Bot.Medical.HitReaction.ArmsInjured; }
@@ -51,18 +58,40 @@ public class Recoil(BotComponent sain) : BotBase(sain)
 
     public void CalcRecoilDecay()
     {
-        if (!_recoilFinished)
+        if (_recoilFinished)
         {
-            float decayTime = Time.fixedDeltaTime * _recoilDecayCoef;
-            _currentRecoilHorizAngle = Mathf.LerpAngle(0, _currentRecoilHorizAngle, 1f - decayTime);
-            _currentRecoilVertAngle = Mathf.LerpAngle(0, _currentRecoilVertAngle, 1f - decayTime);
-            if (_currentRecoilHorizAngle <= 0.001f && _currentRecoilVertAngle < 0.001f)
-            {
-                _recoilFinished = true;
-                _currentRecoilHorizAngle = 0f;
-                _currentRecoilVertAngle = 0f;
-            }
+            return;
         }
+
+        double now = Time.timeAsDouble;
+        double elapsed = now - _lastDecay;
+        _lastDecay = now;
+        float multiplier = 1f;
+        var settings = GlobalSettings.General.TacticalLoadout;
+        if (
+            settings?.FasterRifleRecovery == true
+            && _shotWeapon != null
+            && TacticalRoleScope.Supports(Bot)
+            && TacticalIntegration.Allows(Bot)
+            && GameIdentity.Same((Player.HandsController?.TryCast<EFT.Player.FirearmController>())?.Item, _shotWeapon)
+        )
+        {
+            multiplier = RecoilDecay.RecoveryMultiplier(
+                Bot.Info.WeaponInfo.EWeaponClass,
+                settings.MarksmanRecovery,
+                settings.SniperRecovery
+            );
+        }
+
+        RecoilDecay.Advance(
+            ref _currentRecoilHorizAngle,
+            ref _currentRecoilVertAngle,
+            elapsed,
+            BotFrameTiming.ReferenceStep,
+            _recoilDecayCoef,
+            multiplier,
+            out _recoilFinished
+        );
     }
 
     public void WeaponShot(WeaponInfo WeaponInfo, Vector3 force)
@@ -72,6 +101,7 @@ public class Recoil(BotComponent sain) : BotBase(sain)
             //Logger.LogDebug("cheato");
             return;
         }
+
         calculateRecoil(WeaponInfo.Weapon);
     }
 
@@ -93,6 +123,8 @@ public class Recoil(BotComponent sain) : BotBase(sain)
             return;
         }
 
+        _shotWeapon = weapon;
+        _lastDecay = Time.timeAsDouble;
         _recoilFinished = false;
         float addRecoil = SAINPlugin.LoadedPreset.GlobalSettings.Shoot.BOT_RECOIL_ADD;
         float recoilMod = calcRecoilMod();
@@ -100,8 +132,8 @@ public class Recoil(BotComponent sain) : BotBase(sain)
         float recoilNum = calcRecoilNum(recoilTotal) + addRecoil;
         float calcdRecoil = recoilNum * recoilMod;
 
-        _currentRecoilVertAngle = Random.Range(calcdRecoil / 3f, calcdRecoil) * randomSign();
-        _currentRecoilHorizAngle = Random.Range(calcdRecoil / 3f, calcdRecoil) * randomSign();
+        _currentRecoilVertAngle = RecoilImpulse.Sample(calcdRecoil, Random.value);
+        _currentRecoilHorizAngle = RecoilImpulse.Sample(calcdRecoil, Random.value);
 
 #if DEBUG
         if (_debugRecoilLogs)
@@ -113,11 +145,6 @@ public class Recoil(BotComponent sain) : BotBase(sain)
             );
         }
 #endif
-    }
-
-    private float randomSign()
-    {
-        return EFTMath.RandomBool() ? -1 : 1;
     }
 
     private float calcModFromInjury(EInjurySeverity severity)
@@ -155,10 +182,12 @@ public class Recoil(BotComponent sain) : BotBase(sain)
         {
             recoilMod *= 0.9f;
         }
+
         if (Bot.Transform.VelocityData.VelocityMagnitudeNormal < 0.1f)
         {
             recoilMod *= 0.85f;
         }
+
         if (_armsInjured)
         {
             recoilMod *= Mathf.Sqrt(ArmInjuryModifier);
@@ -174,6 +203,7 @@ public class Recoil(BotComponent sain) : BotBase(sain)
         {
             result = recoilVal / _shootSettings.BOT_RECOIL_BASELINE_REALISM;
         }
+
         result *= shootModClamped();
         result *= UnityEngine.Random.Range(0.8f, 1.2f);
         return result;

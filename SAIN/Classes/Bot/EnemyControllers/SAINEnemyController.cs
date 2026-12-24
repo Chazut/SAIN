@@ -6,8 +6,18 @@ using SAIN.Preset.Shared.Helpers;
 
 namespace SAIN.SAINComponent.Classes.EnemyClasses;
 
-public class SAINEnemyController : BotComponentClassBase
+public partial class SAINEnemyController : BotComponentClassBase
 {
+    private float _nextOpponentSample;
+
+    internal void ObserveVisibleOpponent(Enemy enemy)
+    {
+        if (enemy.IsCurrentEnemy && !enemy.IsZombie)
+        {
+            enemy.Events.ObserveVisibleOpponent(enemy.RealDistance, ref _nextOpponentSample);
+        }
+    }
+
     public override void Init()
     {
         Events.OnEnemyAdded += EnemyAdded;
@@ -48,6 +58,10 @@ public class SAINEnemyController : BotComponentClassBase
     }
 
     private const float CHANGE_ENEMY_DIST_RATIO_MELEE = 0.9f;
+    private const float ZOMBIE_THREAT_DISTANCE = 10f;
+    private const float ZOMBIE_STRIKE_DISTANCE = 4f;
+    private const float ZOMBIE_HEARD_TIME = 1f;
+    private const float ZOMBIE_SWITCH_MARGIN = 1.5f;
 
     public SAINEnemyController(BotComponent sain)
         : base(sain)
@@ -61,6 +75,7 @@ public class SAINEnemyController : BotComponentClassBase
     {
         UpdateEnemies(Bot, UnityEngine.Time.time);
         _listController.ManualUpdate();
+        SampleEncounterAngle(UnityEngine.Time.time);
         checkDiscrepency();
         base.ManualUpdate();
     }
@@ -101,6 +116,7 @@ public class SAINEnemyController : BotComponentClassBase
         EnemyEvents events = enemy.Events;
         KnownEnemies.Subscribe(ref events.OnEnemyKnownChanged.OnToggle);
         VisibleEnemies.Subscribe(ref events.OnVisionChange.OnToggle);
+        events.OnVisionChange.OnToggle += OnThreatVisibility;
         EnemiesInLineOfSight.Subscribe(ref events.OnEnemyLineOfSightChanged.OnToggle);
     }
 
@@ -109,11 +125,13 @@ public class SAINEnemyController : BotComponentClassBase
         EnemyEvents events = enemy.Events;
         KnownEnemies.Unsubscribe(ref events.OnEnemyKnownChanged.OnToggle, enemy);
         VisibleEnemies.Unsubscribe(ref events.OnVisionChange.OnToggle, enemy);
+        events.OnVisionChange.OnToggle -= OnThreatVisibility;
         EnemiesInLineOfSight.Unsubscribe(ref events.OnEnemyLineOfSightChanged.OnToggle, enemy);
         if (GoalEnemy != null && GoalEnemy == enemy)
         {
             GoalEnemy = null;
         }
+
         if (LastGoalEnemy != null && LastGoalEnemy == enemy)
         {
             LastGoalEnemy = null;
@@ -131,8 +149,10 @@ public class SAINEnemyController : BotComponentClassBase
 #endif
             return;
         }
+
         bool searching = bot.Decision.CurrentCombatDecision == ECombatDecision.Search;
         float forgetEnemyTime = bot.Info.ForgetEnemyTime;
+        bool lighter = GlobalSettings.General.Performance.LighterScavAI && ScavBackground.Eligible(bot);
         foreach (Enemy Enemy in EnemiesArray)
         {
             if (!Enemy.CheckValid())
@@ -154,6 +174,16 @@ public class SAINEnemyController : BotComponentClassBase
                 _allyIdsToRemove.Add(Enemy.EnemyProfileId);
                 continue;
             }
+
+            // Use the existing 4 Hz angle deadline for unknown AI. Keep validation, hostility
+            // changes and all newly completed vision work ahead of the early exit.
+            if (lighter && !Enemy.Vision.Angles.IsDue(currentTime) && ScavBackground.Dormant(Enemy, currentTime))
+            {
+                // Sound localization and flashlight checks still need the latest geometry.
+                Enemy.UpdateDistAndDirection();
+                continue;
+            }
+
             Enemy.TickEnemy(currentTime, forgetEnemyTime, searching);
         }
 
@@ -194,6 +224,7 @@ public class SAINEnemyController : BotComponentClassBase
             {
                 return;
             }
+
             if (value != null)
             {
                 if (value.LastKnownPosition == null)
@@ -205,6 +236,16 @@ public class SAINEnemyController : BotComponentClassBase
 
             LastGoalEnemy = _goalEnemy;
             _goalEnemy = value;
+            if (
+                !TacticalRoleScope.AllowsOpponent(Bot, value?.EnemyPlayer)
+                && LastGoalEnemy?.EnemyPlayer is { } previous
+                && TacticalRoleScope.Supports(Bot, previous)
+                && TacticalIntegration.Allows(Bot)
+            )
+            {
+                Bot.LeaveTacticalContact();
+            }
+
             Events.EnemyChanged(value, LastGoalEnemy);
         }
     }
@@ -222,6 +263,7 @@ public class SAINEnemyController : BotComponentClassBase
             GoalEnemy = SelectEnemy();
             setGoalEnemy(GoalEnemy?.EnemyInfo);
         }
+
         return GoalEnemy;
     }
 
@@ -233,12 +275,54 @@ public class SAINEnemyController : BotComponentClassBase
 
     private readonly List<Enemy> _preAllocList = [];
 
+    // A zombie this close reaches the bot in a second or two, so it beats any target further away
+    private Enemy FindCloseZombie()
+    {
+        Enemy closest = null;
+        float closestDistance = float.MaxValue;
+        foreach (Enemy enemy in KnownEnemies)
+        {
+            if (!enemy.IsZombie || enemy.LastKnownPosition == null)
+            {
+                continue;
+            }
+
+            float distance = enemy.KnownDistance;
+            bool threat = enemy.IsVisible
+                ? distance < ZOMBIE_THREAT_DISTANCE
+                : distance < ZOMBIE_STRIKE_DISTANCE && enemy.TimeSinceLastKnownUpdated < ZOMBIE_HEARD_TIME;
+            // The current target keeps a margin so two zombies at about the same range don't swap every tick
+            float ranked = enemy == _goalEnemy ? distance - ZOMBIE_SWITCH_MARGIN : distance;
+            if (threat && ranked < closestDistance)
+            {
+                closest = enemy;
+                closestDistance = ranked;
+            }
+        }
+
+        return closest;
+    }
+
     private Enemy SelectEnemy()
     {
+        Enemy closeZombie = FindCloseZombie();
         if (Bot.Decision.DogFightDecision.CheckShallDogFight(KnownEnemies, out Enemy dogFightEnemy))
         {
-            return dogFightEnemy;
+            _chosenThreat = null;
+            return closeZombie != null && closeZombie.KnownDistance < dogFightEnemy.KnownDistance ? closeZombie : dogFightEnemy;
         }
+
+        if (closeZombie != null)
+        {
+            _chosenThreat = null;
+            return closeZombie;
+        }
+
+        if (PrioritizeThreat() is { } tacticalEnemy)
+        {
+            return tacticalEnemy;
+        }
+
         const float CHANGE_ENEMY_DIST_RATIO_SHOOTER = 0.75f;
         const float CHANGE_ENEMY_DIST_RATIO_NON_SHOOTER = 0.33f;
         const float CHANGE_ENEMY_KNOWN_KNOWN_DIST_RATIO = 0.5f;
@@ -266,7 +350,20 @@ public class SAINEnemyController : BotComponentClassBase
                 return SelectMeleeEnemy();
             }
 
-            return SelectVisibleEnemy(CHANGE_ENEMY_DIST_RATIO_SHOOTER, CHANGE_ENEMY_DIST_RATIO_NON_SHOOTER);
+            var visible = SelectVisibleEnemy(CHANGE_ENEMY_DIST_RATIO_SHOOTER, CHANGE_ENEMY_DIST_RATIO_NON_SHOOTER);
+            if (visible == null || !visible.DeferredPost)
+            {
+                return visible;
+            }
+
+            // A deferred post may still be visible while another contact is known.
+            foreach (var other in VisibleEnemies)
+            {
+                if (other != null && !other.DeferredPost)
+                {
+                    return other;
+                }
+            }
         }
 
         if (Bot.Medical.TimeSinceShot < 2f)
@@ -277,6 +374,7 @@ public class SAINEnemyController : BotComponentClassBase
                 return enemy;
             }
         }
+
         //
         //if (BotOwner.Memory.IsUnderFire)
         //{
@@ -293,6 +391,7 @@ public class SAINEnemyController : BotComponentClassBase
             {
                 return _goalEnemy;
             }
+
             var decision = Bot.Decision.CurrentCombatDecision;
             switch (decision)
             {
@@ -321,6 +420,7 @@ public class SAINEnemyController : BotComponentClassBase
                     return seenEnemy;
                 }
             }
+
             return seenEnemies[0];
         }
 
@@ -377,6 +477,7 @@ public class SAINEnemyController : BotComponentClassBase
                 }
             }
         }
+
         return closestKnownEnemy;
     }
 
@@ -404,6 +505,7 @@ public class SAINEnemyController : BotComponentClassBase
         {
             return closestVisibleEnemy;
         }
+
         return _goalEnemy;
     }
 
@@ -425,6 +527,18 @@ public class SAINEnemyController : BotComponentClassBase
         VisibleEnemies.FilterByPredicateNonAlloc(visibleShooters, x => x.IsShooter());
         if (visibleShooters.Count > 0)
         {
+            // Zombies close enough to matter were taken before this point
+            if (_goalEnemy.IsZombie || closestVisibleEnemy.IsZombie)
+            {
+                foreach (Enemy shooter in visibleShooters)
+                {
+                    if (shooter.Status.ShotMeRecently || shooter.Status.ShotAtMeRecently)
+                    {
+                        return shooter;
+                    }
+                }
+            }
+
             Enemy visibleShooter = visibleShooters[0];
             if (
                 closestVisibleEnemy != visibleShooter
@@ -456,6 +570,7 @@ public class SAINEnemyController : BotComponentClassBase
                 return visibleEnemy;
             }
         }
+
         return closestVisibleEnemy;
     }
 
@@ -494,21 +609,25 @@ public class SAINEnemyController : BotComponentClassBase
                 //Logger.LogError("Bot's Goal Enemy Person is null");
                 return;
             }
+
             if (goalEnemy.ProfileId == Bot.ProfileId)
             {
                 //Logger.LogError("goalEnemy.ProfileId == SAINBot.ProfileId");
                 return;
             }
+
             if (goalEnemy.ProfileId == Bot.Player.ProfileId)
             {
                 //Logger.LogError("goalEnemy.ProfileId == SAINBot.Player.ProfileId");
                 return;
             }
+
             if (goalEnemy.ProfileId == Bot.BotOwner.ProfileId)
             {
                 //Logger.LogError("goalEnemy.ProfileId == SAINBot.Player.ProfileId");
                 return;
             }
+
             Bot.EnemyController.CheckAddEnemy(goalEnemy.Person);
             //}
         }

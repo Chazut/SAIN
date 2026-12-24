@@ -2,7 +2,9 @@
 using EFT;
 using SAIN.Helpers;
 using SAIN.Models.PlayerData;
+using SAIN.SAINComponent.Classes;
 using SAIN.SAINComponent.Classes.EnemyClasses;
+using SAIN.SAINComponent.Classes.Mover;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -13,6 +15,11 @@ public class StandAndShootAction(BotOwner bot) : BotAction(bot, nameof(StandAndS
     public override void Update(CustomLayer.ActionData data)
     {
         Enemy enemy = Bot.GoalEnemy;
+        if (Bot.ActiveContactMotion()?.CloseFight(Bot.GoalEnemy, "StandAndShoot") == true)
+        {
+            return;
+        }
+
         //if (!shallMoveShoot)
         //{
         Bot.Mover.Pose.SetPoseToCover(enemy);
@@ -151,6 +158,7 @@ public class StandAndShootAction(BotOwner bot) : BotAction(bot, nameof(StandAndS
         {
             Bot.Mover.Stop();
         }
+
         Bot.Mover.Lean.HoldLean(STAND_AND_SHOOT_HOLDLEAN_DURATION);
     }
 
@@ -160,14 +168,21 @@ public class StandAndShootAction(BotOwner bot) : BotAction(bot, nameof(StandAndS
         {
             return false;
         }
+
         if (FindSwingMovePosition(Bot.Transform.NavData, enemy, out Vector3 movePosition))
         {
+            if (TacticalRoleScope.Supports(Bot) && TacticalIntegration.Allows(Bot) && !DoorPanelClearance.IsClear(movePosition))
+            {
+                return false;
+            }
+
             return Bot.Mover.WalkToPoint(movePosition, false);
         }
+
         return false;
     }
 
-    private static bool FindSwingMovePosition(PlayerNavData navData, Enemy enemy, out Vector3 movePosition)
+    private bool FindSwingMovePosition(PlayerNavData navData, Enemy enemy, out Vector3 movePosition)
     {
         movePosition = Vector3.zero;
         if (enemy != null && navData.IsOnNavMesh && enemy.RealDistance < 50)
@@ -186,16 +201,18 @@ public class StandAndShootAction(BotOwner bot) : BotAction(bot, nameof(StandAndS
             if (NavMesh.SamplePosition(navData.Position + rotated, out var hit, 3f, -1))
             {
                 movePosition = hit.position;
-                if (SAIN.Helpers.NavMeshCompat.Raycast( /* SPT 5.0: NavMesh.Raycast is a dead icall here */ navData.Position, movePosition, out var rayHit, -1))
+                if (SAIN.Helpers.NavMeshCompat.Raycast(Bot.Mover.PathOrigin(navData.Position), movePosition, out var rayHit, -1))
                 {
                     movePosition = rayHit.position;
                 }
+
                 if ((movePosition - navData.Position).sqrMagnitude > 0.75f)
                 {
                     return true;
                 }
             }
         }
+
         return false;
     }
 

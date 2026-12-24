@@ -47,12 +47,13 @@ public class HearingDispersion(HearingSensor hearingSensor) : BotSubClass<Hearin
                 lastKnownDistCoef = Mathf.Lerp(MIN_COEF_LASTKNOWN_REDUCE_RANDOM, 1f, ratio);
             }
         }
+
         float baseDispersion = GetBaseDispersion(Sound.PlayerDistance, Sound.SoundType);
         float dispersionMod = GetDispersionModifier(Sound.Enemy) * addDispersion;
         float finalDispersion = baseDispersion * dispersionMod * lastKnownDistCoef;
 
         HearingSettings hearingSettings = GlobalSettingsClass.Instance.Hearing;
-        finalDispersion = Mathf.Clamp(finalDispersion, 0f, hearingSettings.HEAR_DISPERSION_MAX_DISPERSION);
+        finalDispersion = Mathf.Clamp(finalDispersion, hearingSettings.HEAR_DISPERSION_MIN, hearingSettings.HEAR_DISPERSION_MAX_DISPERSION);
         //Vector3 randomBox = getRandomizedDirection(finalDispersion, 1f, 0.1f, 1f);
         if (GetRandomReachablePointAroundPlayer(Sound.HeardPlayerComponent, finalDispersion, 0f, out Vector3 result, 4f, 20))
         {
@@ -66,6 +67,7 @@ public class HearingDispersion(HearingSensor hearingSensor) : BotSubClass<Hearin
 #endif
             return result;
         }
+
         if (enemyLastKnown != null)
         {
 #if DEBUG
@@ -109,6 +111,7 @@ public class HearingDispersion(HearingSensor hearingSensor) : BotSubClass<Hearin
 #endif
                 continue; // No valid point found
             }
+
             _randomNavMeshPath.ClearCorners();
             if (!NavMesh.CalculatePath(origin, hit.position, -1, _randomNavMeshPath))
             {
@@ -117,6 +120,7 @@ public class HearingDispersion(HearingSensor hearingSensor) : BotSubClass<Hearin
 #endif
                 continue;
             }
+
             Vector3[] corners = _randomNavMeshPath.corners;
             int length = corners.Length;
             if (length > 1)
@@ -138,6 +142,7 @@ public class HearingDispersion(HearingSensor hearingSensor) : BotSubClass<Hearin
             dispersionValue = 12.5f;
             //Logger.LogWarning($"Could not find [{soundType}] in Hearing Dispersion Dictionary!");
         }
+
         return enemyDistance / dispersionValue;
     }
 

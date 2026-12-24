@@ -46,6 +46,7 @@ public static class PresetSelection
         {
             selectedPreset = SAINPresetClass.Instance.Info;
         }
+
         FlexibleSpace();
 
         EndHorizontal();
@@ -64,6 +65,7 @@ public static class PresetSelection
         {
             sainPresetV = selectedPreset.SAINVersion;
         }
+
         GUIContent content = new(
             $"Warning: The selected preset version is: [{sainPresetV}], "
                 + $"but current SAIN preset version is: [{SAINVersionInfo.SAINPresetVersion}] (SAIN version [{SAINVersionInfo.SAINVersion}]), default bot config values may be set incorrectly due to updates to SAIN. THIS DOESN'T MEAN YOUR GAME IS BROKEN, just be aware bots might not act as intended."
@@ -139,6 +141,7 @@ public static class PresetSelection
                 }
             }
         }
+
         EndVertical();
         return selectedPreset;
     }
@@ -173,6 +176,7 @@ public static class PresetSelection
                 }
             }
         }
+
         EndVertical();
         return selectedPreset;
     }
@@ -209,6 +213,7 @@ public static class PresetSelection
                 PresetHandler.InitPresetFromDefinition(newInfo, true);
                 PresetHandler.LoadCustomPresetOptions();
             }
+
             if (Button("Save A New Preset", EFT.UI.EUISoundType.InsuranceInsured, Height(30f)))
             {
                 SAINPresetDefinition newPreset = SAINPlugin.LoadedPreset.Info.Clone();
@@ -222,6 +227,7 @@ public static class PresetSelection
                 PresetHandler.SavePresetDefinition(newPreset);
                 PresetHandler.InitPresetFromDefinition(newPreset, true);
             }
+
             Space(25);
             EndHorizontal();
 
@@ -259,8 +265,10 @@ public static class PresetSelection
                     }
                 }
             }
+
             EndVertical();
         }
+
         return false;
     }
 

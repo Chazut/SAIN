@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using SAIN.SAINComponent;
 
 namespace SAIN.Components.PlayerComponentSpace;
@@ -8,6 +9,9 @@ public class OtherPlayersData : PlayerComponentBase
     public Dictionary<string, OtherPlayerData> DataDictionary { get; } = [];
     public HashSet<OtherPlayerData> DataHashSet { get; } = [];
     public List<OtherPlayerData> DataList { get; } = [];
+
+    private readonly ConditionalWeakTable<PlayerComponent, object> _retired = new();
+    private static readonly object _retiredMarker = new();
 
     public OtherPlayersData(PlayerComponent playerComponent)
         : base(playerComponent)
@@ -20,6 +24,7 @@ public class OtherPlayersData : PlayerComponentBase
 #endif
             return;
         }
+
         // Subscribe to player added or removed events
         playerTracker.OnPlayerAdded += PlayerAdded;
         playerTracker.OnPlayerRemoved += PlayerRemoved;
@@ -43,6 +48,7 @@ public class OtherPlayersData : PlayerComponentBase
         {
             data.Dispose();
         }
+
         DataDictionary.Clear();
         DataHashSet.Clear();
         DataList.Clear();
@@ -58,7 +64,13 @@ public class OtherPlayersData : PlayerComponentBase
     /// </summary>
     public OtherPlayerData GetOrAddData(PlayerComponent playerComp)
     {
-        if (playerComp == null || playerComp == PlayerComponent)
+        if (
+            playerComp == null
+            || playerComp == PlayerComponent
+            || playerComp.Player == null
+            || playerComp.Player.Transform?.Original == null
+            || _retired.TryGetValue(playerComp, out _)
+        )
         {
             return null;
         }
@@ -75,6 +87,11 @@ public class OtherPlayersData : PlayerComponentBase
             if (data.OtherPlayerComponent == playerComp)
             {
                 return data;
+            }
+
+            if (data.OtherPlayerComponent is { } replaced)
+            {
+                _retired.GetValue(replaced, _ => _retiredMarker);
             }
 
             RemoveData(profileId, data);
@@ -97,7 +114,16 @@ public class OtherPlayersData : PlayerComponentBase
 
     private void PlayerRemoved(string profileId, PlayerComponent playerComp)
     {
-        if (DataDictionary.TryGetValue(profileId, out OtherPlayerData data))
+        if (!ReferenceEquals(playerComp, null))
+        {
+            _retired.GetValue(playerComp, _ => _retiredMarker);
+        }
+
+        if (
+            !string.IsNullOrEmpty(profileId)
+            && DataDictionary.TryGetValue(profileId, out OtherPlayerData data)
+            && GameIdentity.Same(data.OtherPlayerComponent, playerComp)
+        )
         {
             RemoveData(profileId, data);
         }

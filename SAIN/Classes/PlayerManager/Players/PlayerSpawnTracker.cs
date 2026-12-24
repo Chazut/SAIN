@@ -9,6 +9,7 @@ public class PlayerSpawnTracker
 {
     public event Action<PlayerComponent> OnPlayerAdded;
     public event Action<string, PlayerComponent> OnPlayerRemoved;
+
     public readonly HashSet<PlayerComponent> AlivePlayerArray = [];
     public readonly Dictionary<string, PlayerComponent> AlivePlayersDictionary = [];
     public readonly List<IPlayer> DeadPlayers = [];
@@ -19,6 +20,7 @@ public class PlayerSpawnTracker
         {
             return component;
         }
+
         return null;
     }
 
@@ -28,6 +30,7 @@ public class PlayerSpawnTracker
         {
             return component;
         }
+
         return null;
     }
 
@@ -50,6 +53,7 @@ public class PlayerSpawnTracker
                 }
             }
         }
+
         return closestPlayer;
     }
 
@@ -67,6 +71,7 @@ public class PlayerSpawnTracker
                 return otherPlayer.OtherPlayerComponent;
             }
         }
+
         distance = float.MaxValue;
         player = null;
         return null;
@@ -78,6 +83,7 @@ public class PlayerSpawnTracker
         {
             return null;
         }
+
         //Logger.LogDebug($"Manually trying to recreate Player Component for [{player.Profile?.Nickname} : {player.ProfileId}]");
         AddPlayer(player);
         if (AlivePlayersDictionary.TryGetValue(player.ProfileId, out var component))
@@ -87,12 +93,13 @@ public class PlayerSpawnTracker
 #endif
             return component;
         }
+
         return null;
     }
 
     private void AddPlayer(IPlayer iPlayer)
     {
-        var player = iPlayer as Player;
+        var player = GameIdentity.Cast<Player>(iPlayer);
         if (player == null)
         {
 #if DEBUG
@@ -112,6 +119,7 @@ public class PlayerSpawnTracker
             }
 #endif
         }
+
         if (TryAddPlayerComponent(player))
         {
 #if DEBUG
@@ -129,7 +137,12 @@ public class PlayerSpawnTracker
 #endif
             return;
         }
-        if (TryRemove(player.ProfileId, out _))
+
+        if (
+            AlivePlayersDictionary.TryGetValue(player.ProfileId, out var current)
+            && GameIdentity.Same(current.Player, player)
+            && TryRemove(player.ProfileId, out _)
+        )
         {
 #if DEBUG
             Logger.LogDebug($"Removed Player Component [{player.Profile.Nickname}]");
@@ -141,6 +154,7 @@ public class PlayerSpawnTracker
             Logger.LogWarning($"Could not find player [{player.Profile.Nickname}] in Player Component Dictionary!");
 #endif
         }
+
         player.OnIPlayerDeadOrUnspawn -= RemovePerson;
     }
 
@@ -156,19 +170,30 @@ public class PlayerSpawnTracker
         {
             return;
         }
+
         var gameWorld = _sainGameWorld.GameWorld;
         if (gameWorld != null)
         {
             gameWorld.OnPersonAdd -= AddPlayer;
         }
+
         foreach (var (_, player) in AlivePlayersDictionary)
         {
             if (player != null)
             {
+                if (player.Player != null)
+                {
+                    player.Player.OnIPlayerDeadOrUnspawn -= RemovePerson;
+                }
+
                 player.Dispose();
             }
         }
+
         AlivePlayersDictionary.Clear();
+        AlivePlayerArray.Clear();
+        DeadPlayers.Clear();
+        _ids.Clear();
     }
 
     private bool TryAddPlayerComponent(Player player)
@@ -200,17 +225,26 @@ public class PlayerSpawnTracker
             ClearNullPlayers();
             return false;
         }
+
         if (AlivePlayersDictionary.TryGetValue(profileId, out PlayerComponent playerComponent))
         {
+            AlivePlayersDictionary.Remove(profileId);
+            AlivePlayerArray.Remove(playerComponent);
             OnPlayerRemoved?.Invoke(profileId, playerComponent);
             if (playerComponent != null)
             {
                 destroyedComponent = true;
+                if (playerComponent.Player != null)
+                {
+                    playerComponent.Player.OnIPlayerDeadOrUnspawn -= RemovePerson;
+                }
+
                 playerComponent.Dispose();
             }
-            AlivePlayersDictionary.Remove(profileId);
+
             return true;
         }
+
         return false;
     }
 
@@ -229,6 +263,7 @@ public class PlayerSpawnTracker
 #endif
             }
         }
+
         if (_ids.Count > 0)
         {
 #if DEBUG
@@ -238,6 +273,7 @@ public class PlayerSpawnTracker
             {
                 TryRemove(id, out _);
             }
+
             _ids.Clear();
         }
     }

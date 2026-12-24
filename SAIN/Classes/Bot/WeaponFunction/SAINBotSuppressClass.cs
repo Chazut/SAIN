@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using EFT;
 using SAIN.Components;
 using SAIN.Helpers;
@@ -14,7 +15,7 @@ using UnityEngine;
 
 namespace SAIN.SAINComponent.Classes.WeaponFunction;
 
-public class SAINBotSuppressClass : BotComponentClassBase
+public partial class SAINBotSuppressClass : BotComponentClassBase
 {
     public event Action<ESuppressionState> OnSuppressionStateChanged;
 
@@ -23,6 +24,7 @@ public class SAINBotSuppressClass : BotComponentClassBase
     public ESuppressionState CurrentState { get; private set; }
     public ESuppressionState LastState { get; private set; }
     public float SuppressionNumber { get; private set; }
+
     public bool IsSuppressed
     {
         get { return CurrentState >= ESuppressionState.Medium; }
@@ -47,6 +49,11 @@ public class SAINBotSuppressClass : BotComponentClassBase
 
     public override void ManualUpdate()
     {
+        if (_foliageCue != null && (Time.time > _foliageUntil || _foliageCue.IsVisible
+            || !_foliageCue.EnemyKnown || !ReferenceEquals(_foliageCue, Bot.GoalEnemy)))
+        {
+            _foliageCue = null;
+        }
         checkState();
         decaySuppression();
         CheckEndSuppression();
@@ -65,11 +72,11 @@ public class SAINBotSuppressClass : BotComponentClassBase
             {
                 ResetSuppressing();
             }
-            else if (_suppressTime < Time.time)
+            else if (_suppressTime < Time.time || _firingAtSound && !CanContinueFoliageBurst())
             {
                 ResetSuppressing();
             }
-            else
+            else if (!_firingAtSound)
             {
                 UpdateSuppressionVector();
             }
@@ -84,12 +91,14 @@ public class SAINBotSuppressClass : BotComponentClassBase
             ResetSuppressing();
             return;
         }
+
         var suppressionTarget = enemy.SuppressionTarget;
         if (suppressionTarget == null)
         {
             ResetSuppressing();
             return;
         }
+
         Bot.ManualShoot.ShootPosition = suppressionTarget.Value;
     }
 
@@ -109,7 +118,7 @@ public class SAINBotSuppressClass : BotComponentClassBase
         bool withBehaviorChecks = true
     )
     {
-        if (!GlobalSettingsClass.Instance.Mind.TARGET_SUPPRESS_TOGGLE)
+        if (!TacticalPresetPermissions.Suppress)
         {
             if (SuppressingTarget)
             {
@@ -118,6 +127,7 @@ public class SAINBotSuppressClass : BotComponentClassBase
 
             return false;
         }
+
         if (!Bot.Info.PersonalitySettings.General.TARGET_SUPPRESS_TOGGLE)
         {
             if (SuppressingTarget)
@@ -127,6 +137,7 @@ public class SAINBotSuppressClass : BotComponentClassBase
 
             return false;
         }
+
         if (Bot.Decision.CurrentSelfDecision == ESelfActionType.Reload)
         {
             if (SuppressingTarget)
@@ -136,6 +147,7 @@ public class SAINBotSuppressClass : BotComponentClassBase
 
             return false;
         }
+
         if (
             Bot.Mover.Running
             && (
@@ -153,6 +165,11 @@ public class SAINBotSuppressClass : BotComponentClassBase
         }
 
         float ratio = CalcAmmoRatio(BotOwner, out int currentAmmo);
+        if (Disciplined)
+        {
+            minimumAmmoRatio = Mathf.Max(.6f, minimumAmmoRatio);
+        }
+
         bool ammoGoodForSupp = ratio >= minimumAmmoRatio && currentAmmo >= minimumBullets;
         if (!ammoGoodForSupp)
         {
@@ -207,6 +224,7 @@ public class SAINBotSuppressClass : BotComponentClassBase
                 return true;
             }
         }
+
         ResetSuppressing();
         return false;
     }
@@ -216,12 +234,19 @@ public class SAINBotSuppressClass : BotComponentClassBase
 
     public static float CalcAmmoRatio(BotOwner botowner, out int currentAmmoCount)
     {
+        return CalcAmmoRatio(botowner, out currentAmmoCount, out _);
+    }
+
+    internal static float CalcAmmoRatio(BotOwner botowner, out int currentAmmoCount, out int capacity)
+    {
+        capacity = 0;
         var weaponManager = botowner?.WeaponManager;
         if (weaponManager == null || weaponManager.Reload == null)
         {
             currentAmmoCount = 0;
             return 0f;
         }
+
         // eft code lacks a null ref check
         var item = weaponManager.ShootController?.Item;
         if (item == null)
@@ -229,8 +254,14 @@ public class SAINBotSuppressClass : BotComponentClassBase
             currentAmmoCount = 0;
             return 0f;
         }
+
         currentAmmoCount = weaponManager.Reload.BulletCount;
-        return (float)currentAmmoCount / weaponManager.Reload.MaxBulletCount;
+        // EFT's native count includes the chamber. MaxBulletCount dereferences the magazine during a swap.
+        capacity =
+            item.ReloadMode == EFT.InventoryLogic.Weapon.EReloadMode.OnlyBarrel
+                ? item.Chambers?.Length ?? 0
+                : item.GetCurrentMagazine()?.MaxCount ?? 0;
+        return capacity > 0 ? (float)currentAmmoCount / capacity : 0f;
     }
 
     public float TimeSinceSeenToSuppress
@@ -252,45 +283,109 @@ public class SAINBotSuppressClass : BotComponentClassBase
     {
         if (Enemy != null && !Enemy.IsZombie && !Enemy.IsVisible)
         {
+            if (_foliageCue != null && ReferenceEquals(_foliageCue, Enemy) && TryFoliageBurst(Enemy))
+            {
+                return true;
+            }
+
             if (withBehaviorChecks && !CanSuppressEnemy(Enemy))
             {
                 return false;
             }
+
             Vector3? suppressTarget = Enemy.SuppressionTarget;
             if (suppressTarget != null)
             {
+                if (FoliageInTheWay(suppressTarget.Value, Enemy))
+                {
+                    return false;
+                }
+
                 return Bot.Suppression.SuppressPosition(suppressTarget.Value, Enemy);
             }
         }
+
         return false;
+    }
+
+    private const float FOLIAGE_CHECK_INTERVAL = 0.25f;
+    private const float MUZZLE_FOLIAGE_RADIUS = 0.05f;
+    private const float OWN_FOLIAGE_MAX_DEPTH = 1f;
+    private readonly Dictionary<string, (float NextCheckTime, bool InTheWay)> _foliageChecks = [];
+
+    private bool FoliageInTheWay(Vector3 target, Enemy enemy)
+    {
+        float time = Time.time;
+        if (_foliageChecks.TryGetValue(enemy.EnemyProfileId, out var check) && time < check.NextCheckTime)
+        {
+            return check.InTheWay;
+        }
+
+        bool inTheWay = FindFoliage(target);
+        _foliageChecks[enemy.EnemyProfileId] = (time + FOLIAGE_CHECK_INTERVAL, inTheWay);
+        return inTheWay;
+    }
+
+    // The suppression point is found with rays that pass through leaves, so a bot behind a tree would fire into the tree.
+    // A ray that starts inside a tree never meets it, so the bot's own tree is measured from the far end
+    private bool FindFoliage(Vector3 target)
+    {
+        Vector3 muzzle = Bot.Transform.WeaponData.FirePort;
+        Vector3 toTarget = target - muzzle;
+        float distance = toTarget.magnitude;
+        if (distance < 0.1f)
+        {
+            return false;
+        }
+
+        Vector3 direction = toTarget / distance;
+        LayerMask foliage = LayersMaskController.Foliage;
+        if (Physics.Raycast(muzzle, direction, distance, foliage, QueryTriggerInteraction.Collide))
+        {
+            return true;
+        }
+
+        return Physics.CheckSphere(muzzle, MUZZLE_FOLIAGE_RADIUS, foliage, QueryTriggerInteraction.Collide)
+            && Physics.Raycast(target, -direction, out RaycastHit exit, distance, foliage, QueryTriggerInteraction.Collide)
+            && distance - exit.distance > OWN_FOLIAGE_MAX_DEPTH;
     }
 
     private bool CanSuppressEnemy(Enemy Enemy)
     {
-        if (Enemy.Seen && Enemy.TimeSinceSeen <= TimeSinceSeenToSuppress)
+        float cap = Disciplined ? 3f : float.PositiveInfinity;
+        if (Enemy.Seen && Enemy.TimeSinceSeen <= Mathf.Min(cap, TimeSinceSeenToSuppress))
         {
             return true;
         }
+
         var status = Enemy.Status;
-        if (status.ShotAtMe && Time.time - status.TimeLastShotAtMe <= TimeSinceShotAtToSuppress)
+        if (status.ShotAtMe && Time.time - status.TimeLastShotAtMe <= Mathf.Min(cap, TimeSinceShotAtToSuppress))
         {
             return true;
         }
-        if (status.ShotMe && Time.time - status.TimeLastShotMe <= TimeSinceShotToSuppress)
+
+        if (status.ShotMe && Time.time - status.TimeLastShotMe <= Mathf.Min(cap, TimeSinceShotToSuppress))
         {
             return true;
         }
+
         return false;
     }
 
     public bool SuppressPosition(Vector3 position, Enemy Enemy)
     {
-        if (Enemy == null || !Bot.ManualShoot.TryShoot(Enemy, position, true, EShootReason.Suppress))
+        if (
+            Enemy == null
+            || Time.time < _suppressionPauseUntil && Disciplined
+            || !Bot.ManualShoot.TryShoot(Enemy, position, true, EShootReason.Suppress)
+        )
         {
             ResetSuppressing();
             return false;
         }
 
+        // A regular suppression action can win while a sound reaction is pending.
+        _foliageCue = null;
         SuppressingTarget = true;
         Enemy.Status.EnemyIsSuppressed = true;
         EnemyBeingSuppressed = Enemy;
@@ -301,28 +396,72 @@ public class SAINBotSuppressClass : BotComponentClassBase
             timeAdd = isMachineGun ? 0.1f : 0.25f;
             _suppressTime = Time.time + timeAdd * UnityEngine.Random.Range(0.66f, 1.33f);
         }
+
         return true;
     }
 
     public void ResetSuppressing()
     {
-        //if (EnemyBeingSuppressed != null || SuppressingTarget)
-        //{
+        bool resetManual = !_firingAtSound || OwnsFoliageShot();
+        _firingAtSound = false;
         if (EnemyBeingSuppressed != null)
         {
             EnemyBeingSuppressed.Status.EnemyIsSuppressed = false;
             LastSuppressedEnemy = EnemyBeingSuppressed;
             EnemyBeingSuppressed = null;
         }
+
         SuppressingTarget = false;
-        Bot.ManualShoot.Reset();
+        if (resetManual)
+        {
+            Bot.ManualShoot.Reset();
+        }
         _suppressTime = 0;
-        //}
     }
 
     private Enemy LastSuppressedEnemy;
 
     public bool SuppressingTarget;
+
+    private bool Disciplined
+    {
+        get
+        {
+            return GlobalSettings.General.TacticalLoadout.DisciplineSuppression
+                && TacticalRoleScope.Supports(Bot)
+                && TacticalIntegration.Allows(Bot);
+        }
+    }
+
+    private int _suppressionRounds;
+    private float _lastSuppressionShot;
+    private float _suppressionPauseUntil;
+
+    internal void OnConfirmedShot()
+    {
+        if (Bot.ManualShoot.Reason != EShootReason.Suppress || !Disciplined)
+        {
+            return;
+        }
+
+        float now = Time.time;
+        if (now - _lastSuppressionShot > 1.5f)
+        {
+            _suppressionRounds = 0;
+        }
+
+        _lastSuppressionShot = now;
+        if (++_suppressionRounds < 5)
+        {
+            return;
+        }
+
+        _suppressionRounds = 0;
+        _suppressionPauseUntil = now + UnityEngine.Random.Range(2.1f, 3.9f);
+        ResetSuppressing();
+        Bot.OnTacticalManeuver("W07", "suppression burst paused");
+    }
+
     private float _suppressTime;
 
     public void CheckAddSuppression(Enemy enemy, float distance, float amount = -1)
@@ -331,6 +470,7 @@ public class SAINBotSuppressClass : BotComponentClassBase
         {
             return;
         }
+
         float resistance = getResistance();
         if (resistance >= 1)
         {
@@ -360,6 +500,7 @@ public class SAINBotSuppressClass : BotComponentClassBase
         {
             return suppNum * settings.SUPP_DISTANCE_AMP_AMOUNT;
         }
+
         float max = settings.SUPP_DISTANCE_SCALE_END;
         float min = settings.SUPP_DISTANCE_SCALE_START;
         float ratio = (distance - min) / (max - min);
@@ -437,6 +578,7 @@ public class SAINBotSuppressClass : BotComponentClassBase
                 {
                     applyNewState(ESuppressionState.None, null);
                 }
+
                 return;
             }
 
@@ -445,6 +587,7 @@ public class SAINBotSuppressClass : BotComponentClassBase
             {
                 return;
             }
+
             applyNewState(newState, config);
         }
     }
@@ -487,6 +630,7 @@ public class SAINBotSuppressClass : BotComponentClassBase
             {
                 BotOwner.Settings.Current.Dismiss(_temporaryStatModifiers.Modifiers);
             }
+
             _temporaryStatModifiers = null;
         }
     }
@@ -511,15 +655,24 @@ public class SAINBotSuppressClass : BotComponentClassBase
         {
             return 1f;
         }
+
         resistance = Mathf.Clamp01(resistance);
         return Mathf.Lerp(value, 0f, resistance);
     }
 
     private void EnemyRemoved(string profileId, Enemy enemy)
     {
+        if (_foliageCue == enemy)
+        {
+            _foliageCue = null;
+        }
         if (LastSuppressByEnemy == enemy)
         {
             LastSuppressByEnemy = null;
+            ResetSuppressing();
+        }
+        else if (_firingAtSound && EnemyBeingSuppressed == enemy)
+        {
             ResetSuppressing();
         }
     }

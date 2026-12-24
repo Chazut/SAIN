@@ -2,6 +2,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using SAIN.Components.PlayerComponentSpace;
+using SAIN.SAINComponent.Classes;
 using SAIN.SAINComponent.Classes.EnemyClasses;
 using SAIN.Types.Jobs;
 using SAIN.ManagedJobs;
@@ -71,11 +72,13 @@ public class FlashlightRaycastJob : SainJobTemplate, IDisposable
                 {
                     Directions.Add(new(LaserTraceDistance, WeaponPointDir));
                 }
+
                 if (player.Flashlight.WhiteLight || player.Flashlight.IRLight)
                 {
                     CreateFlashlightBeam(Directions, _rotationsList_Wide, WeaponPointDir, Wide_FlashlightTraceDistance);
                     CreateFlashlightBeam(Directions, _rotationsList_Tight, WeaponPointDir, Tight_FlashlightTraceDistance);
                 }
+
                 if (Directions.Count > 0)
                 {
                     RaycastJobs.Add(
@@ -114,14 +117,10 @@ public class FlashlightRaycastJob : SainJobTemplate, IDisposable
                     }
                 }
 
-                //if (Player.Player.IsYourPlayer)
-                //{
-                //    Logger.LogDebug($"player has {LightPoints.Count} light points");
-                //    foreach (var point in LightPoints)
-                //    {
-                //        DebugGizmos.Line(Player.Transform.WeaponFirePort, point, 0.025f, 0.02f, true);
-                //    }
-                //}
+                var beam = Player.Flashlight.LightDetection.BeamPoints;
+                beam.Clear();
+                beam.AddRange(LightPoints);
+                AddLaserPathPoints(Player, Hits, beam);
             }
         }
     }
@@ -147,6 +146,11 @@ public class FlashlightRaycastJob : SainJobTemplate, IDisposable
             beamLength = Mathf.Min(beamLength, Vector3.Distance(origin, hits[LaserHitIndex].point));
         }
 
+        AddBeamSamples(origin, direction.normalized, beamLength, lightPoints);
+    }
+
+    internal static void AddBeamSamples(Vector3 origin, Vector3 direction, float beamLength, List<Vector3> lightPoints)
+    {
         for (float distance = LaserPathPointSpacing; distance < beamLength; distance += LaserPathPointSpacing)
         {
             lightPoints.Add(origin + (direction * distance));
@@ -159,24 +163,30 @@ public class FlashlightRaycastJob : SainJobTemplate, IDisposable
         {
             if (Bot != null && Bot.BotActive)
             {
+                bool corrected = TacticalRoleScope.OwnsNativeCorrections(Bot);
                 foreach (Enemy Enemy in Bot.EnemyController.Enemies.Values)
                 {
-                    if (Enemy != null && Enemy.PlayerComponent.IsActive)
+                    if (Enemy?.EnemyPlayerComponent?.IsActive == true)
                     {
                         FlashLightClass EnemyLight = Enemy.EnemyPlayerComponent.Flashlight;
-                        if (
-                            EnemyLight.DeviceActive
-                            && Bot.PlayerComponent.Flashlight.LightDetection.CheckIsBeamVisible(EnemyLight)
-                            && Enemy.RealDistance <= 125f
-                        )
+                        var points = corrected ? EnemyLight.LightDetection.BeamPoints : EnemyLight.LightDetection.LightPoints;
+                        bool seesBeam = corrected
+                            ? LightDetectionClass.VisibleToObserver(
+                                EnemyLight.WhiteLight,
+                                EnemyLight.Laser,
+                                Bot.BotOwner.NightVision?.UsingNow == true,
+                                points.Count
+                            )
+                            : Bot.PlayerComponent.Flashlight.LightDetection.CheckIsBeamVisible(EnemyLight);
+                        if (EnemyLight.DeviceActive && seesBeam && Enemy.RealDistance <= 125f)
                         {
                             RaycastJobs.Add(
                                 new RaycastJob(
-                                    EnemyLight.LightDetection.LightPoints,
+                                    points,
                                     Bot.Transform.EyePosition,
                                     LayersMaskController.HighPolyWithTerrainMaskAI,
                                     Bot.Player,
-                                    Enemy.Player
+                                    Enemy.EnemyPlayer
                                 )
                             );
                         }
@@ -204,6 +214,7 @@ public class FlashlightRaycastJob : SainJobTemplate, IDisposable
                         break;
                     }
                 }
+
                 if (VisiblePoint && Job.Target != null)
                 {
                     Player.Flashlight.LightDetection.TryToInvestigate(Job.Target);
@@ -218,7 +229,10 @@ public class FlashlightRaycastJob : SainJobTemplate, IDisposable
     {
         for (int i = 0; i < Total; i++)
         {
-            RaycastJobs[i].Schedule();
+            // The job is a struct, so its handle only survives when the scheduled copy goes back into the list
+            RaycastJob job = RaycastJobs[i];
+            job.Schedule();
+            RaycastJobs[i] = job;
         }
     }
 
@@ -261,6 +275,7 @@ public class FlashlightRaycastJob : SainJobTemplate, IDisposable
         {
             Result[i] = new RandomDir(LengthMin, LengthMax);
         }
+
         return Result;
     }
 

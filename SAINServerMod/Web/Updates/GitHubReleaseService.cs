@@ -17,9 +17,9 @@ public sealed class GitHubReleaseService(
     ISptLogger<GitHubReleaseService> logger
 )
 {
-    private const string ReleasesUrl = "https://api.github.com/repos/ArchangelWTF/SAIN/releases?per_page=10";
+    private const string ReleasesUrl = "https://api.github.com/repos/Chazut/SAIN/releases?per_page=10";
 
-    private static readonly Version _currentVersion = new(SAINVersionInfo.SAINVersion);
+    private static readonly Version _currentVersion = new(SAINVersionInfo.SAINFullVersion);
     private static readonly TimeSpan _cacheLifetime = TimeSpan.FromHours(1);
     private static readonly TimeSpan _requestTimeout = TimeSpan.FromSeconds(8);
     private static readonly JsonSerializerOptions _serializerOptions = new() { PropertyNameCaseInsensitive = true, WriteIndented = true };
@@ -41,20 +41,13 @@ public sealed class GitHubReleaseService(
     /// <summary>The newest stable release that runs on this server, which the running version is compared against.</summary>
     public GitHubRelease? LatestStable
     {
-        get { return Releases.FirstOrDefault(release => !release.Draft && !release.Prerelease && IsCompatible(release)); }
+        get { return Releases.FirstOrDefault(release => !release.Prerelease); }
     }
 
-    // A release with no versioned SPT tag tells us nothing either way, so it stays eligible.
+    // The repository also hosts 4.x builds. Only offer downloads explicitly marked for the running SPT version.
     public static bool IsCompatible(GitHubRelease release)
     {
-        List<CompatibilityTag> sptTags =
-        [
-            .. ReleaseDirectives
-                .ParseCompatibility(release.Body)
-                .Where(tag => string.Equals(tag.Platform, "SPT", StringComparison.OrdinalIgnoreCase) && tag.Version is not null),
-        ];
-
-        return sptTags.Count == 0 || sptTags.Any(MatchesRunningPlatform);
+        return !release.Draft && ReleaseDirectives.ParseCompatibility(release.Body).Any(MatchesRunningPlatform);
     }
 
     public bool UpdateAvailable
@@ -107,7 +100,7 @@ public sealed class GitHubReleaseService(
 
                 if (cached is not null)
                 {
-                    Releases = cached.Releases;
+                    Releases = cached.Releases.Where(IsCompatible).ToList();
                     _fetchedAt = cached.FetchedAt;
                     SetState(ReleaseFeedState.Loaded);
 
@@ -126,7 +119,7 @@ public sealed class GitHubReleaseService(
                 return;
             }
 
-            Releases = fetched;
+            Releases = fetched.Where(IsCompatible).ToList();
             _fetchedAt = DateTimeOffset.Now;
             SetState(ReleaseFeedState.Loaded);
 
@@ -161,7 +154,7 @@ public sealed class GitHubReleaseService(
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
             var releases = await JsonSerializer.DeserializeAsync<List<GitHubRelease>>(stream, _serializerOptions, cancellationToken);
 
-            return releases?.Where(release => !release.Draft).ToList();
+            return releases;
         }
         catch (Exception ex)
         {

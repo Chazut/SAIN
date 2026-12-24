@@ -26,6 +26,28 @@ internal class PresetHandler
     public static readonly List<SAINPresetDefinition> CustomPresetOptions = new();
 
     public static SAINPresetClass LoadedPreset;
+    private static readonly BepInEx.Logging.ManualLogSource _selectionLog = BepInEx.Logging.Logger.CreateLogSource("SAIN Presets");
+    private static string _lastSelection;
+
+    internal static void ReportSelection()
+    {
+        if (LoadedPreset?.Info == null || ServerConfigClient.Tactics == null)
+        {
+            return;
+        }
+
+        var selection = $"SAIN '{LoadedPreset.Info.Name}', tactics '{ServerConfigClient.Tactics.Name}'";
+        selection += LoadedPreset.GlobalSettings.CombatTacticsEnabled
+            ? $", corner prefire {LoadedPreset.GlobalSettings.General.TacticalDifficulty.PrefireChance}%."
+            : ".";
+        if (selection == _lastSelection)
+        {
+            return;
+        }
+
+        _lastSelection = selection;
+        _selectionLog.LogInfo(selection);
+    }
 
     public static PresetEditorDefaults EditorDefaults;
 
@@ -37,10 +59,12 @@ internal class PresetHandler
             {
                 return false;
             }
+
             if (ServerConfigClient.ForcedActive)
             {
                 return LoadedPreset?.Info?.IsCustom == true;
             }
+
             return true;
         }
     }
@@ -93,6 +117,7 @@ internal class PresetHandler
                 return def;
             }
         }
+
         foreach (var def in DefaultPresetOptions())
         {
             if (string.Equals(def.Name, name, StringComparison.Ordinal))
@@ -100,6 +125,7 @@ internal class PresetHandler
                 return def;
             }
         }
+
         return null;
     }
 
@@ -181,6 +207,7 @@ internal class PresetHandler
                 return new SAINPresetClass(bundle);
             }
         }
+
         foreach (var bundle in PresetSync.CustomBundles)
         {
             if (bundle?.Info != null)
@@ -188,6 +215,7 @@ internal class PresetHandler
                 return new SAINPresetClass(bundle);
             }
         }
+
         return null;
     }
 
@@ -200,6 +228,7 @@ internal class PresetHandler
                 return true;
             }
         }
+
         return false;
     }
 
@@ -213,6 +242,7 @@ internal class PresetHandler
             {
                 continue;
             }
+
             int distance = Math.Abs((int)bundle.Info.BaseSAINDifficulty - (int)target);
             if (distance < bestDistance)
             {
@@ -220,6 +250,7 @@ internal class PresetHandler
                 best = bundle.Info;
             }
         }
+
         return best;
     }
 
@@ -229,6 +260,7 @@ internal class PresetHandler
         {
             EditorDefaults.SelectedDefaultPreset = def.BaseSAINDifficulty;
         }
+
         InitPresetFromDefinition(def);
     }
 
@@ -274,6 +306,7 @@ internal class PresetHandler
             Logger.LogError(ex);
             loadDefault();
         }
+
         UpdateExistingBots();
         ExportEditorDefaults();
     }
@@ -340,6 +373,7 @@ internal class PresetHandler
 
     public static void UpdateExistingBots()
     {
+        ReportSelection();
         OnPresetUpdated?.Invoke(LoadedPreset);
         LoadedPreset?.GlobalSettings.Update();
         LoadedPreset?.PersonalityManager.Update();
@@ -358,7 +392,7 @@ internal class PresetHandler
         for (int i = 0; i < CustomPresetOptions.Count; i++)
         {
             var presetDef = CustomPresetOptions[i];
-            if (presetDef.Name.Contains(presetName) || presetDef.Name == presetName)
+            if (presetDef.Name == presetName)
             {
                 definition = presetDef;
                 return true;

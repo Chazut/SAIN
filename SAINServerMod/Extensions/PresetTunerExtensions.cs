@@ -62,12 +62,14 @@ public static class PresetTunerExtensions
                 {
                     setting.Value.Aiming.MAX_AIM_TIME = 2f;
                 }
+
                 if (setting.Value.Aiming.MAX_AIMING_UPGRADE_BY_TIME < 0.4f)
                 {
                     setting.Value.Aiming.MAX_AIMING_UPGRADE_BY_TIME = 0.4f;
                 }
             }
         }
+
         foreach (var botsetting in botSettings)
         {
             if (botsetting.Key.IsBossOrFollower())
@@ -86,6 +88,7 @@ public static class PresetTunerExtensions
                 var impossible = settings[ESainBotDifficulty.impossible];
                 impossible.Move.STRAFE_SPEED = 0.65f;
             }
+
             if (
                 botsetting.Key.IsPMC()
                 || botsetting.Key == ESainWildSpawnType.exUsec
@@ -108,6 +111,7 @@ public static class PresetTunerExtensions
                 var impossible = pmcSettings[ESainBotDifficulty.impossible];
                 impossible.Move.STRAFE_SPEED = 0.75f;
             }
+
             if (botsetting.Key == ESainWildSpawnType.assault || botsetting.Key == ESainWildSpawnType.assaultGroup)
             {
                 var settings = botsetting.Value.Settings;
@@ -168,6 +172,7 @@ public static class PresetTunerExtensions
                 var impossible = settings[ESainBotDifficulty.impossible];
                 impossible.Move.STRAFE_SPEED = 1.0f;
             }
+
             if (
                 botsetting.Key.IsPMC()
                 || botsetting.Key == ESainWildSpawnType.exUsec
@@ -190,6 +195,7 @@ public static class PresetTunerExtensions
                 var impossible = pmcSettings[ESainBotDifficulty.impossible];
                 impossible.Move.STRAFE_SPEED = 0.9f;
             }
+
             if (botsetting.Key == ESainWildSpawnType.assault || botsetting.Key == ESainWildSpawnType.assaultGroup)
             {
                 var settings = botsetting.Value.Settings;
@@ -582,7 +588,9 @@ public static class PresetTunerExtensions
     {
         ApplyBase(global, botSettings);
 
-        global.Shoot.BOT_RECOIL_COEF = 0.75f;
+        // 4.5.1 effectively used 0.50 here because it read the last loaded preset.
+        // Both top presets share a recoil scale but retain their own aim and scatter.
+        global.Shoot.BOT_RECOIL_COEF = 0.55f;
         global.Difficulty.ScatteringCoef = 0.55f;
         global.Difficulty.VisibleDistCoef = 1.25f;
         global.Difficulty.GainSightCoef = 1.25f;
@@ -601,6 +609,7 @@ public static class PresetTunerExtensions
                 setting.Value.Shoot.BurstMulti = 2f;
             }
         }
+
         foreach (var botsetting in botSettings)
         {
             if (botsetting.Key.IsBossOrFollower())
@@ -619,6 +628,7 @@ public static class PresetTunerExtensions
                 var impossible = settings[ESainBotDifficulty.impossible];
                 impossible.Move.STRAFE_SPEED = 1.0f;
             }
+
             if (
                 botsetting.Key.IsPMC()
                 || botsetting.Key == ESainWildSpawnType.exUsec
@@ -641,6 +651,7 @@ public static class PresetTunerExtensions
                 var impossible = settings[ESainBotDifficulty.impossible];
                 impossible.Move.STRAFE_SPEED = 1.0f;
             }
+
             if (botsetting.Key == ESainWildSpawnType.assault || botsetting.Key == ESainWildSpawnType.assaultGroup)
             {
                 var settings = botsetting.Value.Settings;
@@ -664,7 +675,7 @@ public static class PresetTunerExtensions
     {
         ApplyBase(global, botSettings);
 
-        global.Shoot.BOT_RECOIL_COEF = 0.5f;
+        global.Shoot.BOT_RECOIL_COEF = 0.55f;
 
         global.Difficulty.ScatteringCoef = 0.01f;
         global.Difficulty.VisibleDistCoef = 2.5f;
@@ -688,6 +699,7 @@ public static class PresetTunerExtensions
                 setting.Value.Aiming.AimForHeadChance = 66f;
             }
         }
+
         foreach (var botsetting in botSettings)
         {
             if (botsetting.Key.IsBossOrFollower())
@@ -706,6 +718,7 @@ public static class PresetTunerExtensions
                 var impossible = settings[ESainBotDifficulty.impossible];
                 impossible.Move.STRAFE_SPEED = 1.0f;
             }
+
             if (
                 botsetting.Key.IsPMC()
                 || botsetting.Key == ESainWildSpawnType.exUsec
@@ -728,6 +741,7 @@ public static class PresetTunerExtensions
                 var impossible = settings[ESainBotDifficulty.impossible];
                 impossible.Move.STRAFE_SPEED = 1.0f;
             }
+
             if (botsetting.Key == ESainWildSpawnType.assault || botsetting.Key == ESainWildSpawnType.assaultGroup)
             {
                 var settings = botsetting.Value.Settings;

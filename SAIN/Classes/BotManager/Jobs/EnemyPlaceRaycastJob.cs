@@ -1,6 +1,7 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
 using SAIN.SAINComponent.Classes.EnemyClasses;
+using SAIN.Types.Jobs;
 using SAIN.ManagedJobs;
 using UnityEngine;
 
@@ -69,15 +70,17 @@ public class EnemyPlaceRaycastJob : BotManagerBase
         botcontroller.StartCoroutine(EnemyPlaceJobLoop());
     }
 
-    private JobHandle EnemyPlaceJobHandle;
-    private CalcEnemyPlaceJob EnemyPlaceJob;
+    private readonly WaitForSeconds _batchWait = new(0.1f);
     private readonly List<EnemyPlace> PlacesToCheck = new();
+    private readonly List<(float ToBot, float ToEnemy)> _distances = new();
+    private bool _raycastPending;
+    private bool _disposed;
 
     private IEnumerator EnemyPlaceJobLoop()
     {
         yield return null;
 
-        while (true)
+        while (!_disposed)
         {
             if (BotController == null)
             {
@@ -130,6 +133,7 @@ public class EnemyPlaceRaycastJob : BotManagerBase
                     }
                 }
             }
+
             int Count = PlacesToCheck.Count;
             if (Count == 0)
             {
@@ -137,58 +141,34 @@ public class EnemyPlaceRaycastJob : BotManagerBase
                 continue;
             }
 
-            NativeArray<Vector3> PlacePositions = new(Count, Allocator.TempJob);
-            NativeArray<Vector3> BotPositions = new(Count, Allocator.TempJob);
-            NativeArray<Vector3> EnemyPositions = new(Count, Allocator.TempJob);
-            for (int i = 0; i < Count; i++)
-            {
-                EnemyPlace Place = PlacesToCheck[i];
-                PlacePositions[i] = Place.Position;
-                BotPositions[i] = Place.PlaceData.Owner.Transform.Position;
-                EnemyPositions[i] = Place.PlaceData.OwnerEnemy.EnemyTransform.Position;
-            }
-
-            EnemyPlaceJob = new CalcEnemyPlaceJob
-            {
-                PlacePositions = PlacePositions,
-                BotPositions = BotPositions,
-                EnemyPositions = EnemyPositions,
-                PlaceDistancesToBot = new NativeArray<float>(Count, Allocator.TempJob),
-                PlaceDistancesToEnemy = new NativeArray<float>(Count, Allocator.TempJob),
-            };
-
-            EnemyPlaceJobHandle = EnemyPlaceJob.Schedule(Count, new JobHandle());
-
-            _commands = new NativeArray<RaycastCommand>(Count, Allocator.TempJob);
+            _distances.Clear();
+            _commands = new NativeArray<RaycastCommand>(Count, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
             _hits = new NativeArray<RaycastHit>(Count, Allocator.TempJob);
 
             for (int i = 0; i < Count; i++)
             {
                 EnemyPlace Place = PlacesToCheck[i];
-                Vector3 HeadPosition = Place.PlaceData.Owner.Transform.EyePosition;
-                Vector3 PlacePosition = Place.Position + Vector3.up;
-                _commands[i] = new RaycastCommand(HeadPosition, PlacePosition - HeadPosition, new QueryParameters { layerMask = Mask }, 1f);
+                var owner = Place.PlaceData.Owner.Transform;
+                Vector3 position = Place.Position;
+                _distances.Add(
+                    ((owner.Position - position).magnitude, (Place.PlaceData.OwnerEnemy.EnemyTransform.Position - position).magnitude)
+                );
+                Vector3 HeadPosition = owner.EyePosition;
+                Vector3 PlacePosition = position + Vector3.up;
+                _commands[i] = PathVisionJob.PathRay(HeadPosition, PlacePosition, new QueryParameters { layerMask = Mask });
             }
 
             RaycastJobHandle = ManagedRaycast.ScheduleBatch(_commands, _hits, 32);
+            _raycastPending = true;
 
             yield return null;
-
-            var handle = RaycastJobHandle;
-            if (!handle.IsCompleted)
+            if (_disposed)
             {
-                handle.Complete();
+                yield break;
             }
 
-            RaycastJobHandle = handle;
-
-            handle = EnemyPlaceJobHandle;
-            if (!handle.IsCompleted)
-            {
-                handle.Complete();
-            }
-
-            EnemyPlaceJobHandle = handle;
+            RaycastJobHandle.Complete();
+            _raycastPending = false;
 
             for (int i = 0; i < Count; i++)
             {
@@ -196,31 +176,29 @@ public class EnemyPlaceRaycastJob : BotManagerBase
                 if (Place != null)
                 {
                     RaycastHit Hit = _hits[i];
-                    Place.SetDistances(EnemyPlaceJob.PlaceDistancesToBot[i], EnemyPlaceJob.PlaceDistancesToEnemy[i], Place.PlaceData.Owner);
+                    Place.SetDistances(_distances[i].ToBot, _distances[i].ToEnemy, Place.PlaceData.Owner);
                     Place.SetVisibilityOfPlace(Hit.collider == null, Place.PlaceData.Owner);
                 }
             }
 
             PlacesToCheck.Clear();
-            EnemyPlaceJob.Dispose();
             _commands.Dispose();
             _hits.Dispose();
+            yield return _batchWait;
         }
     }
 
     public void Dispose()
     {
-        if (!RaycastJobHandle.IsCompleted)
+        _disposed = true;
+        if (_raycastPending)
         {
             RaycastJobHandle.Complete();
+            _raycastPending = false;
         }
 
-        if (!EnemyPlaceJobHandle.IsCompleted)
-        {
-            EnemyPlaceJobHandle.Complete();
-        }
-
-        EnemyPlaceJob.Dispose();
+        PlacesToCheck.Clear();
+        _distances.Clear();
         if (_commands.IsCreated)
         {
             _commands.Dispose();

@@ -9,6 +9,13 @@ public class LightDetectionClass(PlayerComponent component) : PlayerComponentBas
 {
     public List<Vector3> LightPoints { get; } = [];
 
+    internal List<Vector3> BeamPoints { get; } = [];
+
+    internal static bool VisibleToObserver(bool whiteLight, bool laser, bool nightVision, int pointCount)
+    {
+        return pointCount > 0 && (whiteLight || laser || nightVision);
+    }
+
     public bool CheckIsBeamVisible(FlashLightClass EnemyFlashlight)
     {
         // If this isn't visible light, and the bot doesn't have night vision, ignore it
@@ -16,10 +23,12 @@ public class LightDetectionClass(PlayerComponent component) : PlayerComponentBas
         {
             return false;
         }
+
         if (EnemyFlashlight.LightDetection.LightPoints.Count <= 0)
         {
             return false;
         }
+
         return true;
     }
 

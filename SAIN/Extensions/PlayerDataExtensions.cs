@@ -1,5 +1,4 @@
 using EFT;
-using SAIN.Components.PlayerComponentSpace;
 using SAIN.Helpers;
 using SAIN.Models.PlayerData;
 using UnityEngine;
@@ -11,6 +10,10 @@ public static class PlayerDataExtensions
 {
     private const float ON_NAVMESH_BUFFER_INTERVAL = 0.15F;
     private const float NAV_SAMPLE_RANGE = 1f;
+
+    // Under a staircase the nearest walkable point is on the steps overhead
+    private const float NAV_MAX_HEIGHT_ABOVE = 0.75f;
+    private const float NAV_SAME_FLOOR_SAMPLE_RANGE = 0.6f;
     private const float NAVMESH_CHECK_FREQUENCY = 0.5f;
     private const float NAVMESH_CHECK_FREQUENCY_AI = 1f / 60f;
     private const float NAVMESH_DISTANCE_ON = 0.35f;
@@ -19,8 +22,12 @@ public static class PlayerDataExtensions
 
     public static PlayerHeadData Update(this PlayerHeadData headData, Vector3 headPosition, Quaternion headRotation, Vector3 headUpVector)
     {
+        return Update(headData, headPosition, headUpVector);
+    }
+
+    internal static PlayerHeadData Update(this PlayerHeadData headData, Vector3 headPosition, Vector3 headUpVector)
+    {
         headData.HeadPosition = headPosition;
-        //headData.HeadLookDirection = headRotation * headUpVector;
         headData.HeadLookDirection = headUpVector;
         return headData;
     }
@@ -28,7 +35,7 @@ public static class PlayerDataExtensions
     public static PlayerWeaponData Update(this PlayerWeaponData weaponData, Vector3 playerPosition, Player player)
     {
         Vector3 weapRoot = player.WeaponRoot.position;
-        weaponData.WeaponRoot = new Vector3(weapRoot.x, weapRoot.y, weapRoot.z);
+        weaponData.WeaponRoot = weapRoot;
         weaponData.WeaponRootOffset = new Vector3(
             weapRoot.x - playerPosition.x,
             weapRoot.y - playerPosition.y,
@@ -37,7 +44,7 @@ public static class PlayerDataExtensions
         weaponData.WeaponRootHeightOffset = new Vector3(0, weapRoot.y - playerPosition.y, 0);
 
         // Is the player holding a weapon?
-        if (player.HandsController is Player.FirearmController firearmController && firearmController.CurrentFireport != null)
+        if (GameIdentity.Cast<Player.FirearmController>(player.HandsController) is Player.FirearmController firearmController && firearmController.CurrentFireport != null)
         {
             Vector3 firePort = firearmController.CurrentFireport.position;
             Vector3 pointDir = firearmController.CurrentFireport.Original.TransformDirection(player.LocalShotDirection);
@@ -51,6 +58,7 @@ public static class PlayerDataExtensions
             weaponData.FirePort = weaponData.WeaponRoot;
             weaponData.PointDirection = player.LookDirection;
         }
+
         return weaponData;
     }
 
@@ -79,21 +87,8 @@ public static class PlayerDataExtensions
             float num2 = mag - TRANSFORM_MIN_VELOCITY;
             playerVelocityData.VelocityMagnitudeNormal = num2 / num;
         }
-        return playerVelocityData;
-    }
 
-    public static PlayerDirectionData GetUpdatedDirectionData(
-        this PlayerDirectionData data,
-        PlayerComponent Owner,
-        PlayerComponent OtherPlayer
-    )
-    {
-        var Transform = Owner.Transform;
-        data.OwnerPosition = Transform.Position;
-        data.OwnerLookDirection = Transform.LookDirection;
-        data.OwnerViewPosition = Transform.EyePosition;
-        data.MainDirectionData.Position = OtherPlayer.Position;
-        return data;
+        return playerVelocityData;
     }
 
     public static PlayerNavData Update(this PlayerNavData playerNavData, Vector3 playerPosition, bool isAI)
@@ -104,10 +99,22 @@ public static class PlayerDataExtensions
             float delay = isAI ? NAVMESH_CHECK_FREQUENCY_AI : NAVMESH_CHECK_FREQUENCY;
             playerNavData.NextCheckTime = time + delay;
 
-            if (NavMesh.SamplePosition(playerPosition, out var hit, NAV_SAMPLE_RANGE, -1))
+            bool sampled = NavMesh.SamplePosition(playerPosition, out var hit, NAV_SAMPLE_RANGE, -1);
+            if (sampled && hit.position.y - playerPosition.y > NAV_MAX_HEIGHT_ABOVE)
+            {
+                sampled = NavMesh.SamplePosition(playerPosition, out hit, NAV_SAME_FLOOR_SAMPLE_RANGE, -1);
+            }
+
+            if (sampled)
             {
                 playerNavData.LastValidHit = hit;
-                playerNavData.Position = new Vector3(playerPosition.x, hit.position.y, playerPosition.z);
+                // A bot needs the point itself, because a path has to start on the navmesh
+                playerNavData.Position = isAI ? hit.position : new Vector3(playerPosition.x, hit.position.y, playerPosition.z);
+            }
+
+            if (isAI)
+            {
+                playerNavData.UpdateSampleEdge(sampled, hit.position.x - playerPosition.x, hit.position.z - playerPosition.z);
             }
 
             Vector3 offset = playerNavData.Position - playerPosition;
@@ -117,12 +124,15 @@ public static class PlayerDataExtensions
             if (playerNavData.Status == EPlayerNavMeshDistance.OnNavMesh)
             {
                 playerNavData.TimeLastOnNavMesh = time;
+                playerNavData.LastOnNavMeshPosition = playerNavData.Position;
             }
+
             //if (DebugSettings.Instance.Gizmos.DrawNavMeshSamplingGizmos)
             //{
             DrawDebugGizmos(playerNavData, playerPosition, delay);
             //}
         }
+
         playerNavData.IsOnNavMesh = time - playerNavData.TimeLastOnNavMesh < ON_NAVMESH_BUFFER_INTERVAL;
         return playerNavData;
     }
@@ -144,6 +154,7 @@ public static class PlayerDataExtensions
                 _ => Color.red,
             };
         }
+
         DebugGizmos.DrawSphere(playerNavData.Position, 0.1f, color, expireTime);
         DebugGizmos.DrawSphere(playerPosition, 0.1f, Color.white, expireTime);
         DebugGizmos.DrawLine(playerNavData.Position, playerPosition, color, 0.1f, expireTime);
@@ -156,14 +167,17 @@ public static class PlayerDataExtensions
         {
             return EPlayerNavMeshDistance.OnNavMesh;
         }
+
         if (sqrMag < NAVMESH_DISTANCE_CLOSE * NAVMESH_DISTANCE_CLOSE)
         {
             return EPlayerNavMeshDistance.CloseToNavMesh;
         }
+
         if (sqrMag < NAVMESH_DISTANCE_FAR * NAVMESH_DISTANCE_FAR)
         {
             return EPlayerNavMeshDistance.FarFromNavMesh;
         }
+
         return EPlayerNavMeshDistance.OffNavMesh;
     }
 }

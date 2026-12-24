@@ -1,9 +1,10 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Reflection;
 using EFT;
 using HarmonyLib;
 using SAIN.Components;
 using SAIN.Models.Enums;
+using SAIN.Preset.Shared.Enums;
 using SAIN.Preset.Shared.Models.Preset.Personalities;
 using SAIN.SAINComponent.Classes.EnemyClasses;
 using SAIN.SAINComponent.SubComponents;
@@ -41,6 +42,7 @@ public class GrenadeVelocityTracker : MonoBehaviour
             GrenadeDestroyed(_grenade);
             return;
         }
+
         if (_nextUpdateTime < Time.time)
         {
             _nextUpdateTime = Time.time + GRENADE_UPDATE_FREQUENCY;
@@ -60,13 +62,14 @@ public class GrenadeVelocityTracker : MonoBehaviour
         {
             grenade.DestroyEvent -= GrenadeDestroyed;
         }
+
         Destroy(this);
     }
 
     private float _nextUpdateTime;
 }
 
-public class GrenadeReactionClass : BotSubClass<BotGrenadeManager>, IBotClass
+public partial class GrenadeReactionClass : BotSubClass<BotGrenadeManager>, IBotClass
 {
     /// <summary>
     /// Distance at which a grenade is tracked at all. Whether the bot reacts is governed separately
@@ -109,6 +112,7 @@ public class GrenadeReactionClass : BotSubClass<BotGrenadeManager>, IBotClass
     private const float BASE_NOTICE_CHANCE = 0.8f;
 
     public GrenadeTrackerClass DangerGrenade { get; private set; }
+
     public Vector3? GrenadeDangerPoint
     {
         get { return DangerGrenade?.DangerPoint; }
@@ -119,13 +123,40 @@ public class GrenadeReactionClass : BotSubClass<BotGrenadeManager>, IBotClass
     public GrenadeReactionClass(BotGrenadeManager ThrowWeap)
         : base(ThrowWeap) { }
 
+    private GrenadeController grenadeController;
+
     public override void Init()
     {
-        var grenadeController = BotManagerComponent.Instance.GrenadeController;
-        grenadeController.OnGrenadeCollision += GrenadeCollision;
-        grenadeController.OnGrenadeThrown += EnemyGrenadeThrown;
-        grenadeController.OnGrenadeDangerUpdated += GrenadeDangerUpdated;
+        BindGrenadeController(BotManagerComponent.Instance?.GrenadeController);
         base.Init();
+    }
+
+    private void BindGrenadeController(GrenadeController current)
+    {
+        if (GameIdentity.Same(grenadeController, current))
+        {
+            return;
+        }
+
+        if (grenadeController != null)
+        {
+            grenadeController.OnGrenadeCollision -= GrenadeCollision;
+            grenadeController.OnBotGrenadeThrown -= ObservedGrenadeThrown;
+            grenadeController.OnProjectileExploded -= OwnProjectileExploded;
+            grenadeController.OnGrenadeDangerUpdated -= GrenadeDangerUpdated;
+            grenadeController = null;
+        }
+
+        grenadeController = current;
+        if (current == null)
+        {
+            return;
+        }
+
+        grenadeController.OnGrenadeCollision += GrenadeCollision;
+        grenadeController.OnBotGrenadeThrown += ObservedGrenadeThrown;
+        grenadeController.OnProjectileExploded += OwnProjectileExploded;
+        grenadeController.OnGrenadeDangerUpdated += GrenadeDangerUpdated;
     }
 
     public override void ManualUpdate()
@@ -134,7 +165,10 @@ public class GrenadeReactionClass : BotSubClass<BotGrenadeManager>, IBotClass
         {
             tracker?.Update();
         }
+
         UpdateDangerGrenade();
+        UpdateOwnDanger();
+        UpdateGasExposure();
         base.ManualUpdate();
     }
 
@@ -150,6 +184,12 @@ public class GrenadeReactionClass : BotSubClass<BotGrenadeManager>, IBotClass
             {
                 continue;
             }
+
+            if (IgnoreSmoke(tracker.Grenade, tracker.TimeSinceThrown))
+            {
+                continue;
+            }
+
             float sqrDist = (tracker.DangerPoint - botPosition).sqrMagnitude;
             // SPT 5.0 port: the grenade being avoided is let go only past GRENADE_RELEASE_DISTANCE
             float range = tracker == DangerGrenade && Reaction != EGrenadeReaction.None ? GRENADE_RELEASE_DISTANCE : GRENADE_REACT_DISTANCE;
@@ -176,7 +216,7 @@ public class GrenadeReactionClass : BotSubClass<BotGrenadeManager>, IBotClass
 
         EGrenadeReaction reaction = GetReaction();
 
-        if (reaction != EGrenadeReaction.None)
+        if (reaction != EGrenadeReaction.None || UsesPersonalContact)
         {
             SetReaction(reaction, closestSqrDist);
         }
@@ -188,6 +228,7 @@ public class GrenadeReactionClass : BotSubClass<BotGrenadeManager>, IBotClass
         {
             return;
         }
+
         Reaction = reaction;
 #if DEBUG
         if (SAINPlugin.DebugMode)
@@ -233,11 +274,17 @@ public class GrenadeReactionClass : BotSubClass<BotGrenadeManager>, IBotClass
         {
             return false;
         }
+
         return Physics.Raycast(from, direction.normalized, distance, LayersMaskController.HighPolyWithTerrainMask);
     }
 
     private EGrenadeReaction GetReaction()
     {
+        if (AccountsForGas(DangerGrenade.Grenade))
+        {
+            return EGrenadeReaction.Scatter;
+        }
+
         if (DangerGrenade.Grenade?.GrenadeSettings.CollisionSound == GrenadeSettings.CollisionSounds.smoke)
         {
             return EGrenadeReaction.None;
@@ -259,6 +306,11 @@ public class GrenadeReactionClass : BotSubClass<BotGrenadeManager>, IBotClass
             case EPersonality.Wreckless:
             case EPersonality.GigaChad:
             case EPersonality.Chad:
+                if (UsesPersonalContact)
+                {
+                    return KnownContact().HasValue ? EGrenadeReaction.Push : EGrenadeReaction.Scatter;
+                }
+
                 return Bot.GoalEnemy != null ? EGrenadeReaction.Push : EGrenadeReaction.Scatter;
 
             case EPersonality.Rat:
@@ -289,6 +341,7 @@ public class GrenadeReactionClass : BotSubClass<BotGrenadeManager>, IBotClass
             away = -Bot.LookDirection;
             away.y = 0f;
         }
+
         away = away.normalized;
 
         // Aggressive bots advance on the thrower, but only once clear of the blast, and only if the
@@ -299,9 +352,10 @@ public class GrenadeReactionClass : BotSubClass<BotGrenadeManager>, IBotClass
         )
         {
             Enemy goalEnemy = Bot.GoalEnemy;
-            if (goalEnemy != null)
+            Vector3? contact = UsesPersonalContact ? KnownContact() : goalEnemy?.EnemyPosition;
+            if (contact.HasValue)
             {
-                Vector3 toEnemy = goalEnemy.EnemyPosition - Bot.Position;
+                Vector3 toEnemy = contact.Value - Bot.Position;
                 toEnemy.y = 0f;
                 if (toEnemy.sqrMagnitude > 0.01f)
                 {
@@ -344,17 +398,162 @@ public class GrenadeReactionClass : BotSubClass<BotGrenadeManager>, IBotClass
             {
                 return index;
             }
+
             index++;
         }
+
         return 0;
+    }
+
+    private bool UsesPersonalContact
+    {
+        get { return GlobalSettings.General.PersonalGrenadeReaction && TacticalRoleScope.Supports(Bot) && TacticalIntegration.Allows(Bot); }
+    }
+
+    private Vector3? KnownContact()
+    {
+        var enemy = Bot.GoalEnemy;
+        if (enemy == null)
+        {
+            return null;
+        }
+
+        var seen = enemy?.KnownPlaces?.LastSeenPlace;
+        var heard = enemy?.KnownPlaces?.LastHeardPlace;
+        return PersonalContactMemory.Latest(enemy.IsVisible, seen?.TimeSincePositionUpdated, heard?.TimeSincePositionUpdated) switch
+        {
+            ContactSource.Visible => enemy.EnemyPosition,
+            ContactSource.Seen => seen.Position,
+            ContactSource.Heard => heard.Position,
+            _ => null,
+        };
+    }
+
+    private Vector3 _escapeGoal;
+    private Grenade _escapeFrom;
+    private float _escapeUntil;
+
+    internal bool SpreadsWithSquad
+    {
+        get
+        {
+            return GlobalSettings.General.SpreadGrenadeEscapes
+                && Bot.Squad.BotInGroup
+                && TacticalRoleScope.Supports(Bot)
+                && TacticalIntegration.Allows(Bot);
+        }
+    }
+
+    internal bool SharesDestination(Vector3 point)
+    {
+        foreach (var mate in Bot.Squad.Members.Values)
+        {
+            if (mate == null || mate == Bot || mate.IsDead || !mate.BotActive || (mate.Position - Bot.Position).sqrMagnitude > 625f)
+            {
+                continue;
+            }
+
+            var other = mate.Grenade?.GrenadeReactionClass;
+            if (
+                other == null
+                || other._escapeUntil <= Time.time
+                || other._escapeFrom == null
+                || other._escapeFrom != DangerGrenade?.Grenade
+                || Mathf.Abs(point.y - other._escapeGoal.y) > 1.5f
+            )
+            {
+                continue;
+            }
+
+            var offset = point - other._escapeGoal;
+            if (offset.x * offset.x + offset.z * offset.z < 9f)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    internal void RecordEscape(Vector3 point, float until)
+    {
+        _escapeFrom = DangerGrenade?.Grenade;
+        _escapeGoal = point;
+        _escapeUntil = until;
+    }
+
+    internal void ReleaseEscape()
+    {
+        _escapeFrom = null;
+    }
+
+    internal bool SquadSeparating()
+    {
+        if (_escapeFrom == null || Bot.Squad?.Members == null)
+        {
+            return false;
+        }
+
+        foreach (var mate in Bot.Squad.Members.Values)
+        {
+            if (mate == null || mate == Bot || !mate.BotActive || mate.IsDead)
+            {
+                continue;
+            }
+
+            var other = mate.Grenade?.GrenadeReactionClass;
+            if (
+                other?._escapeFrom != _escapeFrom
+                || other._escapeUntil <= Time.time
+                || other.DangerGrenade?.Grenade != _escapeFrom
+                || !mate.Mover.Moving
+            )
+            {
+                continue;
+            }
+
+            var separation = Bot.Position - mate.Position;
+            var relativeVelocity = Bot.Player.Velocity - mate.Player.Velocity;
+            if (
+                mate.Player.Velocity.sqrMagnitude > .04f
+                && separation.sqrMagnitude < 625f
+                && Vector3.Dot(separation, relativeVelocity) > .1f
+                && (_escapeGoal - other._escapeGoal).sqrMagnitude >= 9f
+            )
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    internal string MovingFromGrenade()
+    {
+        if (
+            DangerGrenade == null
+            || Reaction == EGrenadeReaction.None
+            || !Bot.Mover.Moving
+            || Bot.Decision.CurrentCombatDecision != ECombatDecision.AvoidGrenade
+            || Bot.Player.Velocity.sqrMagnitude < .04f
+        )
+        {
+            return null;
+        }
+
+        if (_escapeFrom != null && _escapeFrom == DangerGrenade.Grenade && Time.time < _escapeUntil)
+        {
+            return "SAIN:Action:Grenade escape:Moving to squad escape point";
+        }
+
+        return "SAIN:Action:Grenade reaction:Moving away from grenade";
     }
 
     public override void Dispose()
     {
-        var grenadeController = BotManagerComponent.Instance.GrenadeController;
-        grenadeController.OnGrenadeCollision -= GrenadeCollision;
-        grenadeController.OnGrenadeThrown -= EnemyGrenadeThrown;
-        grenadeController.OnGrenadeDangerUpdated -= GrenadeDangerUpdated;
+        ClearGasExposure();
+        BindGrenadeController(null);
+        ClearOwnProjectiles();
 
         foreach (var tracker in EnemyGrenadesList.Values)
         {
@@ -368,10 +567,24 @@ public class GrenadeReactionClass : BotSubClass<BotGrenadeManager>, IBotClass
         base.Dispose();
     }
 
+    private void ObservedGrenadeThrown(Grenade grenade, Vector3 original, Vector3 forward, string profileId)
+    {
+        EnemyGrenadeThrown(grenade, TacticalRoleScope.OwnsNativeCorrections(Bot) ? forward : original, profileId);
+    }
+
     public void EnemyGrenadeThrown(Grenade grenade, Vector3 dangerPoint, string profileId)
     {
-        if (Bot == null || profileId == Bot.ProfileId || !Bot.BotActive)
+        if (Bot == null || !Bot.BotActive)
         {
+            return;
+        }
+
+        if (profileId == Bot.ProfileId)
+        {
+            Bot.Squad?.SquadInfo?.CoordinatedThrow.Released(Bot, grenade);
+            Bot.Grenade.GrenadeThrowDecider.ProjectileLeftHand(grenade);
+            Bot.ContactMotion?.ProjectileReleased(grenade);
+            RegisterOwnProjectile(grenade);
             return;
         }
 
@@ -385,6 +598,7 @@ public class GrenadeReactionClass : BotSubClass<BotGrenadeManager>, IBotClass
             grenade.DestroyEvent += RemoveGrenade;
             return;
         }
+
         BotOwner.BewareGrenade.AddGrenadeDanger(dangerPoint, grenade);
     }
 

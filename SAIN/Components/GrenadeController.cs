@@ -9,6 +9,7 @@ using SAIN.Components.PlayerComponentSpace;
 using SAIN.Helpers;
 using SAIN.Models.Structs;
 using SAIN.Preset.Shared.Enums;
+using SAIN.SAINComponent.Classes;
 using SAIN.SAINComponent.Classes.EnemyClasses;
 using UnityEngine;
 
@@ -16,11 +17,16 @@ namespace SAIN.Components;
 
 public class GrenadeController(BotManagerComponent controller) : BotManagerBase(controller)
 {
+    private const float THROWER_ERROR_SHARE = 0.5f;
+    private const float KNOWN_THROWER_TIME = 10f;
+
     public event Action<Grenade, float> OnGrenadeCollision;
 
     public event Action<Grenade, Vector3, string> OnGrenadeThrown;
+    internal event Action<Grenade, Vector3, Vector3, string> OnBotGrenadeThrown;
 
     public event Action<Grenade, Vector3> OnGrenadeDangerUpdated;
+    internal event Action<string, int> OnProjectileExploded;
 
     public void Subscribe(GlobalEventDispatcher eventHandler)
     {
@@ -55,6 +61,7 @@ public class GrenadeController(BotManagerComponent controller) : BotManagerBase(
 
         Player player = GameWorld.GetAlivePlayerByRaidID(playerRaidId);
         string playerProfileID = player?.ProfileId;
+        OnProjectileExploded?.Invoke(playerProfileID, throwableId);
         if (player != null)
         {
             if (!isSmoke)
@@ -101,12 +108,50 @@ public class GrenadeController(BotManagerComponent controller) : BotManagerBase(
                 if (distance < range)
                 {
                     Enemy enemy = bot.EnemyController.GetEnemy(playerProfileID, true);
+                    var settings = SAINPlugin.LoadedPreset.GlobalSettings.General;
+                    if (
+                        enemy == null
+                        && settings.HearNearbyThrower
+                        && distance < settings.ExplosionContactRange
+                        && bot.ProfileId != playerProfileID
+                        && bot.Squad?.Members?.ContainsKey(playerProfileID) != true
+                        && TacticalRoleScope.Supports(bot)
+                        && TacticalIntegration.Allows(bot)
+                        && bot.BotOwner.BotsGroup is { } group
+                        && !group.IsAlly(player)
+                        && group.BotGroupHostility is { } hostility
+                        && !hostility.Neutrals.ContainsKey(player)
+                        && !hostility.Allies.ContainsKey(player)
+                    )
+                    {
+                        enemy = bot.EnemyController.CheckAddEnemy(player);
+                        if (enemy == null && !group.Enemies.ContainsKey(player))
+                        {
+                            group.ReportAboutEnemy(player, EEnemyPartVisibleType.Sence, bot.BotOwner);
+                            enemy = bot.EnemyController.CheckAddEnemy(player);
+                        }
+                    }
+
                     if (enemy != null)
                     {
                         float dispersion = distance / 10f;
+                        if (!enemy.IsVisible)
+                        {
+                            // A blast is heard where it lands. It tells a bot that the thrower is within a throw of it and little more.
+                            Vector3 thrown = enemy.EnemyPosition - explosionPosition;
+                            thrown.y = 0f;
+                            dispersion = Mathf.Max(dispersion, thrown.magnitude * THROWER_ERROR_SHARE);
+                        }
+
                         Vector3 random = UnityEngine.Random.onUnitSphere * dispersion;
                         random.y = 0;
-                        Vector3 estimatedThrowPosition = enemy.EnemyPosition + random;
+                        // A position the bot learned a moment ago beats a guess from the blast
+                        Vector3 estimatedThrowPosition =
+                            !enemy.IsVisible
+                            && enemy.LastKnownPosition is Vector3 known
+                            && enemy.TimeSinceLastKnownUpdated < KNOWN_THROWER_TIME
+                                ? known
+                                : enemy.EnemyPosition + random;
 
                         SAINHearingReport report = new()
                         {
@@ -132,20 +177,17 @@ public class GrenadeController(BotManagerComponent controller) : BotManagerBase(
 
         // SPT 5.0: grenades carry the thrower's raid id (Grenade.PlayerRaidId), not a profile id.
         Player player = GameWorld.GetAlivePlayerByRaidID(grenade.PlayerRaidId);
-        if (player == null)
-        {
-            Logger.LogError($"Player Null from raid ID {grenade.PlayerRaidId}");
-            return;
-        }
-        if (!player.HealthController.IsAlive)
+        // Delayed world events can outlive their owner, for example after Partisan dies.
+        if (player?.HealthController?.IsAlive != true)
         {
             return;
         }
 
-        Vector3 dangerPoint = Vector.DangerPoint(position, force, mass);
+        Vector3 dangerPoint = Vector.DangerPoints(position, force, mass, out var forwardPoint);
         grenade.DestroyEvent += grenadeDestroyed;
         Singleton<GlobalEventDispatcher>.Instance?.PlaySound(player, grenade.transform.position, 20f, AISoundType.gun);
         OnGrenadeThrown?.Invoke(grenade, dangerPoint, player.ProfileId);
+        OnBotGrenadeThrown?.Invoke(grenade, dangerPoint, forwardPoint, player.ProfileId);
         if (GameWorldComponent.TryGetPlayerComponent(player, out PlayerComponent playerComponent))
         {
             List<PlayerComponent> RelevantPlayers = [];
@@ -156,6 +198,7 @@ public class GrenadeController(BotManagerComponent controller) : BotManagerBase(
                     RelevantPlayers.Add(otherPlayer.OtherPlayerComponent);
                 }
             }
+
             ActiveGrenades[grenade] = RelevantPlayers;
             BotController.StartCoroutine(GrenadeTracker(grenade, playerComponent, RelevantPlayers, dangerPoint));
         }
@@ -179,6 +222,7 @@ public class GrenadeController(BotManagerComponent controller) : BotManagerBase(
 #endif
             yield break;
         }
+
         while (Grenade != null && BotController != null && Rigidbody != null)
         {
             Vector3 Velocity = Rigidbody.linearVelocity; // SPT 5.0: velocity is a dead icall here; Unity 6 linearVelocity is real
@@ -203,6 +247,7 @@ public class GrenadeController(BotManagerComponent controller) : BotManagerBase(
                     OnGrenadeDangerUpdated?.Invoke(Grenade, Hit.point);
                 }
             }
+
             yield return null;
         }
     }

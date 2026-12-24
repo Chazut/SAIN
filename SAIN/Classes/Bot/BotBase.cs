@@ -14,6 +14,7 @@ namespace SAIN.SAINComponent;
 public abstract class BotBase(BotComponent bot) : IBotClass
 {
     public BotComponent Bot { get; } = bot;
+
     public PlayerComponent PlayerComponent
     {
         get { return Bot.PlayerComponent; }
@@ -31,7 +32,7 @@ public abstract class BotBase(BotComponent bot) : IBotClass
 
     protected static GlobalSettingsClass GlobalSettings
     {
-        get { return GlobalSettingsClass.Instance; }
+        get { return SAINPlugin.LoadedPreset?.GlobalSettings ?? GlobalSettingsClass.Instance; }
     }
 
     public virtual void Init()
@@ -49,6 +50,7 @@ public abstract class BotBase(BotComponent bot) : IBotClass
             LastTickTime = Time.time;
             return true;
         }
+
         return false;
     }
 
@@ -56,6 +58,11 @@ public abstract class BotBase(BotComponent bot) : IBotClass
     /// Set Last Tick Time
     /// </summary>
     public virtual void ManualUpdate() { }
+
+    internal void ApplyCurrentPreset(SAINPresetClass preset)
+    {
+        UpdatePresetSettings(preset);
+    }
 
     protected virtual void UpdatePresetSettings(SAINPresetClass preset) { }
 

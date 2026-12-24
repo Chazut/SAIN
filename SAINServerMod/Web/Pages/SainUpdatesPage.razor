@@ -61,10 +61,14 @@
                     <span>Couldn't reach GitHub. Release history will show up once this server is online.</span>
                 </MudPaper>
             }
-
-            @* SPT 5.0 port: the port's own patch notes ship with the mod and always show, above the GitHub feed. *@
-            <ol class="sain-timeline">
-                    @foreach (var release in LocalReleaseNotes.All.Concat(ReleaseService.Releases))
+            else if (ReleaseService.Releases.Count == 0)
+            {
+                <MudText Class="spt-muted">No recent releases list support for this version of SPT.</MudText>
+            }
+            else
+            {
+                <ol class="sain-timeline">
+                    @foreach (var release in ReleaseService.Releases)
                     {
                         <li class="@TimelineItemClass(release)">
                             <span class="sain-timeline-marker"></span>
@@ -96,11 +100,12 @@
                                         }
                                     </div>
                                 </div>
-                                <ReleaseNotes Body="@release.Body" MaxBlocks="40" />
+                                <ReleaseNotes Body="@release.Body" />
                             </div>
                         </li>
                     }
-            </ol>
+                </ol>
+            }
         </MudStack>
     </MudContainer>
 </div>

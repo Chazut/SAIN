@@ -41,14 +41,17 @@ public abstract class BotAction(BotOwner botOwner, string name) : CustomLogic(bo
             {
                 _bot = bot;
             }
+
             if (_bot == null)
             {
                 _bot = BotOwner.GetComponent<BotComponent>();
             }
+
             if (_bot != null)
             {
                 KnownEnemies = _bot.EnemyController.KnownEnemies;
             }
+
             return _bot;
         }
     }
@@ -79,9 +82,13 @@ public abstract class BotAction(BotOwner botOwner, string name) : CustomLogic(bo
     {
         BotOwner.PatrollingData.Pause();
         Bot.BotActivation.SetCurrentAction(this);
+        Bot.Decision?.EnemyDecisions.ObserveStartedAction(this);
     }
 
-    public override void Stop() { }
+    public override void Stop()
+    {
+        Bot?.ContactMotion?.ResetAction();
+    }
 
     private BotComponent _bot;
 }

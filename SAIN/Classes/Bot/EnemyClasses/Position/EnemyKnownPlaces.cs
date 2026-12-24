@@ -13,6 +13,13 @@ public class EnemyKnownPlaces
     public EnemyPlace LastHeardPlace { get; private set; }
     public EnemyPlace LastSquadSeenPlace { get; private set; }
     public EnemyPlace LastSquadHeardPlace { get; private set; }
+
+    // UpdatePosition clears HasSeenPersonal while refreshing a place. Its identity retains the source.
+    public bool LatestIsPersonalSight
+    {
+        get { return LastSeenPlace != null && ReferenceEquals(LastKnownPlace, LastSeenPlace); }
+    }
+
     public float TimeSinceLastKnownUpdated
     {
         get { return LastKnownPlace == null ? float.MaxValue : Time.time - TimeLastKnownUpdated; }
@@ -31,6 +38,7 @@ public class EnemyKnownPlaces
             {
                 return float.MaxValue;
             }
+
             return LastKnownPlace.DistanceToEnemyRealPosition;
         }
     }
@@ -43,6 +51,7 @@ public class EnemyKnownPlaces
             {
                 return float.MaxValue;
             }
+
             return LastKnownPlace.DistanceToBot;
         }
     }
@@ -55,6 +64,7 @@ public class EnemyKnownPlaces
             {
                 return float.MaxValue;
             }
+
             return LastSeenPlace.DistanceToEnemyRealPosition;
         }
     }
@@ -67,6 +77,7 @@ public class EnemyKnownPlaces
             {
                 return float.MaxValue;
             }
+
             return LastHeardPlace.DistanceToEnemyRealPosition;
         }
     }
@@ -79,6 +90,7 @@ public class EnemyKnownPlaces
         {
             return;
         }
+
         _nextCheckSearchTime = currentTime + 0.25f;
 
         bool allSearched = true;
@@ -139,6 +151,7 @@ public class EnemyKnownPlaces
         {
             DebugGizmos.DestroyLabel(obj.Value);
         }
+
         _guiObjects?.Clear();
     }
 
@@ -169,18 +182,19 @@ public class EnemyKnownPlaces
             EnemyPlace lastKnown = LastKnownPlace;
             if (lastKnown != null)
             {
-                if (debugLastKnown == null)
+                if (_debugLastKnown == null)
                 {
-                    debugLastKnown = DebugGizmos.CreateLabel(lastKnown.Position, string.Empty);
-                    _guiObjects.Add(lastKnown, debugLastKnown);
+                    _debugLastKnown = DebugGizmos.CreateLabel(lastKnown.Position, string.Empty);
+                    _guiObjects.Add(lastKnown, _debugLastKnown);
                 }
-                updateDebugString(lastKnown, debugLastKnown);
+
+                updateDebugString(lastKnown, _debugLastKnown);
             }
         }
-        else if (debugLastKnown != null)
+        else if (_debugLastKnown != null)
         {
-            DebugGizmos.DestroyLabel(debugLastKnown);
-            debugLastKnown = null;
+            DebugGizmos.DestroyLabel(_debugLastKnown);
+            _debugLastKnown = null;
         }
 #endif
     }
@@ -248,6 +262,7 @@ public class EnemyKnownPlaces
         {
             LastSeenPlace.UpdatePosition(position);
         }
+
         SetLastKnown(LastSeenPlace, currentTime);
         return LastSeenPlace;
     }
@@ -258,6 +273,7 @@ public class EnemyKnownPlaces
         {
             return;
         }
+
         if (LastSquadSeenPlace == null)
         {
             LastSquadSeenPlace = new EnemyPlace(_placeData, memberPlace.Position, true, EEnemyPlaceType.Vision, null)
@@ -270,6 +286,7 @@ public class EnemyKnownPlaces
         {
             LastSquadSeenPlace.UpdatePosition(memberPlace.Position);
         }
+
         SetLastKnown(LastSquadSeenPlace, currentTime);
     }
 
@@ -286,6 +303,7 @@ public class EnemyKnownPlaces
             LastHeardPlace = new EnemyPlace(_placeData, report);
             AllEnemyPlaces.Add(LastHeardPlace);
         }
+
         SetLastKnown(LastHeardPlace, currentTime);
         return LastHeardPlace;
     }
@@ -314,6 +332,7 @@ public class EnemyKnownPlaces
             );
             AllEnemyPlaces.Add(LastSquadHeardPlace);
         }
+
         SetLastKnown(LastSquadHeardPlace, currentTime);
     }
 
@@ -326,6 +345,7 @@ public class EnemyKnownPlaces
 #endif
             return;
         }
+
         SearchedAllKnownLocations = false;
         TimeLastKnownUpdated = currentTime;
         LastKnownPlace = place;
@@ -338,7 +358,7 @@ public class EnemyKnownPlaces
     private float _nextTalkClearTime;
     private float _nextCheckSearchTime;
 #if DEBUG
-    private DebugLabel debugLastKnown;
+    private DebugLabel _debugLastKnown;
 #endif
     private readonly Dictionary<EnemyPlace, DebugLabel> _guiObjects = new();
 }

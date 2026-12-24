@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using EFT;
 using EFT.Ballistics;
 using EFT.HealthSystem;
@@ -17,6 +17,17 @@ public class SAINBotMedicalClass : BotComponentClassBase
         Surgery = new BotSurgery(sain);
         HitReaction = new SAINBotHitReaction(sain);
         HitByEnemy = new BotHitByEnemyClass(sain);
+    }
+
+    internal bool ProtectPosture
+    {
+        get
+        {
+            return (BotOwner?.Medecine?.Using == true || Player?.HandsController?.TryCast<IMedsController>() != null)
+                && GlobalSettings.General.ProtectMedicalPosture
+                && TacticalRoleScope.Supports(Bot)
+                && TacticalIntegration.Allows(Bot);
+        }
     }
 
     public BotSurgery Surgery { get; private set; }
@@ -41,12 +52,13 @@ public class SAINBotMedicalClass : BotComponentClassBase
             _availableHealingItems.Clear();
             botOwner.GetPlayer.InventoryController.GetAcceptableItemsNonAlloc<Meds>(allSlots, _availableHealingItems.Cast<Il2CppSystem.Collections.Generic.IList<Meds>>(), null, null);
         }
+
         UpdateAvailableMeds(botOwner);
     }
 
     public bool TryUseMedItem()
     {
-        if (Meds.Count == 0)
+        if (Meds.Count == 0 || !Bot.Cover.CanStartTreatmentHere())
         {
             return false;
         }
@@ -56,6 +68,7 @@ public class SAINBotMedicalClass : BotComponentClassBase
         {
             return false;
         }
+
         BotOwner.Medecine.FirstAid.CurUsingMeds = item;
         BotOwner.Medecine.FirstAid._bodyPartToHeal = EBodyPart.Chest;
         BotOwner.Medecine.FirstAid.ApplyToSelf(new Il2CppSystem.Nullable<int>()); /* SPT 5.0: optional Il2CppSystem.Nullable params default to null, which throws; pass an empty one */
@@ -71,17 +84,20 @@ public class SAINBotMedicalClass : BotComponentClassBase
             Meds.Remove(EDamageEffectType.HeavyBleeding);
             return item;
         }
+
         ILightBleeding lightBleed = this.Player.HealthController.FindExistingEffect<ILightBleeding>(EBodyPart.Common);
         if (lightBleed != null && Meds.TryGetValue(EDamageEffectType.LightBleeding, out item))
         {
             Meds.Remove(EDamageEffectType.LightBleeding);
             return item;
         }
+
         item = FindPainKiller();
         if (item != null)
         {
             return item;
         }
+
         return null;
     }
 
@@ -93,6 +109,7 @@ public class SAINBotMedicalClass : BotComponentClassBase
             Meds.Remove(EDamageEffectType.Pain);
             return item;
         }
+
         return null;
     }
 
@@ -106,10 +123,12 @@ public class SAINBotMedicalClass : BotComponentClassBase
                 Bot?.Talk.GroupSay(EPhraseTrigger.HandBroken);
                 return;
             }
+
             if (bodyPart - EBodyPart.LeftLeg > 1)
             {
                 return;
             }
+
             Bot?.Talk.GroupSay(EPhraseTrigger.LegBroken);
             // leg broken
         }
@@ -136,6 +155,7 @@ public class SAINBotMedicalClass : BotComponentClassBase
                     Meds.Add(EDamageEffectType.HeavyBleeding, med);
                     //Logger.LogInfo($"[{botOwner.name}] Found Heavy Bleed Med: {med.Name}");
                 }
+
                 if (
                     !foundLightBleed
                     && !Meds.ContainsKey(EDamageEffectType.LightBleeding)
@@ -145,6 +165,7 @@ public class SAINBotMedicalClass : BotComponentClassBase
                     Meds.Add(EDamageEffectType.LightBleeding, med);
                     //Logger.LogInfo($"[{botOwner.name}] Found Light Bleed Med: {med.Name}");
                 }
+
                 if (
                     !foundPainKiller
                     && !Meds.ContainsKey(EDamageEffectType.Pain)
@@ -155,6 +176,7 @@ public class SAINBotMedicalClass : BotComponentClassBase
                     //Logger.LogInfo($"[{botOwner.name}] Found PainKiller Med: {med.Name}");
                 }
             }
+
             if (foundPainKiller && foundHeavyBleed && foundLightBleed)
             {
                 break; // We already have all the meds we need
@@ -219,6 +241,7 @@ public class SAINBotMedicalClass : BotComponentClassBase
 
     public void GetHit(DamageInfo DamageInfo, EBodyPart bodyPart, float floatVal)
     {
+        Bot.Decision?.EnemyDecisions?.RecordEncounterDamage(DamageInfo, floatVal);
         TimeLastShot = Time.time;
         HitByEnemy.GetHit(DamageInfo, bodyPart, floatVal);
         HitReaction.GetHit(DamageInfo, bodyPart, floatVal);
@@ -226,6 +249,7 @@ public class SAINBotMedicalClass : BotComponentClassBase
     }
 
     public float TimeLastShot { get; private set; }
+
     public float TimeSinceShot
     {
         get { return Time.time - TimeLastShot; }

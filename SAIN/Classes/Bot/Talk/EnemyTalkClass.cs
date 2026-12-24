@@ -4,6 +4,7 @@ using System.Collections;
 using Comfort.Common;
 using EFT;
 using SAIN.Components;
+using SAIN.Components.BotControllerSpace.Classes;
 using SAIN.Models.Enums;
 using SAIN.Models.Structs;
 using SAIN.Preset;
@@ -18,6 +19,9 @@ namespace SAIN.SAINComponent.Classes.Talk;
 
 public class EnemyTalk : BotBase
 {
+    private BotHearingClass _talkSource;
+    private GlobalEventDispatcher _grenadeSource;
+
     public EnemyTalk(BotComponent bot)
         : base(bot)
     {
@@ -26,12 +30,20 @@ public class EnemyTalk : BotBase
 
     public override void Init()
     {
-        if (Singleton<GlobalEventDispatcher>.Instance != null)
+        _grenadeSource = Singleton<GlobalEventDispatcher>.Instance;
+        if (_grenadeSource != null)
         {
-            Singleton<GlobalEventDispatcher>.Instance.OnGrenadeExplosive += tryFakeDeathGrenade;
+            _grenadeSource.OnGrenadeExplosive += tryFakeDeathGrenade;
         }
-        BotManagerComponent.Instance.BotHearing.PlayerTalk += playerTalked;
+
+        _talkSource = BotManagerComponent.Instance?.BotHearing;
+        if (_talkSource != null)
+        {
+            _talkSource.PlayerTalk += playerTalked;
+        }
+
         Bot.EnemyController.Events.OnEnemyKilled += enemyKilled;
+        Bot.Memory.Health.HealthStatusChanged += OnWoundChanged;
         base.Init();
     }
 
@@ -52,6 +64,7 @@ public class EnemyTalk : BotBase
             {
                 trigger = EPhraseTrigger.OnFight;
             }
+
             Bot.Talk.Say(trigger, ETagStatus.Combat, false);
         }
     }
@@ -67,6 +80,7 @@ public class EnemyTalk : BotBase
                 _nextCheckTime = time + 1f;
                 return;
             }
+
             if (Bot?.GoalEnemy != null)
             {
                 if (ShallFakeDeath())
@@ -74,6 +88,7 @@ public class EnemyTalk : BotBase
                     _nextCheckTime = time + 15f;
                     return;
                 }
+
                 if (CanTaunt && _tauntTimer < time)
                 {
                     float freq = TauntFreq * Random.Range(0.5f, 1.5f);
@@ -83,11 +98,13 @@ public class EnemyTalk : BotBase
                         _nextCheckTime = time + 1f;
                         _tauntTimer += freq;
                     }
+
                     _nextCheckTime = time + 0.1f;
                     _tauntTimer += freq / 3f;
                     return;
                 }
             }
+
             _nextCheckTime = time + 0.1f;
         }
     }
@@ -97,15 +114,28 @@ public class EnemyTalk : BotBase
 
     public override void Dispose()
     {
-        if (Singleton<GlobalEventDispatcher>.Instance != null)
+        if (_grenadeSource != null)
         {
-            Singleton<GlobalEventDispatcher>.Instance.OnGrenadeExplosive -= tryFakeDeathGrenade;
+            _grenadeSource.OnGrenadeExplosive -= tryFakeDeathGrenade;
+            _grenadeSource = null;
         }
-        BotManagerComponent.Instance.BotHearing.PlayerTalk -= playerTalked;
+
+        if (_talkSource != null)
+        {
+            _talkSource.PlayerTalk -= playerTalked;
+        }
+
+        _talkSource = null;
+        if (Bot?.Memory?.Health != null)
+        {
+            Bot.Memory.Health.HealthStatusChanged -= OnWoundChanged;
+        }
+
         if (Bot?.EnemyController != null)
         {
             Bot.EnemyController.Events.OnEnemyKilled -= enemyKilled;
         }
+
         base.Dispose();
     }
 
@@ -131,7 +161,12 @@ public class EnemyTalk : BotBase
             CanTaunt = PersonalitySettings.CanTaunt && FileSettings.Mind.BotTaunts;
             TauntDist = PersonalitySettings.TauntMaxDistance * _randomizationFactor;
             TauntFreq = PersonalitySettings.TauntFrequency * _randomizationFactor;
-            _canRespondToEnemy = PersonalitySettings.CanRespondToEnemyVoice;
+            bool ownsSettings = TacticalRoleScope.OwnsNativeCorrections(Bot);
+            _canRespondToEnemy = PersonalitySettings.CanRespondToEnemyVoice && (!ownsSettings || FileSettings.Mind.BotTaunts);
+            if (ownsSettings)
+            {
+                Bot.Talk.GroupTalk.updateConfigSettings(preset);
+            }
         }
         else
         {
@@ -150,13 +185,54 @@ public class EnemyTalk : BotBase
 
     private bool CanTaunt = true;
     private bool CanFakeDeath = false;
+    private bool _rolledThisWound;
     private bool CanBegForLife = false;
     private bool _canRespondToEnemy = true;
     private float TauntDist = 40f;
     private float TauntFreq = 30f;
 
+    private void OnWoundChanged(ETagStatus status)
+    {
+        if (status != ETagStatus.BadlyInjured && status != ETagStatus.Dying)
+        {
+            _rolledThisWound = false;
+        }
+    }
+
+    private bool SeriouslyWounded()
+    {
+        return Bot.Memory.Health.HealthStatus is ETagStatus.BadlyInjured or ETagStatus.Dying;
+    }
+
     private bool ShallFakeDeath()
     {
+        if (TacticalRoleScope.OwnsNativeCorrections(Bot))
+        {
+            if (
+                _rolledThisWound
+                || !SeriouslyWounded()
+                || !CanFakeDeath
+                || !Bot.Talk.CanTalk
+                || Bot.GoalEnemy == null
+                || Bot.Squad.BotInGroup
+                || _fakeDeathTimer >= Time.time
+                || (Bot.GoalEnemy.EnemyPosition - BotOwner.Position).sqrMagnitude >= 70f * 70f
+            )
+            {
+                return false;
+            }
+
+            _rolledThisWound = true;
+            if (!EFTMath.RandomBool(FakeDeathChance))
+            {
+                return false;
+            }
+
+            _fakeDeathTimer = Time.time + 30f;
+            Bot.Talk.Say(EPhraseTrigger.OnDeath);
+            return true;
+        }
+
         if (
             CanFakeDeath
             && EFTMath.RandomBool(FakeDeathChance)
@@ -171,6 +247,7 @@ public class EnemyTalk : BotBase
             Bot.Talk.Say(EPhraseTrigger.OnDeath);
             return true;
         }
+
         return false;
     }
 
@@ -183,6 +260,11 @@ public class EnemyTalk : BotBase
         int throwableId
     )
     {
+        if (TacticalRoleScope.OwnsNativeCorrections(Bot) && !Bot.Talk.CanTalk)
+        {
+            return;
+        }
+
         string playerProfileID = Singleton<GameWorld>.Instance?.GetEverExistedPlayerByID(playerRaidId)?.ProfileId;
         if (
             CanFakeDeath
@@ -205,11 +287,13 @@ public class EnemyTalk : BotBase
         {
             return false;
         }
+
         if (!EFTMath.RandomBool(25))
         {
             _begTimer = Time.time + 10f;
             return false;
         }
+
         Vector3? currentTarget = Bot.GoalEnemy?.LastKnownPosition;
         if (currentTarget == null)
         {
@@ -231,6 +315,7 @@ public class EnemyTalk : BotBase
             Bot.Talk.Say(BegPhrases.PickRandom());
             return true;
         }
+
         return false;
     }
 
@@ -242,6 +327,7 @@ public class EnemyTalk : BotBase
             {
                 _isBegging = false;
             }
+
             return _isBegging;
         }
         private set
@@ -250,6 +336,7 @@ public class EnemyTalk : BotBase
             {
                 _beggingTimer = Time.time + 60f;
             }
+
             _isBegging = value;
         }
     }
@@ -268,6 +355,7 @@ public class EnemyTalk : BotBase
         {
             tauntEnemy = EFTMath.RandomBool(50);
         }
+
         if (!tauntEnemy && (enemy.IsVisible || enemy.TimeSinceSeen < 15f))
         {
             tauntEnemy = enemy.EnemyLookingAtMe || Bot.Info.PersonalitySettings.Talk.FrequentTaunt;
@@ -286,6 +374,7 @@ public class EnemyTalk : BotBase
                 {
                     return true;
                 }
+
                 if (
                     enemy.TimeSinceSeen > 30f
                     && EFTMath.RandomBool(20)
@@ -295,16 +384,19 @@ public class EnemyTalk : BotBase
                     return true;
                 }
             }
+
             EPhraseTrigger? trigger = tauntTrigger();
             if (trigger == null)
             {
                 return false;
             }
+
             if (Bot.Talk.Say(trigger.Value, ETagStatus.Combat, false))
             {
                 return true;
             }
         }
+
         return false;
     }
 
@@ -314,33 +406,40 @@ public class EnemyTalk : BotBase
         {
             return false;
         }
+
         if (!enemy.Seen && !enemy.Heard)
         {
             return false;
         }
+
         if (enemy.KnownPlaces.EnemyDistanceFromLastKnown > TauntDist)
         {
             return false;
         }
+
         if (Bot.Decision.IsSearching)
         {
             return true;
         }
+
         if (!enemy.Status.ShotMeRecently && !enemy.Status.ShotAtMeRecently)
         {
             if (!enemy.Seen)
             {
                 return false;
             }
+
             if (enemy.TimeSinceSeen > 90f)
             {
                 return false;
             }
+
             if (enemy.TimeSinceHeard > 20f)
             {
                 return false;
             }
         }
+
         return true;
     }
 
@@ -357,6 +456,7 @@ public class EnemyTalk : BotBase
         {
             yield break;
         }
+
         if (!sourcePlayer.HealthController.IsAlive || !Player.HealthController.IsAlive)
         {
             yield break;
@@ -372,12 +472,14 @@ public class EnemyTalk : BotBase
             Bot.Talk.Say(trigger, null, false);
             yield break;
         }
+
         if (_nextGestureTime < Time.time)
         {
             _nextGestureTime = Time.time + 6f;
             Player.HandsController.ShowGesture(EInteraction.FriendlyGesture);
             //Bot.Steering.LookToPoint(sourcePlayer.Position + Vector3.up * 1.4f);
         }
+
         Bot.Talk.Say(trigger, mask, false);
     }
 
@@ -389,18 +491,22 @@ public class EnemyTalk : BotBase
         {
             yield break;
         }
+
         if (BotOwner == null || Player == null || Bot == null)
         {
             yield break;
         }
+
         if (Bot.Talk.IsSpeaking)
         {
             yield break;
         }
+
         if (!Player.HealthController.IsAlive)
         {
             yield break;
         }
+
         Bot.Talk.Say(trigger, mask, false, true);
     }
 
@@ -412,15 +518,18 @@ public class EnemyTalk : BotBase
             {
                 return EPhraseTrigger.BadWork;
             }
+
             if (EFTMath.RandomBool(20) && Bot.Talk.CanSay(EPhraseTrigger.GoodWork, false, false))
             {
                 return EPhraseTrigger.GoodWork;
             }
         }
+
         if (Bot.Talk.CanSay(EPhraseTrigger.OnFight, false, false))
         {
             return EPhraseTrigger.OnFight;
         }
+
         return null;
     }
 
@@ -432,11 +541,13 @@ public class EnemyTalk : BotBase
             {
                 return;
             }
+
             var trigger = tauntTrigger();
             if (trigger == null)
             {
                 return;
             }
+
             _nextResponseTime = Time.time + 2f;
             Bot.StartCoroutine(RespondToEnemy(trigger.Value, ETagStatus.Combat, Random.Range(0.4f, 0.75f), enemy));
         }
@@ -448,6 +559,7 @@ public class EnemyTalk : BotBase
         {
             return;
         }
+
         if (Bot.ProfileId == player.ProfileId)
         {
             return;
@@ -464,6 +576,7 @@ public class EnemyTalk : BotBase
             {
                 SetFriendlyTalked(player);
             }
+
             return;
         }
 
@@ -482,8 +595,10 @@ public class EnemyTalk : BotBase
                 };
                 enemy.Hearing.SetHeard(report, Time.time);
             }
+
             return;
         }
+
         if (phrase == EPhraseTrigger.OnBreath)
         {
             if (enemy.RealDistance <= breathRange)
@@ -499,6 +614,7 @@ public class EnemyTalk : BotBase
                 };
                 enemy.Hearing.SetHeard(report, Time.time);
             }
+
             return;
         }
 
@@ -520,6 +636,7 @@ public class EnemyTalk : BotBase
         {
             return;
         }
+
         if (enemy.RealDistance > TauntDist)
         {
             return;
@@ -547,10 +664,12 @@ public class EnemyTalk : BotBase
         {
             return SAINPlugin.LoadedPreset.GlobalSettings.Talk.TalkativeScavs;
         }
+
         if (Bot.Info.Profile.IsPMC)
         {
             return SAINPlugin.LoadedPreset.GlobalSettings.Talk.TalkativePMCs;
         }
+
         var role = Bot.Info.Profile.WildSpawnType;
         if ((Bot.Info.Profile.IsBoss || Bot.Info.Profile.IsFollower))
         {
@@ -558,6 +677,7 @@ public class EnemyTalk : BotBase
             {
                 return SAINPlugin.LoadedPreset.GlobalSettings.Talk.TalkativeGoons;
             }
+
             return SAINPlugin.LoadedPreset.GlobalSettings.Talk.TalkativeBosses;
         }
         if (role == WildSpawnType.pmcBot || role.IsRogue())

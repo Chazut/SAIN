@@ -22,6 +22,11 @@ public class AddBotComponentPatch : ModulePatch
     {
         // SPT 5.0: SAIN's world init may not have run yet (its GameWorld hook is inlined; see AddGameWorldPatch).
         AddGameWorldPatch.Poll();
+        if (ModDetection.ProjectFikaLoaded && ModDetection.FikaInterop.IsClient())
+        {
+            return;
+        }
+
         try
         {
             BotSpawnController.Instance.AddBot(__instance);

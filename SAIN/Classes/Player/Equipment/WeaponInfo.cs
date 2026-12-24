@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using EFT;
 using EFT.InventoryLogic;
 using SAIN.Helpers;
@@ -24,6 +23,7 @@ public class WeaponInfo
     public EWeaponClass WeaponClass { get; private set; }
     public string AmmoCaliber { get; private set; }
     public float CalculatedAudibleRange { get; private set; }
+
     public AISoundType AISoundType
     {
         get { return HasSuppressor ? AISoundType.silencedGun : AISoundType.gun; }
@@ -47,6 +47,7 @@ public class WeaponInfo
     public bool HasSuppressor { get; private set; }
     public float BaseAudibleRange { get; private set; } = 150f;
     public float MuzzleLoudness { get; private set; } = 0f;
+
     public bool Subsonic
     {
         get { return Weapon != null && BulletSpeed < SuperSonicSpeed; }
@@ -59,6 +60,7 @@ public class WeaponInfo
     public float BulletSpeed { get; private set; } = 600f;
     public float EngagementDistance { get; private set; } = 150f;
     public Weapon Weapon { get; private set; }
+
     public float Durability
     {
         get { return Weapon.Repairable.Durability / (float)Weapon.Repairable.TemplateDurability; }
@@ -70,6 +72,7 @@ public class WeaponInfo
         {
             EngagementDistance = distance;
         }
+
         if (preset.GlobalSettings.Hearing.HearingDistances.TryGetValue(AmmoCaliber, out float range))
         {
             BaseAudibleRange = range;
@@ -84,15 +87,50 @@ public class WeaponInfo
         }
     }
 
+    private readonly List<Mod> _observedMods = new();
+    private object _observedAmmo;
+
+    internal void RefreshIfContentsChanged(Player player)
+    {
+        int index = 0;
+        if (GameIdentity.Same(_observedAmmo, Weapon.CurrentAmmoTemplate))
+        {
+            bool same = true;
+            foreach (var mod in Weapon.Mods)
+            {
+                if (index >= _observedMods.Count || !ReferenceEquals(_observedMods[index++], mod))
+                {
+                    same = false;
+                    break;
+                }
+            }
+
+            if (same && index == _observedMods.Count)
+            {
+                return;
+            }
+        }
+
+        Update(player);
+    }
+
     private void UpdateWeaponData(Player Player, IEnumerable<Mod> mods)
     {
-        FindModType(mods);
+        _observedMods.Clear();
+        if (mods != null)
+        {
+            _observedMods.AddRange(mods);
+        }
+
+        var ammo = Weapon.CurrentAmmoTemplate;
+        _observedAmmo = ammo;
+        FindModType(_observedMods);
         MuzzleLoudness = 0f;
         MuzzleLoudness += Suppressor?.Loudness ?? 0f;
         MuzzleLoudness += FlashHider?.Loudness ?? 0f;
-        BulletSpeed = Weapon.CurrentAmmoTemplate.InitialSpeed * Weapon.SpeedFactor;
+        BulletSpeed = (ammo?.InitialSpeed ?? 0f) * Weapon.SpeedFactor;
         CalculatedAudibleRange = BaseAudibleRange + MuzzleLoudness;
-        if (Suppressor != null || _suppressedWeapons.Contains(Weapon.TemplateId._stringID))
+        if (Suppressor != null || System.Array.IndexOf(_suppressedWeapons, Weapon.TemplateId._stringID) >= 0)
         {
             CalculatedAudibleRange *= SuppressorModifier(BulletSpeed);
             HasSuppressor = true;
@@ -145,10 +183,11 @@ public class WeaponInfo
                         Suppressor ??= mod;
                         break;
                     default:
-                        if (Suppressor == null && _suppressorMods.Contains(mod.TemplateId._stringID))
+                        if (Suppressor == null && System.Array.IndexOf(_suppressorMods, mod.TemplateId._stringID) >= 0)
                         {
                             Suppressor = mod;
                         }
+
                         break;
                 }
 
@@ -166,6 +205,7 @@ public class WeaponInfo
         {
             return SAINPlugin.LoadedPreset.GlobalSettings.Hearing.SubsonicModifier;
         }
+
         return SAINPlugin.LoadedPreset.GlobalSettings.Hearing.SuppressorModifier;
     }
 
@@ -175,10 +215,12 @@ public class WeaponInfo
         {
             return EModType.FlashHider;
         }
+
         if (CheckTemplateType(type, _suppressorTypeId))
         {
             return EModType.Suppressor;
         }
+
         for (int i = 0; i < _redDotTypes.Length; i++)
         {
             if (CheckTemplateType(type, _redDotTypes[i]))
@@ -186,6 +228,7 @@ public class WeaponInfo
                 return EModType.RedDot;
             }
         }
+
         for (int i = 0; i < _opticTypes.Length; i++)
         {
             if (CheckTemplateType(type, _opticTypes[i]))
@@ -193,6 +236,7 @@ public class WeaponInfo
                 return EModType.Optic;
             }
         }
+
         return EModType.None;
     }
 
@@ -208,6 +252,7 @@ public class WeaponInfo
         {
             return true;
         }
+
         return false;
     }
 
@@ -218,6 +263,7 @@ public class WeaponInfo
         {
             WeaponClass = EnumValues.TryParse<EWeaponClass>(weapon.WeapClass);
         }
+
         return WeaponClass;
     }
 
@@ -228,6 +274,7 @@ public class WeaponInfo
         {
             caliber = weapon.AmmoCaliber;
         }
+
         return caliber;
     }
 

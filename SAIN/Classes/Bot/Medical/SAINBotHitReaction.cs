@@ -11,6 +11,7 @@ namespace SAIN.SAINComponent.Classes;
 public class SAINBotHitReaction : BotBase
 {
     public EHitReaction HitReaction { get; private set; }
+
     public IHealthController HealthController
     {
         get { return Player.HealthController; }
@@ -46,9 +47,6 @@ public class SAINBotHitReaction : BotBase
         base.ManualUpdate();
     }
 
-    public EInjurySeverity LeftArmInjury { get; private set; }
-    public EInjurySeverity RightArmInjury { get; private set; }
-
     public bool ArmsInjured
     {
         get { return BodyHitEffect.LeftArmInjury != EInjurySeverity.None || BodyHitEffect.RightArmInjury != EInjurySeverity.None; }
@@ -82,6 +80,7 @@ public class SAINBotHitReaction : BotBase
             {
                 _isStunned = false;
             }
+
             return _isStunned;
         }
         set
@@ -91,6 +90,7 @@ public class SAINBotHitReaction : BotBase
                 TimeStunHappened = Time.time;
                 StunTime = Time.time + BaseStunTime * UnityEngine.Random.Range(0.75f, 1.25f);
             }
+
             _isStunned = value;
         }
     }

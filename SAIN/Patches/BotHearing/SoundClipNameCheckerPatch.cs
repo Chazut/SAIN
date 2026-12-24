@@ -26,7 +26,7 @@ public class SoundClipNameCheckerPatch : ModulePatch
         if (BotManagerComponent.Instance != null)
         {
             // SPT 5.0: Harmony ___field injection does not work on interop (fields are properties).
-            Player player = __instance.playersBridge?.iPlayer as Player;
+            Player player = GameIdentity.Cast<Player>(__instance.playersBridge?.iPlayer);
             SAINSoundTypeHandler.AISoundFileChecker(soundName, player);
         }
     }

@@ -2,6 +2,7 @@
 using EFT;
 using HarmonyLib;
 using SAIN.Components;
+using SAIN.SAINComponent.Classes.Talk;
 using SPTushonka.Reflection.Patching;
 
 namespace SAIN.Patches.Talk;
@@ -21,7 +22,10 @@ public class PlayerHurtPatch : ModulePatch
             return;
         }
 
-        if (SAINPlugin.LoadedPreset.GlobalSettings.Talk.DisableBotTalkPatching)
+        if (
+            SAINPlugin.LoadedPreset.GlobalSettings.Talk.DisableBotTalkPatching
+            || BotVoiceFilter.IsMuted(__instance, EPhraseTrigger.OnBeingHurt)
+        )
         {
             return;
         }
@@ -51,6 +55,11 @@ public class PlayerTalkPatch : ModulePatch
     [PatchPrefix]
     public static bool PatchPrefix(Player __instance, EPhraseTrigger phrase, ETagStatus mask, bool aggressive)
     {
+        if (BotVoiceFilter.IsMuted(__instance, phrase))
+        {
+            return false;
+        }
+
         switch (phrase)
         {
             case EPhraseTrigger.OnDeath:
@@ -71,6 +80,7 @@ public class PlayerTalkPatch : ModulePatch
                 BotManagerComponent.Instance?.BotHearing.PlayerTalked(phrase, mask, __instance);
                 return true;
             }
+
             return false;
         }
 
@@ -89,14 +99,21 @@ public class BotTalkPatch : ModulePatch
     [PatchPrefix]
     public static bool PatchPrefix(BotTalk __instance, EPhraseTrigger type)
     {
+        if (BotVoiceFilter.IsMuted(__instance._owner?.GetPlayer, type))
+        {
+            return false;
+        }
+
         if (SAINPlugin.LoadedPreset.GlobalSettings.Talk.DisableBotTalkPatching)
         {
             return true;
         }
+
         if (__instance._owner?.HealthController?.IsAlive == false)
         {
             return true;
         }
+
         switch (type)
         {
             case EPhraseTrigger.OnDeath:
@@ -112,6 +129,7 @@ public class BotTalkPatch : ModulePatch
         {
             return true;
         }
+
         switch (type)
         {
             case EPhraseTrigger.HandBroken:
@@ -122,7 +140,51 @@ public class BotTalkPatch : ModulePatch
             default:
                 break;
         }
+
         return false;
+    }
+}
+
+// Direct, replicated and external-bank audio can all bypass Player.Say.
+public class SpeakerPlayPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(BaseSpeaker), nameof(BaseSpeaker.Play));
+    }
+
+    [PatchPrefix]
+    public static bool PatchPrefix(BaseSpeaker __instance, EPhraseTrigger trigger)
+    {
+        return BotVoiceFilter.AllowPlayback(__instance, trigger);
+    }
+}
+
+public class SpeakerPlayDirectPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(BaseSpeaker), nameof(BaseSpeaker.PlayDirect));
+    }
+
+    [PatchPrefix]
+    public static bool PatchPrefix(BaseSpeaker __instance, EPhraseTrigger trigger)
+    {
+        return BotVoiceFilter.AllowPlayback(__instance, trigger);
+    }
+}
+
+public class SpeakerPlayExternalPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(BaseSpeaker), nameof(BaseSpeaker.PlayExternal));
+    }
+
+    [PatchPrefix]
+    public static bool PatchPrefix(BaseSpeaker __instance, EPhraseTrigger trigger)
+    {
+        return BotVoiceFilter.AllowPlayback(__instance, trigger);
     }
 }
 

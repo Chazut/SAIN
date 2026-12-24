@@ -4,6 +4,7 @@ using EFT;
 using EFT.InventoryLogic;
 using SAIN.Extensions;
 using SAIN.SAINComponent;
+using SAIN.SAINComponent.Classes;
 using SAIN.SAINComponent.Classes.Info;
 
 namespace SAIN.Components.PlayerComponentSpace.Classes.Equipment;
@@ -20,6 +21,17 @@ public class SAINEquipmentClass : PlayerComponentBase
     public InventoryEquipment EquipmentClass { get; private set; }
     public Action<float> OnPowerRecalced { get; set; }
 
+    private bool _inventoryDirty;
+    private float _nextSlotCheck;
+
+    internal void OnInventoryChanged(Item item)
+    {
+        if (GameIdentity.Cast<Weapon>(item) != null || GameIdentity.Cast<Mod>(item) != null || GameIdentity.Cast<Magazine>(item) != null)
+        {
+            _inventoryDirty = true;
+        }
+    }
+
     public void Init()
     {
         getAllWeapons();
@@ -32,6 +44,7 @@ public class SAINEquipmentClass : PlayerComponentBase
         {
             WeaponInfo.Value?.Dispose();
         }
+
         WeaponInfos.Clear();
         PlayerComponent.OnWeaponEquipped -= OnWeaponEquiped;
     }
@@ -46,6 +59,7 @@ public class SAINEquipmentClass : PlayerComponentBase
                 return;
             }
         }
+
         getAllWeapons();
         foreach (var WeaponInfo in WeaponInfos)
         {
@@ -61,14 +75,12 @@ public class SAINEquipmentClass : PlayerComponentBase
     {
         if (weapon == null)
         {
+            CurrentWeaponInfo = null;
             return;
         }
+
+        getAllWeapons();
         GetCurrentWeaponInfo(weapon);
-        if (CurrentWeaponInfo == null)
-        {
-            getAllWeapons();
-            GetCurrentWeaponInfo(weapon);
-        }
     }
 
     private void ReCalcPowerOfEquipment()
@@ -81,16 +93,39 @@ public class SAINEquipmentClass : PlayerComponentBase
 
     public void Update()
     {
-        //updateAllWeapons();
-        if (CurrentWeaponInfo == null && Player.HandsController?.Item is Weapon weapon)
+        float now = UnityEngine.Time.time;
+        if (_inventoryDirty || now >= _nextSlotCheck)
         {
-            foreach (var WeaponInfo in WeaponInfos.Values)
+            var bot = PlayerComponent.BotComponent;
+            if (bot != null && TacticalRoleScope.Supports(bot) && TacticalIntegration.Allows(bot))
             {
-                if (WeaponInfo.Weapon == weapon)
+                getAllWeapons();
+                foreach (var info in WeaponInfos.Values)
                 {
-                    SetCurrentWeaponInfo(WeaponInfo);
+                    if (_inventoryDirty)
+                    {
+                        info.WeaponModified(Player);
+                    }
+                    else
+                    {
+                        info.RefreshIfContentsChanged(Player);
+                    }
                 }
+
+                _inventoryDirty = false;
             }
+            else
+            {
+                _inventoryDirty = false;
+            }
+
+            _nextSlotCheck = now + 5f;
+        }
+
+        var weapon = GameIdentity.Cast<Weapon>(Player.HandsController?.Item);
+        if (!GameIdentity.Same(weapon, CurrentWeaponInfo?.Weapon))
+        {
+            OnWeaponEquiped(weapon, CurrentWeaponInfo?.Weapon);
         }
     }
 
@@ -105,17 +140,28 @@ public class SAINEquipmentClass : PlayerComponentBase
     {
         foreach (EquipmentSlot slot in _weaponSlots)
         {
-            Item item = EquipmentClass.GetSlot(slot).ContainedItem;
-            if (item is Weapon weapon)
+            Item item = EquipmentClass.GetSlot(slot)?.ContainedItem;
+            if (WeaponInfos.TryGetValue(slot, out var previous) && !GameIdentity.Same(previous.Weapon, item))
+            {
+                if (ReferenceEquals(previous, CurrentWeaponInfo))
+                {
+                    CurrentWeaponInfo = null;
+                }
+
+                previous.Dispose();
+                WeaponInfos.Remove(slot);
+            }
+
+            if (GameIdentity.Cast<Weapon>(item) is Weapon weapon)
             {
                 if (!WeaponInfos.ContainsKey(slot))
                 {
-                    WeaponInfos.Add(slot, new WeaponInfo(weapon));
-                }
-                else if (WeaponInfos.TryGetValue(slot, out WeaponInfo info) && info.Weapon != weapon)
-                {
-                    info.Dispose();
-                    WeaponInfos[slot] = new WeaponInfo(weapon);
+                    var info = new WeaponInfo(weapon);
+                    WeaponInfos.Add(slot, info);
+                    if (!_inventoryDirty && !GameIdentity.Same(weapon, Player.HandsController?.Item))
+                    {
+                        info.WeaponModified(Player);
+                    }
                 }
             }
         }
@@ -141,12 +187,13 @@ public class SAINEquipmentClass : PlayerComponentBase
     {
         foreach (WeaponInfo Info in WeaponInfos.Values)
         {
-            if (weapon == Info.Weapon)
+            if (GameIdentity.Same(weapon, Info.Weapon))
             {
                 SetCurrentWeaponInfo(Info);
                 return;
             }
         }
+
         CurrentWeaponInfo = null;
     }
 

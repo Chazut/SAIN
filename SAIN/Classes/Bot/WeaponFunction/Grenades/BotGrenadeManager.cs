@@ -7,6 +7,7 @@ namespace SAIN.SAINComponent.Classes.WeaponFunction;
 public class BotGrenadeManager : BotComponentClassBase
 {
     public ThrowWeap MyGrenade { get; set; }
+
     public Vector3? GrenadeDangerPoint
     {
         get { return GrenadeReactionClass.GrenadeDangerPoint; }
@@ -33,6 +34,7 @@ public class BotGrenadeManager : BotComponentClassBase
     public override void ManualUpdate()
     {
         GrenadeThrowDecider.ManualUpdate();
+        GrenadeThrowDecider.ContinueTacticalThrow();
         GrenadeReactionClass.ManualUpdate();
         base.ManualUpdate();
     }

@@ -59,6 +59,7 @@ public static class PowerCalcSettingsExtensions
         {
             return settings.SCAV_POWER;
         }
+
         return 0f;
     }
 
@@ -76,10 +77,12 @@ public static class PowerCalcSettingsExtensions
         {
             result += settings.SUPPRESSOR_POWER;
         }
+
         if (weaponInfo.HasRedDot)
         {
             result += settings.RED_DOT_POWER;
         }
+
         if (weaponInfo.HasOptic)
         {
             result += settings.OPTIC_POWER;
@@ -122,6 +125,7 @@ public static class PowerCalcSettingsExtensions
             default:
                 break;
         }
+
         return result;
     }
 
@@ -135,6 +139,7 @@ public static class PowerCalcSettingsExtensions
         {
             return result;
         }
+
         var equipment = inventory.Equipment;
         if (equipment == null)
         {
@@ -179,6 +184,7 @@ public static class PowerCalcSettingsExtensions
                 {
                     result += settings.HELMET_POWER;
                 }
+
                 _armorComponents.Clear();
             }
         }
@@ -210,6 +216,7 @@ public static class PowerCalcSettingsExtensions
         {
             return null;
         }
+
         return container.ContainedItem;
     }
 
@@ -224,6 +231,7 @@ public static class PowerCalcSettingsExtensions
                 result = armorClass;
             }
         }
+
         return result;
     }
 
@@ -233,6 +241,7 @@ public static class PowerCalcSettingsExtensions
         {
             return settings.ARMOR_CLASS_COEF_REALISM;
         }
+
         return settings.ARMOR_CLASS_COEF;
     }
 }

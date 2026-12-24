@@ -7,6 +7,8 @@ using EFT.Game.Spawning;
 using EFT.InventoryLogic;
 using SAIN.Components.PlayerComponentSpace;
 using SAIN.Helpers;
+using SAIN.SAINComponent.Classes.Tactics;
+using SAIN.SAINComponent.Classes.EnemyClasses;
 using UnityEngine;
 
 namespace SAIN.Components;
@@ -16,6 +18,12 @@ public class GameWorldComponent : MonoBehaviour
     // SPT 5.0: injected IL2CPP type; Il2CppInterop builds the managed side through this constructor.
     public GameWorldComponent(System.IntPtr pointer)
         : base(pointer) { }
+    private readonly RaidCpuCapture _cpuCapture = new();
+
+    public TacticalRaidJournal TacticalJournal { get; } = new();
+    internal DoorReservationGroups DoorBoards { get; } = new();
+    internal Dictionary<string, DoorMedicalReceipt> MedicalReceipts { get; } = new();
+    internal DoorSupportOperation.Positions DoorSupportPositions { get; } = new();
 
     public static bool TryGetPlayerComponent(IPlayer Player, out PlayerComponent PlayerComponent)
     {
@@ -25,6 +33,7 @@ public class GameWorldComponent : MonoBehaviour
             PlayerComponent = null;
             return false;
         }
+
         PlayerSpawnTracker PlayerTracker = Instance?.PlayerTracker;
         if (PlayerTracker == null)
         {
@@ -32,6 +41,7 @@ public class GameWorldComponent : MonoBehaviour
             PlayerComponent = null;
             return false;
         }
+
         PlayerComponent = PlayerTracker.GetPlayerComponent(Player);
         return PlayerComponent != null;
     }
@@ -100,6 +110,7 @@ public class GameWorldComponent : MonoBehaviour
                         PlayersToCheck.RemoveAt(i);
                         continue;
                     }
+
                     Vector3 PlayerPosition = Data.DistanceData.Position;
                     float BulletDistSqr = (PlayerPosition - BulletPosition).sqrMagnitude;
                     if (BulletDistSqr < MaxFlyByDistSqr)
@@ -109,13 +120,58 @@ public class GameWorldComponent : MonoBehaviour
                         continue;
                     }
                 }
+
                 //LastPosition = BulletPosition;
                 yield return null;
             }
         }
     }
 
-    public static GameWorldComponent Instance { get; private set; }
+    public static GameWorldComponent Instance
+    {
+        get { return ActiveRaidOwner<GameWorldComponent>.Current; }
+    }
+
+    internal RaidBotEligibility BotEligibility { get; } = new();
+    internal SAINComponent.Classes.Decision.CombatFearHistory FearHistory { get; } = new();
+
+    private SceneExposure _exposure;
+    private float _exposureRetry;
+
+    internal SceneExposure RequestExposure()
+    {
+        return _exposure ??= new SceneExposure();
+    }
+
+    private void TickExposure(float now)
+    {
+        if (_exposure == null || now < _exposureRetry)
+        {
+            return;
+        }
+
+        if (!SAINPlugin.LoadedPreset.GlobalSettings.General.TacticalEnvironment.LightBasedDetection)
+        {
+            _exposure.EndRaid();
+            _exposure = null;
+            return;
+        }
+
+        try
+        {
+            _exposure.RefreshFixtures(now);
+            _exposure.MeasurePendingAi(now);
+        }
+        catch (Exception ex)
+        {
+            _exposure.Reset();
+            _exposureRetry = now + 30f;
+            Logger.LogWarning("Local lighting unavailable: " + ex.Message);
+        }
+    }
+
+    private bool _disposing;
+
     public GameWorld GameWorld { get; private set; }
     public PlayerSpawnTracker PlayerTracker { get; private set; }
     public BotManagerComponent SAINBotController { get; private set; }
@@ -127,6 +183,8 @@ public class GameWorldComponent : MonoBehaviour
 
     public void WorldTick(float deltaTime)
     {
+        TacticalJournal.UpdateLocation(GameWorld?.LocationId, TacticalJournal.LocalProfile ?? GameWorld?.MainPlayer?.ProfileId);
+        _cpuCapture.Tick(SAINPlugin.LoadedPreset?.GlobalSettings.General.CaptureTacticalCpu == true, TacticalJournal.Raid);
         float currentTime = Time.time;
         ManualUpdate(currentTime, deltaTime);
         SAINBotController.ManualUpdate(currentTime, deltaTime);
@@ -136,6 +194,7 @@ public class GameWorldComponent : MonoBehaviour
     {
         if (_activated)
         {
+            TickExposure(CurrentTime);
             ExtractFinder.ManualUpdate(CurrentTime, DeltaTime);
             Doors.ManualUpdate(CurrentTime, DeltaTime);
             Location.ManualUpdate(CurrentTime, DeltaTime);
@@ -192,7 +251,7 @@ public class GameWorldComponent : MonoBehaviour
     protected static void UpdatePlayerSoundCache(PlayerComponent Player)
     {
         List<SoundEvent> events = Player.AISoundCachedEvents;
-        if (Player.IsActive)
+        if (events.Count != 0 && Player.IsActive)
         {
             foreach (OtherPlayerData OtherPlayerData in Player.OtherPlayersData.DataHashSet)
             {
@@ -224,7 +283,9 @@ public class GameWorldComponent : MonoBehaviour
                 }
             }
         }
+
         events.Clear();
+        Player.SoundController?.DispatchAiMovement();
     }
 
     private void findSpawnPointMarkers()
@@ -244,7 +305,7 @@ public class GameWorldComponent : MonoBehaviour
 #endif
     }
 
-    public IEnumerable<Vector3> GetAllSpawnPointPositionsOnNavMesh()
+    public List<Vector3> GetAllSpawnPointPositionsOnNavMesh()
     {
         if (SpawnPointMarkers == null)
         {
@@ -278,7 +339,7 @@ public class GameWorldComponent : MonoBehaviour
 
     public void Init(GameWorld gameWorld, BotManagerComponent sainBotController)
     {
-        Instance = this;
+        ActiveRaidOwner<GameWorldComponent>.Set(this);
         GameWorld = gameWorld;
         if (GameWorld == null)
         {
@@ -289,13 +350,13 @@ public class GameWorldComponent : MonoBehaviour
             return;
         }
 
+        TacticalJournal.UpdateLocation(gameWorld.LocationId, gameWorld.MainPlayer?.ProfileId);
         SAINBotController = sainBotController;
         PlayerTracker = new PlayerSpawnTracker(this);
         Doors = new DoorHandler(this);
         Location = new LocationClass(this);
         ExtractFinder = this.GetOrAddComponent<Extract.ExtractFinderComponent>();
         JobManager = new JobManager(this);
-        GameWorld.OnDispose += DestroyComponent;
 
         try
         {
@@ -314,33 +375,59 @@ public class GameWorldComponent : MonoBehaviour
 
     public void DestroyComponent()
     {
-        Instance = null;
+        if (_disposing)
+        {
+            return;
+        }
+
+        _disposing = true;
+        if (ReferenceEquals(Instance, this))
+        {
+            SAINComponent.Classes.Tactics.SquadCombatClass.ClearStatic();
+        }
+
+        Interop.GasIntegration.EndRaid(this);
+        ActiveRaidOwner<GameWorldComponent>.Release(this);
+        _exposure?.EndRaid();
+        _exposure = null;
+        BotEligibility.Clear();
         try
         {
-            PlayerTracker?.Dispose();
-            Doors?.Dispose();
-            Location?.Dispose();
-            JobManager?.Dispose();
+            SAINBotController?.Dispose();
         }
         catch (Exception e)
         {
-            Logger.LogError($"Dispose GameWorld Component Class Error: {e}");
+            Logger.LogError($"Dispose GameWorld BotManager Error: {e}");
         }
 
         try
         {
-            ComponentHelpers.DestroyComponent(SAINBotController);
+            DisposePart(() => PlayerTracker?.Dispose());
+            DisposePart(_cpuCapture.Dispose);
+            DisposePart(() => SAIN.SAINComponent.Classes.Decision.CombatEscortIdentities.ClearWorld(this));
+            DisposePart(() => Doors?.Dispose());
+            DisposePart(() => Location?.Dispose());
+            DisposePart(() => JobManager?.Dispose());
         }
-        catch (Exception e)
+        finally
         {
-            Logger.LogError($"Dispose GameWorld SubComponent Error: {e}");
+            DisposePart(TacticalJournal.Dispose);
         }
 
         StopAllCoroutines();
-        Instance = null;
-        GameWorld.OnDispose -= DestroyComponent;
         Destroy(this);
-        //Logger.LogDebug("SAIN GameWorld Destroyed.");
+
+        void DisposePart(Action dispose)
+        {
+            try
+            {
+                dispose();
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError($"Dispose GameWorld Component Error: {ex}");
+            }
+        }
     }
 
     private float _Sounds_PlayerCache_Time;

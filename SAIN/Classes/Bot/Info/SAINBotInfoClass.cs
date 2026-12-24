@@ -53,6 +53,7 @@ public class SAINBotInfoClass : BotComponentClassBase
             {
                 _fileSettings = SAINPresetClass.Instance.BotSettings.GetSAINSettings(Profile.WildSpawnType, Profile.BotDifficulty);
             }
+
             return _fileSettings;
         }
     }
@@ -61,6 +62,7 @@ public class SAINBotInfoClass : BotComponentClassBase
     public BotProfile Profile { get; private set; }
     public BotWeaponInfoClass WeaponInfo { get; private set; }
     public EPersonality Personality { get; private set; }
+
     public PersonalityBehaviorSettings PersonalitySettings
     {
         get { return PersonalitySettingsClass?.Behavior; }
@@ -72,6 +74,7 @@ public class SAINBotInfoClass : BotComponentClassBase
     public float PercentageBeforeExtract { get; set; } = -1f;
     public bool ForceExtract { get; set; } = false;
     public float ForgetEnemyTime { get; private set; }
+
     public float AggressionMultiplier
     {
         get { return Difficulty.AggressionModifier; }
@@ -88,6 +91,7 @@ public class SAINBotInfoClass : BotComponentClassBase
 
     private void ConfigureBot(SAINPresetClass preset)
     {
+        _fileSettings = preset.BotSettings.GetSAINSettings(Profile.WildSpawnType, Profile.BotDifficulty);
         Personality = GetPersonality(out var settings);
         PersonalitySettingsClass = settings;
         Difficulty.UpdateSettings(preset);

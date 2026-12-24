@@ -16,12 +16,15 @@ public static class SettingsCopier
     {
         foreach (FieldInfo targetCategory in target.GetType().GetFields(Flags))
         {
-            if (!TryGetMemberValue(source, targetCategory.Name, out object sourceCategory) || sourceCategory == null)
+            if (!TryGetMemberValue(source, targetCategory.Name, out object? sourceCategory) || sourceCategory == null)
             {
                 continue;
             }
 
-            object targetCategoryObj = targetCategory.GetValue(target);
+            if (targetCategory.GetValue(target) is not { } targetCategoryObj)
+            {
+                continue;
+            }
 
             foreach (FieldInfo targetVar in targetCategory.FieldType.GetFields(Flags))
             {
@@ -29,28 +32,30 @@ public static class SettingsCopier
                 {
                     continue;
                 }
-                if (!TryGetMemberValue(sourceCategory, targetVar.Name, out object value) || value == null)
+
+                if (!TryGetMemberValue(sourceCategory, targetVar.Name, out object? value) || value == null)
                 {
                     // Not present, or an unset nullable on the server: keep SAIN's default.
                     continue;
                 }
+
                 targetVar.SetValue(targetCategoryObj, value);
             }
         }
     }
 
-    private static bool TryGetMemberValue(object obj, string name, out object value)
+    private static bool TryGetMemberValue(object obj, string name, out object? value)
     {
         Type type = obj.GetType();
 
-        FieldInfo field = type.GetField(name, Flags);
+        FieldInfo? field = type.GetField(name, Flags);
         if (field != null)
         {
             value = field.GetValue(obj);
             return true;
         }
 
-        PropertyInfo property = type.GetProperty(name, Flags);
+        PropertyInfo? property = type.GetProperty(name, Flags);
         if (property != null && property.CanRead)
         {
             value = property.GetValue(obj);

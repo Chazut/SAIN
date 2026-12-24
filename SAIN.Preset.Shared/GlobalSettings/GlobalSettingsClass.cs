@@ -24,9 +24,23 @@ public class GlobalSettingsClass : SettingsGroupBase<GlobalSettingsClass>
     private static GlobalSettingsClass _owner;
     private static GlobalSettingsClass _lastConstructed;
 
+    [IgnoreDataMember]
+    public bool CombatTacticsEnabled { get; internal set; } = true;
+
     public GlobalSettingsClass()
+        : this(true) { }
+
+    public static GlobalSettingsClass CreateDetached()
     {
-        _lastConstructed = this;
+        return new(false);
+    }
+
+    internal GlobalSettingsClass(bool makeCurrent)
+    {
+        if (makeCurrent)
+        {
+            _lastConstructed = this;
+        }
     }
 
     public override void Init()

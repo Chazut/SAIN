@@ -1,3 +1,4 @@
+using System.Text.Json;
 using SAIN.Preset.Shared.Models.WS;
 using SAIN.Preset.Shared.Preset;
 using SAINServerMod.Generators;
@@ -6,6 +7,7 @@ using SAINServerMod.Services;
 using SAINServerMod.Utils;
 using SAINServerMod.Ws;
 using SPTarkov.DI.Annotations;
+using SPTarkov.Server.Core.DI;
 
 namespace SAINServerMod.Web.Services;
 
@@ -14,14 +16,120 @@ public sealed record PresetListItem(string Name, string? Description, bool IsCus
 /// <summary>A preset opened for editing, plus whether saving it will create a brand-new custom preset.</summary>
 public sealed record OpenedPreset(SAINPresetBundle Bundle, bool IsNewCustom, string? OriginalName);
 
-[Injectable(InjectionType.Singleton)]
+[Injectable(InjectionType.Singleton, TypePriority = OnLoadOrder.PostLoad + 6)]
 public sealed class SainPresetEditService(
     PresetService presetService,
     PresetGenerationService presetGeneration,
     SAINPresetWebSocketHandler webSocket,
-    SainServerConfigService serverConfig
-)
+    SainServerConfigService serverConfig,
+    ConfigService config
+) : IOnLoad
 {
+    private readonly SemaphoreSlim _selectionGate = new(1, 1);
+
+    public string? ActiveName
+    {
+        get { return serverConfig.Config.ForcedPresetName; }
+    }
+
+    public event Action? ActiveChanged;
+
+    public async Task OnLoadAsync(CancellationToken cancellationToken = default)
+    {
+        var items = ListAll();
+        if (ActiveName != null && items.Any(p => p.Name == ActiveName))
+        {
+            return;
+        }
+
+        var available = items.Where(p => !p.Disabled).ToList();
+        var legacyPath = Path.Combine(config.ModPath, "config", "PlayerPresets.json");
+        string? common = null;
+        if (string.IsNullOrEmpty(ActiveName) && File.Exists(legacyPath))
+        {
+            common = ReadLegacySelection(await File.ReadAllTextAsync(legacyPath, cancellationToken));
+        }
+
+        var selected =
+            available.FirstOrDefault(p => p.Name == common)
+            ?? available.FirstOrDefault(p => !p.IsCustom && p.BaseDifficulty == "hard")
+            ?? available.FirstOrDefault();
+        if (selected != null)
+        {
+            await serverConfig.SaveAsync(selected.Name);
+        }
+    }
+
+    private static string? ReadLegacySelection(string json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return null;
+            }
+
+            string? selection = null;
+            foreach (var player in document.RootElement.EnumerateObject())
+            {
+                if (
+                    player.Value.ValueKind != JsonValueKind.Object
+                    || !player.Value.TryGetProperty("Preset", out var preset)
+                    || preset.ValueKind != JsonValueKind.String
+                )
+                {
+                    continue;
+                }
+
+                var name = preset.GetString();
+                if (string.IsNullOrWhiteSpace(name))
+                {
+                    continue;
+                }
+
+                if (selection != null && selection != name)
+                {
+                    return null;
+                }
+
+                selection = name;
+            }
+
+            return selection;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    public async Task ActivateAsync(string name)
+    {
+        await _selectionGate.WaitAsync();
+        try
+        {
+            if (name == ActiveName)
+            {
+                return;
+            }
+
+            if (!ListAll().Any(p => p.Name == name && !p.Disabled))
+            {
+                throw new InvalidOperationException("This preset is no longer available.");
+            }
+
+            await serverConfig.SaveAsync(name);
+        }
+        finally
+        {
+            _selectionGate.Release();
+        }
+
+        ActiveChanged?.Invoke();
+        await webSocket.BroadcastPresetChanged(string.Empty, EPresetSyncChange.ConfigChanged);
+    }
+
     public IReadOnlyList<PresetListItem> ListAll()
     {
         var items = new List<PresetListItem>();
@@ -86,34 +194,54 @@ public sealed class SainPresetEditService(
         bundle.Info.IsCustom = true;
         bundle.Info.CanEditName = true;
 
-        // If the preset was renamed, drop the old custom file so we don't leave a stale duplicate.
-        if (
-            !string.IsNullOrWhiteSpace(renamedFrom)
-            && !string.Equals(renamedFrom, bundle.Info.Name, StringComparison.Ordinal)
-            && CustomExists(renamedFrom)
-        )
-        {
-            presetService.DeleteCustom(renamedFrom);
-        }
+        var renamed = renamedFrom != null && renamedFrom != bundle.Info.Name && CustomExists(renamedFrom);
+        var sameFile = renamed && presetService.MoveIfSameFile(renamedFrom!, bundle.Info.Name);
 
         var json = SAINJsonUtil.Serialize(bundle);
         await presetService.SaveCustomAsync(bundle.Info.Name, json);
         await webSocket.BroadcastPresetChanged(bundle.Info.Name, EPresetSyncChange.Saved);
+        if (!renamed)
+        {
+            return;
+        }
+
+        if (renamedFrom == ActiveName)
+        {
+            await ActivateAsync(bundle.Info.Name);
+        }
+
+        if (sameFile)
+        {
+            await webSocket.BroadcastPresetChanged(renamedFrom!, EPresetSyncChange.Deleted);
+        }
+        else
+        {
+            await DeleteAsync(renamedFrom!);
+        }
     }
 
-    public async Task<bool> DeleteAsync(string name)
+    public async Task<bool> DeleteAsync(string name, string? exceptSessionId = null)
     {
-        var deleted = presetService.DeleteCustom(name);
-        if (deleted)
+        await _selectionGate.WaitAsync();
+        try
         {
-            // Deleting the last custom re-enables all defaults so players are never left with nothing.
+            if (string.Equals(name, ActiveName, StringComparison.OrdinalIgnoreCase) || !presetService.DeleteCustom(name))
+            {
+                return false;
+            }
+
             if (presetService.ListCustom().Count == 0 && serverConfig.ClearDisabledDefaults())
             {
                 await serverConfig.SaveAsync();
             }
-            await webSocket.BroadcastPresetChanged(name, EPresetSyncChange.Deleted);
         }
-        return deleted;
+        finally
+        {
+            _selectionGate.Release();
+        }
+
+        await webSocket.BroadcastPresetChanged(name, EPresetSyncChange.Deleted, exceptSessionId);
+        return true;
     }
 
     public async Task<string?> DuplicateAsync(string sourceName, string newName)

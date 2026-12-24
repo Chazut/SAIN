@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace SAIN.SAINComponent.Classes.WeaponFunction;
 
-public class AimDownSightsController : BotComponentClassBase
+public partial class AimDownSightsController : BotComponentClassBase
 {
     private const float ADS_UPDATE_COOLDOWN = 0.2f;
 
@@ -19,10 +19,17 @@ public class AimDownSightsController : BotComponentClassBase
 
     public override void ManualUpdate()
     {
+        if (UpdateTravelAim())
+        {
+            base.ManualUpdate();
+            return;
+        }
+
         if (Bot.Mover.Running)
         {
             AimingDownSights = false;
         }
+
         SetADS(AimingDownSights);
         base.ManualUpdate();
     }
@@ -47,6 +54,7 @@ public class AimDownSightsController : BotComponentClassBase
 
         bool wasAiming = AimingDownSights;
         AimingDownSights = ShallAimDownSights(Enemy?.KnownPlaces.LastKnownPosition, Enemy);
+        _nativeTravelWish = AimingDownSights;
         if (AimingDownSights != wasAiming)
         {
             _timeLastCheckedStatus = Time.time;
@@ -64,11 +72,13 @@ public class AimDownSightsController : BotComponentClassBase
         {
             return false; // Don't aim down sights while reloading
         }
+
         EAimDownSightsStatus status = EAimDownSightsStatus.None;
         if (targetPosition != null)
         {
             status = GetADSStatus(targetPosition.Value, enemy);
         }
+
         float timeSinceChangeDecision = Bot.Decision.TimeSinceChangeDecision;
         switch (status)
         {
@@ -124,16 +134,19 @@ public class AimDownSightsController : BotComponentClassBase
         {
             return; // Avoid rapid toggling of ADS
         }
-        if (BotOwner.AimingManager.CurrentAiming is BotAimingData aimingClass)
+
+        if (BotOwner.AimingManager.CurrentAiming?.TryCast<BotAimingData>() is { } aimingClass)
         {
             aimingClass.HardAim = value;
         }
+
         var shootController = BotOwner.WeaponManager.ShootController;
         if (shootController != null && shootController.IsAiming != value)
         {
             shootController.SetAim(value);
             _timeLastADSUpdate = Time.time;
         }
+
         AimingDownSights = value;
     }
 
@@ -148,6 +161,7 @@ public class AimDownSightsController : BotComponentClassBase
         {
             return EAimDownSightsStatus.None;
         }
+
         if (Bot.Player.IsSprintEnabled || Bot.Mover.Running)
         {
             return EAimDownSightsStatus.Sprinting;
@@ -165,10 +179,12 @@ public class AimDownSightsController : BotComponentClassBase
             {
                 return EAimDownSightsStatus.EnemyVisible;
             }
+
             if (enemy.Seen && enemy.TimeSinceSeen < 5)
             {
                 return EAimDownSightsStatus.EnemySeenRecent;
             }
+
             if (enemy.Heard && enemy.TimeSinceHeard < 5)
             {
                 return EAimDownSightsStatus.EnemyHeardRecent;

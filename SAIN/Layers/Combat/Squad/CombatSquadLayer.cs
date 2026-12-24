@@ -17,6 +17,8 @@ internal class CombatSquadLayer(BotOwner botOwner, int priority) : SAINLayer(bot
         LastActionDecision = Bot.Decision.CurrentSquadDecision;
         switch (LastActionDecision)
         {
+            case ESquadDecision.WatchBuildingExit:
+                return new Action(typeof(SiegeWatchAction), "Watch building exit");
             case ESquadDecision.Regroup:
                 return new Action(typeof(RegroupAction), $"{LastActionDecision}");
 
@@ -31,6 +33,7 @@ internal class CombatSquadLayer(BotOwner botOwner, int priority) : SAINLayer(bot
                 {
                     return new Action(typeof(SearchAction), $"{LastActionDecision} : Lead Search Party");
                 }
+
                 return new Action(typeof(FollowSearchParty), $"{LastActionDecision} : Follow Squad Leader");
 
             case ESquadDecision.Help:
@@ -38,6 +41,9 @@ internal class CombatSquadLayer(BotOwner botOwner, int priority) : SAINLayer(bot
 
             case ESquadDecision.PushSuppressedEnemy:
                 return new Action(typeof(RushEnemyAction), $"{LastActionDecision}");
+            case ESquadDecision.HoldPositions:
+            case ESquadDecision.CoverSquadThrow:
+                return new Action(typeof(FreezeAction), $"{LastActionDecision}");
 
             default:
                 return new Action(typeof(RegroupAction), $"DEFAULT!");
@@ -69,6 +75,7 @@ internal class CombatSquadLayer(BotOwner botOwner, int priority) : SAINLayer(bot
                 }
             }
         }
+
         CheckActiveChanged(false);
         return false;
     }
@@ -79,11 +86,13 @@ internal class CombatSquadLayer(BotOwner botOwner, int priority) : SAINLayer(bot
         {
             return true;
         }
+
         BotComponent bot = Bot;
         if (bot != null && bot.BotActive && bot.Decision.CurrentSquadDecision != LastActionDecision)
         {
             return true;
         }
+
         return false;
     }
 

@@ -14,7 +14,17 @@ internal class SeekCoverAction(BotOwner bot) : BotAction(bot, nameof(SeekCoverAc
 {
     public override void Update(CustomLayer.ActionData data)
     {
+        if (Bot.DoorTactic?.TickRecovery(ECombatDecision.Retreat) == true)
+        {
+            return;
+        }
+
         Enemy enemy = Bot.GoalEnemy;
+        if (Bot.Decision.EnemyDecisions.MoveAway(enemy))
+        {
+            return;
+        }
+
         Bot.Cover.UpdateCover(enemy);
 
         if (Bot.Cover.CoverInUse == null)
@@ -41,6 +51,7 @@ internal class SeekCoverAction(BotOwner bot) : BotAction(bot, nameof(SeekCoverAc
                 Bot.Mover.Prone.SetProne(true);
             }
         }
+
         if (!Bot.Player.IsInPronePose)
         {
             Bot.Mover.Pose.SetPoseToCover(enemy);
@@ -50,15 +61,26 @@ internal class SeekCoverAction(BotOwner bot) : BotAction(bot, nameof(SeekCoverAc
     public override void OnSteeringTicked()
     {
         Enemy enemy = Bot.GoalEnemy;
+        if ((BotOwner.WeaponManager.Reload.Reloading || BotOwner.Medecine.Using) && Bot.Cover.SteerCoverWalker(enemy, true))
+        {
+            return;
+        }
+
         if (!Shoot.ShootAnyVisibleEnemies(enemy) && !Bot.Suppression.TrySuppressAnyEnemy(enemy, Bot.EnemyController.KnownEnemies))
         {
             Bot.Aim.LoseAimTarget();
             Bot.Suppression.ResetSuppressing();
+            if (Bot.Cover.SteerCoverWalker(enemy, false))
+            {
+                return;
+            }
         }
+
         if (!Bot.Steering.SteerByPriority(enemy, false))
         {
             Bot.Steering.LookToLastKnownEnemyPosition(enemy);
         }
+
         checkSetLean();
     }
 
@@ -114,6 +136,7 @@ internal class SeekCoverAction(BotOwner bot) : BotAction(bot, nameof(SeekCoverAc
         {
             return;
         }
+
         CurrentLean = newLean;
         Bot.Mover.Lean.FastLean(newLean);
     }
@@ -141,19 +164,23 @@ internal class SeekCoverAction(BotOwner bot) : BotAction(bot, nameof(SeekCoverAc
         {
             return false;
         }
+
         Enemy enemy = Bot.GoalEnemy;
         if (enemy == null || !enemy.Seen)
         {
             return false;
         }
+
         if (enemy.IsVisible && enemy.CanShoot)
         {
             return true;
         }
+
         if (enemy.TimeSinceSeen < 3f)
         {
             return true;
         }
+
         return false;
     }
 
@@ -169,6 +196,9 @@ internal class SeekCoverAction(BotOwner bot) : BotAction(bot, nameof(SeekCoverAc
 
     public override void Stop()
     {
+        Bot.Decision.EnemyDecisions.StopWithdrawalRoute();
+        Bot.Cover.RememberShift(this);
+        Bot.Cover.RememberMedicalCover();
         base.Stop();
         Bot.Mover.DogFight.ResetDogFightStatus();
         Bot.Suppression.ResetSuppressing();
@@ -217,6 +247,7 @@ internal class SeekCoverAction(BotOwner bot) : BotAction(bot, nameof(SeekCoverAc
                 true
             );
         }
+
         point = Bot.Cover.CoverPoint_MovingTo;
         if (point != null)
         {

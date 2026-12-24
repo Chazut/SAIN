@@ -21,12 +21,18 @@ public class GetBotControllerPatch : ModulePatch
     {
         // SPT 5.0: SAIN's world init may not have run yet (its GameWorld hook is inlined; see AddGameWorldPatch).
         AddGameWorldPatch.Poll();
+        if (ModDetection.ProjectFikaLoaded && ModDetection.FikaInterop.IsClient())
+        {
+            return;
+        }
+
         GameWorldComponent gameWorld = GameWorldComponent.Instance;
         if (gameWorld == null)
         {
             Logger.LogError("gameWorld Null");
             return;
         }
+
         gameWorld.Activate(__instance);
     }
 }

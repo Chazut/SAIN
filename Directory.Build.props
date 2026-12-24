@@ -1,7 +1,7 @@
 <Project>
     <PropertyGroup>
         <VersionPrefix>5.0.0</VersionPrefix>
-        <VersionSuffix>alpha.1</VersionSuffix>
+        <VersionSuffix>rc3.spt5</VersionSuffix>
         <!-- SPT 5.0 builds are pre-releases (5.0.0-BLEEDINGEDGEMODS); the server metadata appends "-0" so the range accepts them. -->
         <SptVersion>5.0.0</SptVersion>
 

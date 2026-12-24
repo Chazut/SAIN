@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace SAIN.SAINComponent.Classes;
 
-public class SAINShootData : BotComponentClassBase
+public partial class SAINShootData : BotComponentClassBase
 {
     public Enemy LastShotEnemy { get; private set; }
 
@@ -50,12 +50,14 @@ public class SAINShootData : BotComponentClassBase
             EndShoot();
             return;
         }
+
         if (LastShotEnemy?.EnemyPlayer?.HealthController?.IsAlive != true)
         {
             EndShoot();
             LastShotEnemy = null;
             return;
         }
+
         if (!BotOwner.ShootData.Shooting)
         {
             EndShoot();
@@ -87,12 +89,14 @@ public class SAINShootData : BotComponentClassBase
             UpdateADS(priorityEnemy);
             return priorityEnemy;
         }
+
         Enemy targetEnemy = CheckEnemiesForShootableTargets(Bot.EnemyController.VisibleEnemies);
         if (targetEnemy != null)
         {
             UpdateADS(targetEnemy);
             return targetEnemy;
         }
+
         UpdateADS(priorityEnemy);
         Bot.Aim.LoseAimTarget();
         return null;
@@ -104,6 +108,7 @@ public class SAINShootData : BotComponentClassBase
         {
             return false;
         }
+
         if (
             Bot.Mover.Running
             && (
@@ -114,7 +119,9 @@ public class SAINShootData : BotComponentClassBase
         {
             return false;
         }
-        return GetEnemyToShoot(priorityEnemy) != null;
+
+        var target = GetEnemyToShoot(priorityEnemy);
+        return target != null;
     }
 
     private void UpdateADS(Enemy enemy)
@@ -137,12 +144,22 @@ public class SAINShootData : BotComponentClassBase
 
     private bool AimAndShootAtEnemy(Enemy Enemy, BotComponent bot)
     {
+        if (Enemy?.IsScavMarksman == true && Enemy.UnsuitedForPost())
+        {
+            return false;
+        }
+
+        if (Enemy?.IsVisible == true && Enemy.CanShoot)
+        {
+            bot.AimDownSightsController.GivePriorityToFire();
+        }
+
         if (Enemy == null)
         {
             return false;
         }
 
-        if (Enemy.Player?.HealthController?.IsAlive == false)
+        if (Enemy.EnemyPlayer?.HealthController?.IsAlive == false)
         {
             return false;
         }
@@ -170,21 +187,38 @@ public class SAINShootData : BotComponentClassBase
         }
 
         Vector3? target = GetAimTarget(Enemy);
+        bool preparedOpening = OpeningAimPoint(Enemy, ref target);
         if (target != null && Enemy != null)
         {
             bot.BotLight.HandleLightForEnemy(Enemy);
 
-            if (bot.Aim.AimAtTarget(target.Value, Enemy, out bool AimComplete, bot.BotOwner.AimingManager.CurrentAiming, bot))
+            if (
+                bot.Aim.AimAtContact(
+                    target.Value,
+                    Enemy,
+                    out bool AimComplete,
+                    bot.BotOwner.AimingManager.CurrentAiming,
+                    bot,
+                    preparedOpening
+                )
+            )
             {
                 ShootWhenAimComplete(Enemy, bot, AimComplete);
                 return true;
             }
         }
+
         return false;
     }
 
     private void ShootWhenAimComplete(Enemy Enemy, BotComponent bot, bool AimComplete)
     {
+        OpeningTrigger(Enemy, bot, ref AimComplete);
+        if (AimComplete && (bot.Decision.EnemyDecisions.WithholdShot(Enemy) || bot.ContactMotion?.AirFireHeld() == true))
+        {
+            return;
+        }
+
         if (AimComplete)
         {
             var shootData = bot.BotOwner.ShootData;
@@ -310,6 +344,7 @@ public class SAINShootData : BotComponentClassBase
         {
             return enemy.AimTarget.GetPointToShoot() ?? GetEnemyPartToShoot(enemy.EnemyInfo);
         }
+
         return null;
     }
 
@@ -326,6 +361,7 @@ public class SAINShootData : BotComponentClassBase
                 return enemy.GetPartToShoot();
             }
         }
+
         return null;
     }
 

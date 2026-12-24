@@ -31,51 +31,40 @@ public static class ModDetection
 
     public static class FikaInterop
     {
-        private static Assembly FikaAssembly { get; set; }
-        private static Type FikaBackendUtils { get; set; }
-        private static PropertyInfo IsServerProperty { get; set; }
-        private static PropertyInfo IsClientProperty { get; set; }
+        private static Func<bool> _isServer;
+        private static Func<bool> _isClient;
 
         public static void InitializeInterop()
         {
             foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
             {
-                if (assembly.GetName().Name == "Fika.Core")
+                if (assembly.GetName().Name != "Fika.Core")
                 {
-                    FikaAssembly = assembly;
-                    break;
+                    continue;
                 }
+
+                var type = assembly.GetType("Fika.Core.Main.Utils.FikaBackendUtils");
+                _isServer = ReadFlag(type, "IsServer");
+                _isClient = ReadFlag(type, "IsClient");
+                break;
             }
 
-            if (FikaAssembly == null)
+            if (_isServer == null && _isClient == null)
             {
-                return;
+                Logger.LogWarning("SAIN could not determine Fika authority. Skipping local bot control.");
             }
-
-            FikaBackendUtils = FikaAssembly.GetType("Fika.Core.Main.Utils.FikaBackendUtils");
-            IsServerProperty = FikaBackendUtils.GetProperty("IsServer", BindingFlags.Public | BindingFlags.Static);
-            IsClientProperty = FikaBackendUtils.GetProperty("IsClient", BindingFlags.Public | BindingFlags.Static);
         }
 
-        public static bool IsServer()
+        // Bind once, but read the role in the current raid. Fika may switch between host and client.
+        private static Func<bool> ReadFlag(Type type, string name)
         {
-            if (IsServerProperty == null)
-            {
-                return false;
-            }
-
-            return (bool)IsServerProperty.GetValue(null);
+            var getter = type?.GetProperty(name, BindingFlags.Public | BindingFlags.Static)?.GetGetMethod();
+            return getter?.ReturnType == typeof(bool) ? getter.CreateDelegate<Func<bool>>() : null;
         }
 
-        public static bool IsClient()
-        {
-            if (IsClientProperty == null)
-            {
-                return false;
-            }
+        public static bool IsServer() => _isServer?.Invoke() == true;
 
-            return (bool)IsClientProperty.GetValue(null);
-        }
+        public static bool IsClient() => _isClient?.Invoke() ?? (ProjectFikaLoaded && !IsServer());
     }
 
     public static void CheckPlugins()

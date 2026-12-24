@@ -22,14 +22,21 @@ internal class RushEnemyAction(BotOwner bot) : BotAction(bot, nameof(RushEnemyAc
         _enemy = Bot.GoalEnemy;
         if (_enemy == null)
         {
+            Bot.ContactMotion?.ObserveChaseSight(null);
             Bot.Steering.SteerByPriority(null, true);
         }
         else if (_enemy.InLineOfSight)
         {
+            Bot.ActiveContactMotion()?.ObserveChaseSight(_enemy);
             enemyInSight();
         }
         else
         {
+            if (Bot.ActiveContactMotion()?.Pursue(_enemy) == true)
+            {
+                return;
+            }
+
             checkUpdateMove();
             checkJump();
         }
@@ -50,20 +57,43 @@ internal class RushEnemyAction(BotOwner bot) : BotAction(bot, nameof(RushEnemyAc
     {
         if (!Shoot.ShootAnyVisibleEnemies(_enemy))
         {
+            if (Bot.ContactMotion?.SteerChase() == true)
+            {
+                return;
+            }
+
             Bot.Suppression.TrySuppressAnyEnemy(_enemy, Bot.EnemyController.KnownEnemies);
         }
+
         if (!Bot.Steering.SteerByPriority(_enemy, false))
         {
             Bot.Steering.LookToLastKnownEnemyPosition(_enemy);
         }
     }
 
-    private void checkJump()
+    private bool _jumpedThisRush;
+
+    private void TryRushJump()
     {
-        if (!Bot.Info.FileSettings.Move.JUMP_TOGGLE || !GlobalSettingsClass.Instance.Move.JUMP_TOGGLE)
+        if (_jumpedThisRush && !Bot.Info.PersonalitySettings.Rush.CanBunnyHop)
         {
             return;
         }
+
+        // A blocked attempt should not consume the first jump.
+        if (Bot.ActiveContactMotion() is { } motion ? motion.NativeRushJump() : Bot.Mover.TryJump())
+        {
+            _jumpedThisRush = true;
+        }
+    }
+
+    private void checkJump()
+    {
+        if (!Bot.Info.FileSettings.Move.JUMP_TOGGLE || !TacticalPresetPermissions.Jump)
+        {
+            return;
+        }
+
         if (_shallTryJump && TryJumpTimer < Time.time && Bot.Player.IsSprintEnabled)
         {
             //&& Bot.Enemy.Path.PathDistance > 3f
@@ -72,31 +102,35 @@ internal class RushEnemyAction(BotOwner bot) : BotAction(bot, nameof(RushEnemyAc
             if (cornerCount > 2 && (corners[cornerCount - 2] - Bot.Position).sqrMagnitude < 1f)
             {
                 TryJumpTimer = Time.time + 3f;
-                Bot.Mover.TryJump();
+                TryRushJump();
             }
         }
     }
 
     private void checkJumpEnemyInSight()
     {
-        if (!Bot.Info.FileSettings.Move.JUMP_TOGGLE || !GlobalSettingsClass.Instance.Move.JUMP_TOGGLE)
+        if (!Bot.Info.FileSettings.Move.JUMP_TOGGLE || !TacticalPresetPermissions.Jump)
         {
             return;
         }
+
         if (_shallTryJump)
         {
+            var rush = Bot.Info.PersonalitySettings.Rush;
+            if (!rush.CanBunnyHop)
+            {
+                _shallBunnyHop = false;
+            }
+
             if (_shallBunnyHop)
             {
-                Bot.Mover.TryJump();
+                TryRushJump();
             }
             else if (TryJumpTimer < Time.time && Bot.Player.IsSprintEnabled)
             {
                 TryJumpTimer = Time.time + 3f;
-                if (!_shallBunnyHop && EFTMath.RandomBool(Bot.Info.PersonalitySettings.Rush.BunnyHopChance))
-                {
-                    _shallBunnyHop = true;
-                }
-                Bot.Mover.TryJump();
+                _shallBunnyHop = rush.CanBunnyHop && EFTMath.RandomBool(rush.BunnyHopChance);
+                TryRushJump();
             }
         }
     }
@@ -110,6 +144,7 @@ internal class RushEnemyAction(BotOwner bot) : BotAction(bot, nameof(RushEnemyAc
                 _updateMoveTime = Time.time + 2f;
                 return;
             }
+
             _updateMoveTime = Time.time + 0.1f;
         }
     }
@@ -134,10 +169,12 @@ internal class RushEnemyAction(BotOwner bot) : BotAction(bot, nameof(RushEnemyAc
         {
             return true;
         }
+
         if (sprintController.Moving && (_lastMovePos - lastKnown.Value).sqrMagnitude < CHANGE_MOVE_THRESHOLD)
         {
             return true;
         }
+
         _lastMovePos = lastKnown.Value;
         if (
             pathDistance > BotOwner.Settings.FileSettings.Move.RUN_TO_COVER_MIN
@@ -146,14 +183,17 @@ internal class RushEnemyAction(BotOwner bot) : BotAction(bot, nameof(RushEnemyAc
         {
             return true;
         }
+
         if (sprintController.Running)
         {
             return true;
         }
+
         if (Bot.Mover.WalkToPointByWay(enemy.Path.PathToEnemy))
         {
             return true;
         }
+
         return false;
     }
 
@@ -169,6 +209,7 @@ internal class RushEnemyAction(BotOwner bot) : BotAction(bot, nameof(RushEnemyAc
             && EFTMath.RandomBool(Bot.Info.PersonalitySettings.Rush.JumpCornerChance);
 
         _shallBunnyHop = false;
+        _jumpedThisRush = false;
     }
 
     private Enemy _enemy;

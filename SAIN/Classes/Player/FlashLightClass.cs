@@ -80,7 +80,7 @@ public class FlashLightClass(PlayerComponent component) : PlayerComponentBase(co
         }
 
         // Get the firearmsController for the player, this will be their IsCurrentEnemy weapon
-        Player.FirearmController firearmController = player.HandsController as Player.FirearmController;
+        Player.FirearmController firearmController = GameIdentity.Cast<Player.FirearmController>(player.HandsController);
         if (firearmController == null)
         {
 #if DEBUG
@@ -131,6 +131,7 @@ public class FlashLightClass(PlayerComponent component) : PlayerComponentBase(co
 #endif
                         ActiveModes |= DeviceMode.WhiteLight;
                     }
+
                     if (!Laser && name.StartsWith("vis_0", StringComparison.OrdinalIgnoreCase))
                     {
 #if DEBUG
@@ -141,6 +142,7 @@ public class FlashLightClass(PlayerComponent component) : PlayerComponentBase(co
 #endif
                         ActiveModes |= DeviceMode.VisibleLaser;
                     }
+
                     if (!IRLight && name.StartsWith("il_0", StringComparison.OrdinalIgnoreCase))
                     {
 #if DEBUG
@@ -151,6 +153,7 @@ public class FlashLightClass(PlayerComponent component) : PlayerComponentBase(co
 #endif
                         ActiveModes |= DeviceMode.IRLight;
                     }
+
                     if (!IRLaser && name.StartsWith("ir_0", StringComparison.OrdinalIgnoreCase))
                     {
 #if DEBUG

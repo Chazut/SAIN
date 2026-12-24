@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.IO;
+using System.Net;
 using System.Net.WebSockets;
 using System.Text;
 using System.Threading;
@@ -33,6 +34,7 @@ public sealed class PresetSyncWebSocket
         {
             return;
         }
+
         _startAttempted = true;
         try
         {
@@ -89,6 +91,13 @@ public sealed class PresetSyncWebSocket
                 socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(15);
                 try
                 {
+                    if (!string.IsNullOrEmpty(RequestHandler.SessionId))
+                    {
+                        // Use the same cookie as SPT's HTTP client so a save is not echoed to its sender.
+                        socket.Options.Cookies = new CookieContainer();
+                        socket.Options.Cookies.Add(_uri, new Cookie("PHPSESSID", RequestHandler.SessionId, "/sain/websocket/"));
+                    }
+
                     await socket.ConnectAsync(_uri, token).ConfigureAwait(false);
                     _resyncRequested = true;
                     Logger.LogInfo("[SAIN] Preset sync socket connected; resyncing custom presets.");
@@ -159,6 +168,7 @@ public sealed class PresetSyncWebSocket
             {
                 return;
             }
+
             _pending.Enqueue(message);
         }
         catch (Exception ex)
@@ -175,6 +185,8 @@ public sealed class PresetSyncWebSocket
             try
             {
                 PresetSync.ResyncCustomPresets();
+                PresetSync.ApplyRemoteConfigChange();
+                PresetSync.RefreshTactics();
             }
             catch (Exception ex)
             {
@@ -189,7 +201,11 @@ public sealed class PresetSyncWebSocket
         {
             try
             {
-                if (message.Change == EPresetSyncChange.ConfigChanged)
+                if (message.Change == EPresetSyncChange.TacticsChanged)
+                {
+                    PresetSync.RefreshTactics();
+                }
+                else if (message.Change == EPresetSyncChange.ConfigChanged)
                 {
                     PresetSync.ApplyRemoteConfigChange();
                 }

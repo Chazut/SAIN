@@ -33,6 +33,7 @@ public class BotWeightManagement : BotComponentClassBase
             TickRequirement = ESAINTickState.OnlyBotActive;
             TickInterval = 1f;
         }
+
         base.Init();
     }
 
@@ -75,7 +76,6 @@ public class BotWeightManagement : BotComponentClassBase
     private float GetBotTotalWeight()
     {
         float result = InventoryEquipment.GetTotalWeight(_slots);
-        _slots.Clear();
         // Logger.LogWarning(result);
         return result;
     }

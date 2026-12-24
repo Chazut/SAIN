@@ -10,7 +10,52 @@ public static class EnemyGainSightClass
 {
     public static float GetGainSightModifier(Enemy enemy)
     {
-        return CalcModifier(enemy) * CalcRepeatSeenCoef(enemy.KnownPlaces);
+        float modifier = CalcModifier(enemy);
+        var world = GameWorldComponent.Instance;
+        if (
+            world != null
+            && modifier > 0f
+            && !float.IsInfinity(modifier)
+            && enemy.EnemyPlayer != null
+            && SAINPlugin.LoadedPreset.GlobalSettings.General.TacticalEnvironment.LightBasedDetection
+            && TacticalRoleScope.Supports(enemy.Bot, enemy.EnemyPlayer)
+            && TacticalIntegration.Allows(enemy.Bot)
+        )
+        {
+            float now = Time.time;
+            var reason = ExposureResponse.Check(
+                now,
+                enemy.RealDistance,
+                enemy.IsVisible,
+                enemy.Seen,
+                enemy.Vision.TimeLastSeen,
+                enemy.EnemyInfo.LastGetHitTime,
+                enemy.EnemyInfo.LastDoHitTime,
+                enemy.Bot.BotOwner.NightVision?.UsingNow == true,
+                enemy.EnemyPlayerComponent?.Flashlight?.WhiteLight == true
+            );
+            float local = -1f;
+            float factor = 1f;
+            if (reason == ExposureReason.Sample)
+            {
+                var exposure = world.RequestExposure();
+                local = exposure.Read(enemy.EnemyPlayer, enemy.EnemyTransform.EyePosition, now, enemy.IsAI);
+                factor = ExposureResponse.Multiplier(local, enemy.RealDistance);
+                enemy.Bot.OnLocalExposure(enemy.EnemyProfileId, enemy.IsAI, local, factor);
+                float adjusted = modifier * factor;
+                if (!float.IsInfinity(adjusted))
+                {
+                    modifier = adjusted;
+                }
+
+                reason =
+                    local < 0f ? ExposureReason.Unknown
+                    : factor > 1f ? ExposureReason.Shadow
+                    : ExposureReason.Bright;
+            }
+        }
+
+        return modifier * CalcRepeatSeenCoef(enemy.KnownPlaces);
     }
 
     private const float UNDER_FIRE_FROM_ME_COEF = 0.5f;
@@ -99,10 +144,12 @@ public static class EnemyGainSightClass
         {
             return 1f;
         }
+
         if (Enemy.Bot.HasEnemy)
         {
             return UNKNOWN_ENEMY_HAS_ENEMY_COEF;
         }
+
         return 1f;
     }
 
@@ -175,7 +222,26 @@ public static class EnemyGainSightClass
         //        "");
         //}
 
-        return result;
+        var close = Settings.CloseDetection;
+        if (
+            close?.Enabled == true
+            && close.ReductionPercent > 0f
+            && enemy.RealDistance < close.StartDistance
+            && enemy.EnemyPlayer?.HealthController?.IsAlive == true
+            && TacticalRoleScope.Supports(enemy.Bot, enemy.EnemyPlayer)
+            && TacticalIntegration.Allows(enemy.Bot)
+            && TacticalIntegration.IsAwakeTarget(enemy.EnemyProfileId)
+        )
+        {
+            result = TacticalPerception.SightModifier(close, result, enemy.RealDistance, thirdPartyMod, unknownMod);
+        }
+
+        return InitialSight.AdjustDelay(
+            result,
+            enemy.Bot.Info.Profile.IsPMC,
+            enemy.Seen,
+            underFire || flareEnabled || enemy.EnemyKnown || enemy.Heard || enemy.KnownPlaces.LastKnownPlace != null
+        );
     }
 
     private static float PoseModifier(Enemy enemy)
@@ -184,6 +250,7 @@ public static class EnemyGainSightClass
         {
             return 1f;
         }
+
         float result = 1f;
         if (enemy.EnemyPlayer.IsInPronePose)
         {
@@ -193,6 +260,7 @@ public static class EnemyGainSightClass
         {
             result *= DUCK_VISION_SPEED_COEF;
         }
+
         return result;
     }
 
@@ -210,6 +278,7 @@ public static class EnemyGainSightClass
                 SeenSpeedCheck.Vision
             );
         }
+
         EnemyPlace lastHeard = places.LastHeardPlace;
         if (lastHeard != null)
         {
@@ -221,6 +290,7 @@ public static class EnemyGainSightClass
                 SeenSpeedCheck.Audio
             );
         }
+
         return result;
     }
 
@@ -237,6 +307,7 @@ public static class EnemyGainSightClass
         {
             return minSpeedCoef;
         }
+
         if (distance >= maxDist)
         {
             return 1f;
@@ -277,6 +348,13 @@ public static class EnemyGainSightClass
         float maxDist = usingNVGS ? TIME_MAX_DIST_CLAMP_NVGS : TIME_MAX_DIST_CLAMP;
         float minDist = usingNVGS ? TIME_MIN_DIST_CLAMP_NVGS : TIME_MIN_DIST_CLAMP;
 
+        float enemyVelocity = Enemy.Vision.EnemyVelocity;
+        bool moving = enemyVelocity > 0.1f;
+        if (!moving)
+        {
+            max += 1f;
+        }
+
         if (enemyDist >= maxDist)
         {
             return max;
@@ -285,13 +363,6 @@ public static class EnemyGainSightClass
         if (enemyDist < minDist)
         {
             return min;
-        }
-
-        float enemyVelocity = Enemy.Vision.EnemyVelocity;
-        bool moving = enemyVelocity > 0.1f;
-        if (!moving)
-        {
-            max += 1f;
         }
 
         float num = maxDist - minDist;
@@ -309,11 +380,13 @@ public static class EnemyGainSightClass
             modifier = ENEMYLIGHT_WHITELIGHT_MOD;
             return true;
         }
+
         if (flashlight.Laser)
         {
             modifier = ENEMYLIGHT_LASER_MOD;
             return true;
         }
+
         bool usingNVGS = Enemy.BotOwner.NightVision.UsingNow;
         if (usingNVGS)
         {
@@ -322,12 +395,14 @@ public static class EnemyGainSightClass
                 modifier = ENEMYLIGHT_NVGS_IR_LASER_MOD;
                 return true;
             }
+
             if (flashlight.IRLight)
             {
                 modifier = ENEMYLIGHT_NVGS_IR_LIGHT_MOD;
                 return true;
             }
         }
+
         modifier = 1f;
         return false;
     }
@@ -340,10 +415,12 @@ public static class EnemyGainSightClass
         {
             return true;
         }
+
         if (usingNVGS && Bot.PlayerComponent.Flashlight.IRLight && enemyDist <= settings.VISIBLE_DISNACE_WITH_IR_LIGHT)
         {
             return true;
         }
+
         return false;
     }
 
@@ -394,6 +471,7 @@ public static class EnemyGainSightClass
         {
             return 1f;
         }
+
         return BotManagerComponent.Instance.WeatherVision.GainSightModifier;
     }
 
@@ -403,6 +481,7 @@ public static class EnemyGainSightClass
         {
             return 1f;
         }
+
         return BotManagerComponent.Instance.TimeVision.TimeGainSightModifier;
     }
 
@@ -419,14 +498,17 @@ public static class EnemyGainSightClass
         {
             return 1f;
         }
+
         if (Enemy.IsAI)
         {
             return 1f;
         }
+
         if (Enemy.RealDistance < PARTS_VISIBLE_MIN_DIST)
         {
             return 1f;
         }
+
         float max = PARTS_VISIBLE_MAX_COEF;
         float min = PARTS_VISIBLE_MIN_COEF;
 
@@ -435,6 +517,7 @@ public static class EnemyGainSightClass
         {
             return max;
         }
+
         if (visibleCount >= PARTS_VISIBLE_MAX_PARTS)
         {
             return min;
@@ -444,6 +527,7 @@ public static class EnemyGainSightClass
         {
             return min;
         }
+
         float result = Mathf.Lerp(max, min, partRatio);
         return result;
     }
@@ -461,6 +545,7 @@ public static class EnemyGainSightClass
                 visibleCount++;
             }
         }
+
         return (float)visibleCount / (float)partCount;
     }
 
@@ -470,6 +555,7 @@ public static class EnemyGainSightClass
         {
             return 1f;
         }
+
         return Mathf.Lerp(1, Settings.Movement.MOVEMENT_VISION_MULTIPLIER, Enemy.Vision.EnemyVelocity);
     }
 
@@ -484,6 +570,7 @@ public static class EnemyGainSightClass
                 return true;
             }
         }
+
         return false;
     }
 
@@ -493,6 +580,7 @@ public static class EnemyGainSightClass
         {
             return 1f;
         }
+
         if (IsLastKnownAtSameElev(Enemy))
         {
             return 1f;
@@ -530,19 +618,23 @@ public static class EnemyGainSightClass
         {
             return 1f;
         }
+
         if (Enemy.IsCurrentEnemy)
         {
             return 1f;
         }
+
         if (Enemy.EnemyKnown && Enemy.KnownPlaces.EnemyDistanceFromLastKnown > THIRDPARTY_VISION_MAX_DIST_LASTKNOWN)
         {
             return 1f;
         }
+
         Enemy activeEnemy = Enemy.Bot.GoalEnemy;
         if (activeEnemy == null)
         {
             return 1f;
         }
+
         Vector3? activeEnemyLastKnown = activeEnemy.LastKnownPosition;
         if (activeEnemyLastKnown == null)
         {
@@ -561,6 +653,7 @@ public static class EnemyGainSightClass
         {
             return 1f;
         }
+
         float maxAngle = Enemy.Vision.Angles.MaxVisionAngle;
         if (angle >= maxAngle)
         {
@@ -581,34 +674,41 @@ public static class EnemyGainSightClass
         {
             return 1f;
         }
+
         float angle = Enemy.Vision.Angles.AngleToEnemyHorizontal;
         if (angle < PERIPHERAL_VISION_SPEED_DIRECT_FRONT_ANGLE)
         {
             return PERIPHERAL_VISION_SPEED_DIRECT_FRONT_MOD;
         }
+
         if (angle < PERIPHERAL_VISION_SPEED_CLOSE_FRONT_ANGLE)
         {
             return PERIPHERAL_VISION_SPEED_CLOSE_FRONT_MOD;
         }
+
         if (Enemy.RealDistance < PERIPHERAL_VISION_SPEED_ENEMY_VERYCLOSE_DIST)
         {
             return PERIPHERAL_VISION_SPEED_ENEMY_VERYCLOSE_MOD;
         }
+
         if (Enemy.RealDistance < PERIPHERAL_VISION_SPEED_ENEMY_CLOSE_DIST)
         {
             return PERIPHERAL_VISION_SPEED_ENEMY_CLOSE_MOD;
         }
+
         float minAngle = PERIPHERAL_VISION_START_ANGLE;
         if (angle < minAngle)
         {
             return 1f;
         }
+
         float maxAngle = Enemy.Vision.Angles.MaxVisionAngle;
         float maxRatio = PERIPHERAL_VISION_MAX_REDUCTION_COEF;
         if (angle > maxAngle)
         {
             return maxRatio;
         }
+
         float angleDiff = maxAngle - minAngle;
         float enemyAngleDiff = angle - minAngle;
         float ratio = enemyAngleDiff / angleDiff;

@@ -47,12 +47,36 @@ public class SquadDecisionClass : BotBase
     {
         Decision = ESquadDecision.None;
         Enemy myEnemy = Bot.GoalEnemy;
+        if (Squad.SquadInfo.CoordinatedThrow.ShouldHold(Bot))
+        {
+            Decision = ESquadDecision.CoverSquadThrow;
+            return true;
+        }
+
+        // A safe, ongoing pass takes precedence over a new offensive order on that contact.
+        // Return to the personal decision path so it still handles danger, expiry and release.
+        if (Bot.Decision.CurrentCombatDecision == ECombatDecision.Freeze && Bot.Decision.EnemyDecisions.WithholdShot(enemy))
+        {
+            return false;
+        }
+
+        if (Squad.SquadInfo.ObservedAssault.TryDecision(Bot, myEnemy, out Decision))
+        {
+            return true;
+        }
+
+        if (Squad.SquadInfo.Siege.TryHold(Bot))
+        {
+            Decision = ESquadDecision.WatchBuildingExit;
+            return true;
+        }
 
         if (shallPushSuppressedEnemy(myEnemy))
         {
             Decision = ESquadDecision.PushSuppressedEnemy;
             return true;
         }
+
         if (myEnemy != null)
         {
             if (myEnemy.IsVisible || myEnemy.TimeSinceSeen < SquadDecision_MyEnemySeenRecentTime)
@@ -60,6 +84,7 @@ public class SquadDecisionClass : BotBase
                 return false;
             }
         }
+
         if (Bot.Squad.LeaderComponent != null && shallGroupSearch())
         {
             Decision = ESquadDecision.GroupSearch;
@@ -72,10 +97,12 @@ public class SquadDecisionClass : BotBase
             {
                 continue;
             }
+
             if (!HasRadioComms && (Bot.Transform.Position - member.Transform.Position).sqrMagnitude > SquaDecision_RadioCom_MaxDistSq)
             {
                 continue;
             }
+
             if (myEnemy != null && member.HasEnemy)
             {
                 if (myEnemy.EnemyPlayer == member.GoalEnemy.EnemyPlayer)
@@ -85,6 +112,7 @@ public class SquadDecisionClass : BotBase
                         Decision = ESquadDecision.Suppress;
                         return true;
                     }
+
                     if (shallHelp(member))
                     {
                         Decision = ESquadDecision.Help;
@@ -101,12 +129,38 @@ public class SquadDecisionClass : BotBase
     private static readonly float PushSuppressedEnemyMaxPathDistanceSprint = 100f;
     private static readonly float PushSuppressedEnemyLowAmmoRatio = 0.5f;
 
+    private readonly SquadAssaultWillingness _assault = new();
+    private readonly SquadAssaultWillingness _squadRole = new();
+
+    internal bool ChooseSquadRole(string target, float now, double chance, double caution)
+    {
+        return _squadRole.Accept(target, now, chance, caution, _rollAssault, BotOwner.BotsGroup);
+    }
+
+    private static readonly System.Func<double> _rollAssault = () => Random.value;
+
+    private bool CommitAssault(Enemy enemy)
+    {
+        if (Bot.Decision.CurrentSquadDecision == ESquadDecision.PushSuppressedEnemy && ReferenceEquals(_committedAssaultTarget, enemy))
+        {
+            return true;
+        }
+
+        double caution = Bot.Decision.EnemyDecisions.AssaultCaution(enemy);
+        bool accept = _assault.Accept(enemy.EnemyProfileId, Time.time, 1, caution, _rollAssault);
+        _committedAssaultTarget = accept ? enemy : null;
+        return accept;
+    }
+
+    private Enemy _committedAssaultTarget;
+
     private bool shallPushSuppressedEnemy(Enemy enemy)
     {
         if (
             enemy != null
             && !Bot.Decision.SelfActionDecisions.LowOnAmmo(PushSuppressedEnemyLowAmmoRatio)
             && Bot.Info.PersonalitySettings.Rush.CanRushEnemyReloadHeal
+            && !Bot.Decision.SelfActionDecisions.WantsFirstAid
         )
         {
             bool inRange = false;
@@ -127,22 +181,15 @@ public class SquadDecisionClass : BotBase
                 && suppressingMember != Bot
             )
             {
-                var enemyStatus = enemy.Status;
-                if (enemy.Status.VulnerableAction != EEnemyAction.None)
-                {
-                    return true;
-                }
-                ETagStatus enemyHealth = enemy.EnemyPlayer.HealthStatus;
-                if (enemyHealth == ETagStatus.Dying || enemyHealth == ETagStatus.BadlyInjured)
-                {
-                    return true;
-                }
-                else if (enemy.EnemyPlayer.IsInPronePose)
-                {
-                    return true;
-                }
+                var health = enemy.EnemyPlayer.HealthStatus;
+                bool opportunity =
+                    enemy.Status.VulnerableAction != EEnemyAction.None
+                    || health is ETagStatus.Dying or ETagStatus.BadlyInjured
+                    || enemy.EnemyPlayer.IsInPronePose;
+                return opportunity && CommitAssault(enemy);
             }
         }
+
         return false;
     }
 
@@ -160,10 +207,12 @@ public class SquadDecisionClass : BotBase
         {
             return false;
         }
+
         if (Bot.GoalEnemy?.IsVisible == true)
         {
             return false;
         }
+
         if (member.Decision.CurrentCombatDecision != ECombatDecision.Retreat)
         {
             return false;
@@ -176,6 +225,7 @@ public class SquadDecisionClass : BotBase
         {
             return memberDistance <= SquadDecision_SuppressFriendlyDistEnd && ammo >= 0.1f;
         }
+
         return memberDistance <= SquadDecision_SuppressFriendlyDistStart && ammo >= 0.5f;
     }
 
@@ -188,14 +238,25 @@ public class SquadDecisionClass : BotBase
         {
             return true;
         }
+
         return false;
     }
 
     private bool shallGroupSearch()
     {
-        if (Bot.Info.Profile.IsBoss && Bot.Info.Profile.WildSpawnType != WildSpawnType.bossKnight)
+        if (!Bot.Decision.IsSearching && Bot.Decision.SelfActionDecisions.WantsFirstAid)
         {
-            //return false;
+            return false;
+        }
+
+        if (TacticalRoleScope.OwnsNativeCorrections(Bot))
+        {
+            var leader = Bot.Squad.SquadInfo?.LeaderComponent;
+            return leader != null
+                && leader != Bot
+                && Bot.GoalEnemy != null
+                && leader.Decision.CurrentCombatDecision == ECombatDecision.Search
+                && doesMemberShareEnemy(leader);
         }
 
         foreach (var member in Bot.Squad.Members.Values)
@@ -205,6 +266,7 @@ public class SquadDecisionClass : BotBase
                 return true;
             }
         }
+
         return false;
     }
 
@@ -232,7 +294,8 @@ public class SquadDecisionClass : BotBase
             return distance < SquadDecision_EndHelpFriendDist
                 && member.GoalEnemy.TimeSinceSeen < SquadDecision_EndHelp_FriendsEnemySeenRecentTime;
         }
-        return distance < SquadDecision_StartHelpFriendDist && visible;
+
+        return distance < SquadDecision_StartHelpFriendDist && visible && !Bot.Decision.SelfActionDecisions.WantsFirstAid;
     }
 
     float SquadDecision_Regroup_NoEnemy_StartDist = 125f;
@@ -259,6 +322,7 @@ public class SquadDecisionClass : BotBase
             {
                 return false;
             }
+
             maxDist = SquadDecision_Regroup_Enemy_StartDist;
             minDist = SquadDecision_Regroup_Enemy_EndDistance;
         }
@@ -283,6 +347,7 @@ public class SquadDecisionClass : BotBase
                     }
                 }
             }
+
             if (Bot.Decision.CurrentSquadDecision == ESquadDecision.Regroup)
             {
                 return leadDistance > minDist;
@@ -292,6 +357,7 @@ public class SquadDecisionClass : BotBase
                 return leadDistance > maxDist;
             }
         }
+
         return false;
     }
 }

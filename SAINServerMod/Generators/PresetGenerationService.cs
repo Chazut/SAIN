@@ -239,6 +239,7 @@ public sealed class PresetGenerationService(
                 return preset.BotSettings;
             }
         }
+
         return Presets.FirstOrDefault()?.BotSettings;
     }
 }

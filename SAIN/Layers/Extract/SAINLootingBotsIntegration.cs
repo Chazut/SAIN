@@ -30,7 +30,10 @@ public class SAINLootingBotsIntegration
             return;
         }
 
-        Logger.LogInfo($"[{BotOwner.name}] Is Moving to Extract because because they are Full on loot. Net Loot Value: {NetLootValue}");
+        if (Logger.InfoEnabled)
+        {
+            Logger.LogInfo($"[{BotOwner.name}] Is Moving to Extract because because they are Full on loot. Net Loot Value: {NetLootValue}");
+        }
         FullOnLoot = true;
     }
 
@@ -40,6 +43,7 @@ public class SAINLootingBotsIntegration
         {
             return true;
         }
+
         return FullInventory && NetLootValue >= GetMinNetLootValue();
     }
 
@@ -49,10 +53,12 @@ public class SAINLootingBotsIntegration
         {
             return MinLootValPMC * randomizationFactor;
         }
+
         if (SAIN.Info.Profile.IsScav)
         {
             return MinLootValSCAV * randomizationFactor;
         }
+
         return MinLootValOther * randomizationFactor;
     }
 
@@ -66,6 +72,7 @@ public class SAINLootingBotsIntegration
             {
                 //Logger.LogWarning(NetLootValue);
             }
+
             FullInventory = LootingBots.LootingBotsInterop.CheckIfInventoryFull(BotOwner);
         }
     }
@@ -83,8 +90,21 @@ public class SAINLootingBotsIntegration
     private float UpdateInfoTimer;
 
     private float randomizationFactor;
-    private float MinLootValPMC => SAINPlugin.LoadedPreset.GlobalSettings.General.LootingBots.MinLootValPMC;
-    private float MinLootValSCAV => SAINPlugin.LoadedPreset.GlobalSettings.General.LootingBots.MinLootValSCAV;
-    private float MinLootValOther => SAINPlugin.LoadedPreset.GlobalSettings.General.LootingBots.MinLootValOther;
-    private float MinLootValException => SAINPlugin.LoadedPreset.GlobalSettings.General.LootingBots.MinLootValException;
+
+    private float MinLootValPMC
+    {
+        get { return SAINPlugin.LoadedPreset.GlobalSettings.General.LootingBots.MinLootValPMC; }
+    }
+    private float MinLootValSCAV
+    {
+        get { return SAINPlugin.LoadedPreset.GlobalSettings.General.LootingBots.MinLootValSCAV; }
+    }
+    private float MinLootValOther
+    {
+        get { return SAINPlugin.LoadedPreset.GlobalSettings.General.LootingBots.MinLootValOther; }
+    }
+    private float MinLootValException
+    {
+        get { return SAINPlugin.LoadedPreset.GlobalSettings.General.LootingBots.MinLootValException; }
+    }
 }

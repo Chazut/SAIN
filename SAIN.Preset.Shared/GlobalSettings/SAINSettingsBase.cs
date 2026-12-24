@@ -1,12 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.Serialization;
+using System.Text.Json.Serialization;
 using SAIN.Preset.Shared.Attributes;
 
 namespace SAIN.Preset.Shared.GlobalSettings;
 
-public abstract class SAINSettingsBase<T> : ISAINSettings
+public abstract class SAINSettingsBase<T> : ISAINSettings, IJsonOnDeserialized
 {
+    // System.Text.Json ignores the legacy [OnDeserialized] hooks that validate imported settings.
+    void IJsonOnDeserialized.OnDeserialized() => Update();
+
     public virtual void Update() { }
 
     public object GetDefaults()

@@ -17,14 +17,17 @@ public struct DoorDataStruct(NavMeshDoorLink link)
         {
             return false;
         }
+
         if (time - LastOpenTime < DOOR_OPEN_INTERVAL)
         {
             return false;
         }
+
         if (time - LastCloseTime < DOOR_CLOSE_INTERVAL)
         {
             return false;
         }
+
         return true;
     }
 
@@ -58,8 +61,13 @@ public struct DoorDataStruct(NavMeshDoorLink link)
 
     public void ManualUpdate(Vector3 botPosition)
     {
-        Direction = Link.MidClose - botPosition;
-        //Direction = CenterPoint - from;
+        ManualUpdate(botPosition, useTransitRange: false);
+    }
+
+    internal void ManualUpdate(Vector3 botPosition, bool useTransitRange)
+    {
+        var midpoint = useTransitRange && Door.DoorState == EDoorState.Shut ? Link.MidOpen : Link.MidClose;
+        Direction = midpoint - botPosition;
         DirectionNormal = Direction.normalized;
         CurrentSqrMagnitude = Direction.sqrMagnitude;
     }

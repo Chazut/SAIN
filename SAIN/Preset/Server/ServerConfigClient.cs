@@ -1,13 +1,17 @@
+#nullable enable
 using System;
 using SPTushonka.Common.Http;
 using SAIN.Helpers;
+using SAIN.Preset.Shared.Tactics;
 
 namespace SAIN.Preset.Server;
 
 public static class ServerConfigClient
 {
-    public static string ForcedPresetName { get; private set; }
+    public static string? ForcedPresetName { get; private set; }
     public static bool EditingAllowed { get; private set; } = true;
+    public static TacticalProfile? Tactics { get; private set; }
+    public static bool HumanOpponentsOnly { get; private set; }
 
     public static bool ForcedActive
     {
@@ -33,8 +37,15 @@ public static class ServerConfigClient
             var config = SAINJson.Deserialize<ClientConfig>(json);
             if (config != null)
             {
+                if (config.Tactics != null)
+                {
+                    TacticalCatalog.Validate(config.Tactics);
+                }
+
                 ForcedPresetName = config.ForcedPresetName;
                 EditingAllowed = config.EditingAllowed;
+                Tactics = config.Tactics;
+                HumanOpponentsOnly = config.HumanOpponentsOnly;
                 Logger.LogInfo($"[SAIN] Server config: forced='{ForcedPresetName}', editingAllowed={EditingAllowed}");
             }
         }
@@ -46,7 +57,9 @@ public static class ServerConfigClient
 
     private sealed class ClientConfig
     {
-        public string ForcedPresetName;
-        public bool EditingAllowed = true;
+        public string? ForcedPresetName { get; set; }
+        public bool EditingAllowed { get; set; } = true;
+        public TacticalProfile? Tactics { get; set; }
+        public bool HumanOpponentsOnly { get; set; }
     }
 }

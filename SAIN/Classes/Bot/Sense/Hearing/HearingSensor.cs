@@ -2,7 +2,9 @@
 using SAIN.Components;
 using SAIN.Components.PlayerComponentSpace;
 using SAIN.Helpers;
+using SAIN.Preset.Shared.Enums;
 using SAIN.SAINComponent;
+using SAIN.SAINComponent.Classes;
 using SAIN.SAINComponent.Classes.EnemyClasses;
 using UnityEngine;
 
@@ -51,13 +53,25 @@ public class HearingSensor : BotComponentClassBase
 
     public void ReactToBulletFlyBy(AISoundData sound, float FlyByDistance)
     {
+        ReactToBulletFlyBy(sound, FlyByDistance, Time.time);
+    }
+
+    internal void ReactToBulletFlyBy(AISoundData sound, float FlyByDistance, float shotTime)
+    {
         bool underFire = FlyByDistance <= SAINPlugin.LoadedPreset.GlobalSettings.Mind.MaxUnderFireDistance;
         if (HearingInput.IsIgnoringSounds(underFire))
         {
             return;
         }
 
-        Vector3 EstimatedPosition = HearingDispersion.CalcRandomizedPosition(sound, 1f);
+        // A flyby can precede the audible event. Match the source and emission time,
+        // not an unrelated shot heard earlier in the encounter.
+        float factor = HearingTiming.FlyByFactor(
+            sound.Enemy.Hearing.LastAudibleShotAt,
+            shotTime,
+            GlobalSettings.Hearing.HEAR_DISPERSION_BULLET_FELT_MOD
+        );
+        Vector3 EstimatedPosition = HearingDispersion.CalcRandomizedPosition(sound, factor);
         ReactToBulletFlyBy(sound, FlyByDistance, EstimatedPosition, underFire);
         OnEnemySoundHeard?.Invoke(sound, sound.Enemy);
     }
@@ -67,14 +81,69 @@ public class HearingSensor : BotComponentClassBase
         Vector3 EstimatedPosition;
         if (HearingAnalysis.CheckIfSoundHeard(sound))
         {
-            if (sound.IsGunShot && !ShallChaseGunshot(sound.PlayerDistance))
+            if (sound.IsGunShot)
             {
-                return;
+                var hearing = sound.Enemy.Hearing;
+                hearing.LastAudibleShotAt = Mathf.Max(hearing.LastAudibleShotAt, sound.Sound.TimeCreated);
+                if (!ReactToGunshot(sound))
+                {
+                    return;
+                }
             }
+
             EstimatedPosition = HearingDispersion.CalcRandomizedPosition(sound, 1f);
+            // Compare against the previous contact before the ordinary hearing
+            // update moves it. A squad report alone cannot authorize return fire.
+            if ((sound.SoundType == SAINSoundType.Bush || sound.IsGunShot) && !HearingInput.IsIgnoringSounds(sound.IsGunShot))
+            {
+                Bot.Suppression.HearFoliageCue(sound.Enemy, EstimatedPosition, sound.Sound.TimeCreated, sound.IsGunShot);
+            }
             Bot.Squad.SquadInfo?.AddPointToSearch(sound.Enemy, EstimatedPosition, sound, Bot);
             OnEnemySoundHeard?.Invoke(sound, sound.Enemy);
         }
+    }
+
+    private readonly DistantGunfireReaction _distantGunfire = new();
+
+    private bool ReactToGunshot(AISoundData sound)
+    {
+        var settings = SAINPlugin.LoadedPreset.GlobalSettings.Hearing;
+        if (
+            !settings.TacticalGunfire
+            || sound.Enemy == null
+            || !TacticalRoleScope.Supports(Bot, sound.Enemy.EnemyPlayer)
+            || !TacticalIntegration.Allows(Bot)
+        )
+        {
+            return ShallChaseGunshot(sound.PlayerDistance);
+        }
+
+        float now = Time.time;
+        var enemy = sound.Enemy;
+        var search = Bot.Info.PersonalitySettings.Search;
+        var reaction = _distantGunfire.Decide(
+            settings,
+            now,
+            sound.Sound.TimeCreated,
+            sound.PlayerDistance,
+            search.AudioStraightDistanceToIgnore,
+            enemy.Status.TimeLastShotAtMe,
+            enemy.Status.TimeLastShotMe,
+            Bot.HasEnemy && Bot.GoalEnemy != null && Bot.GoalEnemy.EnemyProfileId != enemy.EnemyProfileId,
+            search.WillChaseDistantGunshots,
+            !Bot.Player.IsSprintEnabled
+        );
+        if (reaction == GunfireResponse.Native)
+        {
+            return ShallChaseGunshot(sound.PlayerDistance);
+        }
+
+        if (reaction == GunfireResponse.Glance)
+        {
+            BotOwner.Steering?.LookToPoint(sound.Position + Vector3.up * 1.2f);
+        }
+
+        return reaction == GunfireResponse.Search;
     }
 
     private bool ShallChaseGunshot(float Distance)
@@ -84,10 +153,12 @@ public class HearingSensor : BotComponentClassBase
         {
             return true;
         }
+
         if (Distance > searchSettings.AudioStraightDistanceToIgnore)
         {
             return false;
         }
+
         return true;
     }
 
@@ -100,6 +171,7 @@ public class HearingSensor : BotComponentClassBase
             Bot.Memory.SetUnderFire(enemy, EstimatedPosition);
             enemy.SetEnemyAsSniper(enemy.RealDistance > Bot.Info.PersonalitySettings.General.ENEMYSNIPER_DISTANCE);
         }
+
         Bot.Suppression.CheckAddSuppression(enemy, ProjectionPointDistance);
         enemy.Status.RegisterEnemyFlyBy();
         Bot.Squad.SquadInfo?.AddPointToSearch(enemy, EstimatedPosition, sound, Bot);

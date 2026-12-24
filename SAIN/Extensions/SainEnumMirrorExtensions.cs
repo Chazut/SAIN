@@ -8,7 +8,7 @@ namespace SAIN.Extensions;
 public static class SainEnumMirrorExtensions
 {
     private static readonly HashSet<int> _esainBotDifficultyValues = ValueSet(typeof(ESainBotDifficulty));
-    
+
     public static ESainWildSpawnType ToESain(this WildSpawnType type)
     {
         return (ESainWildSpawnType)(int)type.PresetType();
@@ -49,6 +49,7 @@ public static class SainEnumMirrorExtensions
                 $"No {nameof(ESainBotDifficulty)} mapping exists for BotDifficulty '{difficulty}' ({value})."
             );
         }
+
         return (ESainBotDifficulty)value;
     }
 
@@ -74,6 +75,7 @@ public static class SainEnumMirrorExtensions
         {
             set.Add(Convert.ToInt32(value));
         }
+
         return set;
     }
 }

@@ -1,3 +1,5 @@
+> Historical notes for the original SPT 5 port by Fums. For the integrated RC3 build, see [README.md](README.md).
+
 # SAIN on SPT 5.0: changes beyond the port
 
 The SPT 5.0 port (IL2CPP, BepInEx 6, game 1.3.5) starts from upstream SAIN `2d1d9257` (4.5.1). It keeps SAIN's

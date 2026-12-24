@@ -30,6 +30,7 @@ public class SetGrenadePatch : ModulePatch
         {
             return;
         }
+
         //__instance.Mass = potentialGrenade.Weight;
         botComponent.Grenade.MyGrenade = potentialGrenade;
     }
@@ -50,6 +51,7 @@ public class ResetGrenadePatch : ModulePatch
         {
             return;
         }
+
         botComponent.Grenade.MyGrenade = __instance.grenade;
     }
 }

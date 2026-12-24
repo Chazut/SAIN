@@ -17,12 +17,15 @@ public class SAINWeatherClass : BotManagerBase
     public float RainSoundModifierOutdoor { get; private set; } = 1f;
     public float RainSoundModifierIndoor { get; private set; } = 1f;
 
-    public static SAINWeatherClass Instance { get; private set; }
+    public static SAINWeatherClass Instance
+    {
+        get { return ActiveRaidOwner<SAINWeatherClass>.Current; }
+    }
 
     public SAINWeatherClass(BotManagerComponent botController)
         : base(botController)
     {
-        Instance = this;
+        ActiveRaidOwner<SAINWeatherClass>.Set(this);
     }
 
     public void Update(float currentTime, float deltaTime)
@@ -33,6 +36,7 @@ public class SAINWeatherClass : BotManagerBase
             VisionDistanceModifier = CalcWeatherVisibility();
             GainSightModifier = 2f - VisionDistanceModifier;
         }
+
         if (_rainCheckTime < currentTime)
         {
             _rainCheckTime = currentTime + WEATHER_RAINSOUND_UPDATE_FREQ;
@@ -43,6 +47,7 @@ public class SAINWeatherClass : BotManagerBase
                 RainSoundModifierIndoor = 1f;
                 return;
             }
+
             var hearingSettings = GlobalSettingsClass.Instance.Hearing;
             RainSoundModifierOutdoor = Mathf.Lerp(1f, hearingSettings.RAIN_SOUND_COEF_OUTSIDE, curve.Rain);
             RainSoundModifierIndoor = Mathf.Lerp(1f, hearingSettings.RAIN_SOUND_COEF_INSIDE, curve.Rain);
@@ -102,6 +107,7 @@ public class SAINWeatherClass : BotManagerBase
         {
             rainScaleMin = _timeSettings.VISION_WEATHER_RAIN_DOWNPOUR_COEF;
         }
+
         return Mathf.Lerp(1f, rainScaleMin, rainValue0to1);
     }
 
@@ -114,6 +120,7 @@ public class SAINWeatherClass : BotManagerBase
         {
             return 1f;
         }
+
         // Cloudiness Tiers
         float minScale;
         if (cloudsScaled <= _timeSettings.VISION_WEATHER_CLOUDY_THRESH)
@@ -124,6 +131,7 @@ public class SAINWeatherClass : BotManagerBase
         {
             minScale = _timeSettings.VISION_WEATHER_OVERCAST_COEF;
         }
+
         return Mathf.Lerp(1f, minScale, cloudsScaled);
     }
 

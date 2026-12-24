@@ -18,6 +18,7 @@ public class EnemyVisionClass(EnemyData enemyData) : EnemyBase(enemyData, enemyD
     public bool ShallReportRepeatContact { get; set; }
     public bool ShallReportLostVisual { get; set; }
     public bool IsVisible { get; private set; }
+
     public bool InLineOfSight
     {
         get { return EnemyParts.LineOfSight; }
@@ -29,6 +30,7 @@ public class EnemyVisionClass(EnemyData enemyData) : EnemyBase(enemyData, enemyD
     }
 
     public float VisibleStartTime { get; private set; }
+
     public float TimeSinceSeen
     {
         get { return Seen ? Time.time - TimeLastSeen : -1; }
@@ -54,19 +56,23 @@ public class EnemyVisionClass(EnemyData enemyData) : EnemyBase(enemyData, enemyD
         {
             return float.MaxValue;
         }
+
         var aiLimit = GlobalSettingsClass.Instance.General.AILimit;
         if (!aiLimit.LimitAIvsAIGlobal)
         {
             return float.MaxValue;
         }
+
         if (!aiLimit.LimitAIvsAIVision)
         {
             return float.MaxValue;
         }
+
         if (enemy.IsCurrentEnemy)
         {
             return float.MaxValue;
         }
+
         var myBot = enemy.Bot;
         return GetMaxVisionRange(myBot.CurrentAILimit);
     }
@@ -136,6 +142,7 @@ public class EnemyVisionClass(EnemyData enemyData) : EnemyBase(enemyData, enemyD
                     ShallReportRepeatContact = true;
                 }
             }
+
             if (!Seen)
             {
                 FirstContactOccured = true;
@@ -146,6 +153,7 @@ public class EnemyVisionClass(EnemyData enemyData) : EnemyBase(enemyData, enemyD
 
             TimeLastSeen = currentTime;
             Enemy.UpdateCurrentEnemyPos(EnemyTransform.Position, currentTime);
+            Bot.EnemyController.ObserveVisibleOpponent(Enemy);
         }
 
         if (!IsVisible)
@@ -160,6 +168,7 @@ public class EnemyVisionClass(EnemyData enemyData) : EnemyBase(enemyData, enemyD
                 _nextReportLostVisualTime = currentTime + 20f;
                 ShallReportLostVisual = true;
             }
+
             VisibleStartTime = -1f;
         }
 

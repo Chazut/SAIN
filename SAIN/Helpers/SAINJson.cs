@@ -1,3 +1,4 @@
+#nullable enable
 using System.Linq;
 using System.Reflection;
 using System.Runtime.Serialization;
@@ -54,7 +55,7 @@ public static class SAINJson
         return JsonSerializer.Serialize(value, indented ? Indented : Options);
     }
 
-    public static T Deserialize<T>(string json)
+    public static T? Deserialize<T>(string? json)
     {
         if (string.IsNullOrEmpty(json))
         {

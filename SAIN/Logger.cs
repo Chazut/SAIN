@@ -4,24 +4,35 @@ using System.Reflection;
 using BepInEx.Logging;
 using EFT.Communications;
 using EFT.UI;
+using SAIN.Preset.Shared.GlobalSettings.Categories.General;
 using UnityEngine;
 
 namespace SAIN;
 
 internal static class Logger
 {
+    internal static bool InfoEnabled
+    {
+        get
+        {
+            return SAINPlugin.LoadedPreset?.GlobalSettings.General
+                is { QuietLogging: false, LogLevel: DiagnosticLogLevel.Info or DiagnosticLogLevel.Debug };
+        }
+    }
+
+    internal static bool DebugEnabled
+    {
+        get { return SAINPlugin.LoadedPreset?.GlobalSettings.General is { QuietLogging: false, LogLevel: DiagnosticLogLevel.Debug }; }
+    }
+
     public static void LogInfo(object data)
     {
-#if DEBUG
         Log(LogLevel.Info, data);
-#endif
     }
 
     public static void LogDebug(object data)
     {
-#if DEBUG
         Log(LogLevel.Debug, data);
-#endif
     }
 
     /// <summary>Info line kept in Release builds (one-off startup facts only).</summary>
@@ -117,11 +128,17 @@ internal static class Logger
                 return errorString;
             }
         }
+
         return data.ToString();
     }
 
     private static void Log(LogLevel level, object data)
     {
+        if ((level == LogLevel.Info && !InfoEnabled) || (level == LogLevel.Debug && !DebugEnabled))
+        {
+            return;
+        }
+
         string methodsString = string.Empty;
         Type declaringType = null;
 
@@ -152,6 +169,7 @@ internal static class Logger
 
                 methodsString = $"{method.Name}()" + methodsString;
             }
+
             methodsString = $"[{methodsString}]:";
         }
 

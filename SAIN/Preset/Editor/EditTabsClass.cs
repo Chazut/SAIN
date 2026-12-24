@@ -54,6 +54,7 @@ internal class EditTabsClass
             names.Add(tab.Value.Name);
             tooltips.Add(tab.Value.ToolTip);
         }
+
         Tabs = names.ToArray();
         TabTooltips = tooltips.ToArray();
     }
@@ -63,7 +64,7 @@ internal class EditTabsClass
 
     public static EEditorTab TabSelectMenu(float minHeight = 30, float speed = 3, float closeSpeedMulti = 0.66f)
     {
-        if (TabMenuRect == null || TabRects == null)
+        if (TabRects == null)
         {
             TabMenuRect = new Rect(0, ExitRect.height + TabMenuVerticalMargin, MainWindow.width, TabMenuHeight);
             TabRects = BuilderClass.HorizontalGridRects(TabMenuRect, Tabs.Length, minHeight);
@@ -87,6 +88,7 @@ internal class EditTabsClass
                 SelectedTab = tab.Key;
             }
         }
+
         return SelectedTab;
     }
 

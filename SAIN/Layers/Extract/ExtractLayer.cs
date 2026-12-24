@@ -39,6 +39,7 @@ internal class ExtractLayer : SAINLayer
         {
             return true;
         }
+
         return false;
     }
 
@@ -70,6 +71,7 @@ internal class ExtractLayer : SAINLayer
             Bot.Memory.Extract.ExfilPosition = null;
             return false;
         }
+
         return true;
     }
 
@@ -85,20 +87,23 @@ internal class ExtractLayer : SAINLayer
         {
             return false;
         }
+
         float percentageLeft = BotController.BotExtractManager.PercentageRemaining;
         if (percentageLeft <= Bot.Info.PercentageBeforeExtract)
         {
-            if (!Logged)
+            if (!Logged && Logger.InfoEnabled)
             {
                 Logged = true;
                 Logger.LogInfo($"[{BotOwner.name}] Is Moving to Extract with [{percentageLeft}] of the raid remaining.");
             }
+
             if (Bot.GoalEnemy == null || BotController.BotExtractManager.TimeRemaining < 120)
             {
                 Bot.Memory.Extract.ExtractReason = EExtractReason.Time;
                 return true;
             }
         }
+
         return false;
     }
 
@@ -111,11 +116,13 @@ internal class ExtractLayer : SAINLayer
                 _nextSayNeedMedsTime = Time.time + 10;
                 Bot.Talk.GroupSay(EPhraseTrigger.NeedMedkit, null, true, 20);
             }
-            if (!Logged)
+
+            if (!Logged && Logger.InfoEnabled)
             {
                 Logged = true;
                 Logger.LogInfo($"[{BotOwner.name}] Is Moving to Extract because of heavy injury and lack of healing items.");
             }
+
             if (Bot.GoalEnemy == null || Bot.GoalEnemy.TimeSinceSeen > 30f)
             {
                 if (_nextSayImLeavingTime < Time.time)
@@ -123,10 +130,12 @@ internal class ExtractLayer : SAINLayer
                     _nextSayImLeavingTime = Time.time + 10;
                     Bot.Talk.GroupSay(EPhraseTrigger.OnYourOwn, null, true, 20);
                 }
+
                 Bot.Memory.Extract.ExtractReason = EExtractReason.Injured;
                 return true;
             }
         }
+
         return false;
     }
 
@@ -152,7 +161,7 @@ internal class ExtractLayer : SAINLayer
             return false;
         }
 
-        if (!_loggedExtractLoot)
+        if (!_loggedExtractLoot && Logger.InfoEnabled)
         {
             _loggedExtractLoot = true;
             Logger.LogInfo(
@@ -166,7 +175,10 @@ internal class ExtractLayer : SAINLayer
 
     private bool _loggedExtractLoot;
 
-    private bool FullOnLoot => SAINLootingBotsIntegration?.FullOnLoot == true;
+    private bool FullOnLoot
+    {
+        get { return SAINLootingBotsIntegration?.FullOnLoot == true; }
+    }
 
     private SAINLootingBotsIntegration SAINLootingBotsIntegration;
 
@@ -176,6 +188,7 @@ internal class ExtractLayer : SAINLayer
         {
             return false;
         }
+
         return true;
     }
 
@@ -183,13 +196,15 @@ internal class ExtractLayer : SAINLayer
     {
         if (Bot.Info.ForceExtract)
         {
-            if (!_loggedExtractExternal)
+            if (!_loggedExtractExternal && Logger.InfoEnabled)
             {
                 _loggedExtractExternal = true;
                 Logger.LogInfo($"[{BotOwner.name}] Is Moving to Extract because of external call.");
             }
+
             Bot.Memory.Extract.ExtractReason = EExtractReason.External;
         }
+
         return Bot.Info.ForceExtract;
     }
 

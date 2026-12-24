@@ -32,10 +32,12 @@ public class LocationClass : GameWorldBase, IGameWorldClass
         {
             return;
         }
+
         if (_nextCheckWeatherTime > Time.time)
         {
             return;
         }
+
         _nextCheckWeatherTime = Time.time + 0.5f;
 
         if (SeasonsController.Controller == null)
@@ -44,7 +46,10 @@ public class LocationClass : GameWorldBase, IGameWorldClass
         }
 
         Season = SeasonsController.Controller.Season;
-        Logger.LogDebug($"Got Season {Season}");
+        if (Logger.DebugEnabled)
+        {
+            Logger.LogDebug($"Got Season {Season}");
+        }
         _weatherFound = true;
     }
 
@@ -60,12 +65,12 @@ public class LocationClass : GameWorldBase, IGameWorldClass
     {
         ELocation Location = ELocation.None;
         string locationString = GameWorld.GameWorld?.LocationId;
-        if (locationString.IsNullOrEmpty())
+        if (locationString.IsNullOrEmpty() || locationString == _lastUnknownLocationId)
         {
             return Location;
         }
 
-        switch (locationString.ToLower())
+        switch (locationString.ToLowerInvariant())
         {
             case "bigmap":
                 Location = ELocation.Customs;
@@ -128,9 +133,8 @@ public class LocationClass : GameWorldBase, IGameWorldClass
                 break;
 
             default:
-                // SPT 5.0 port: maps SAIN has no settings for (Icebreaker, the tutorial) logged an error
-                // every frame for the whole raid. Say it once and stop looking: the map id never changes mid-raid.
-                Logger.LogWarning($"{locationString}: SAIN has no map settings for it, so its bots use the defaults");
+                _lastUnknownLocationId = locationString;
+                Logger.LogWarning($"Unknown location ID [{locationString}]. Using default map settings.");
                 Location = ELocation.None;
                 _foundLocation = true;
                 return Location;
@@ -143,4 +147,5 @@ public class LocationClass : GameWorldBase, IGameWorldClass
     private bool _weatherFound;
     private float _nextCheckWeatherTime;
     private bool _foundLocation;
+    private string _lastUnknownLocationId;
 }

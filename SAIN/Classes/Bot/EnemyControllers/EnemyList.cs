@@ -86,6 +86,11 @@ public class EnemyList(string name) : List<Enemy>
 
     public void AddEnemy(Enemy enemy)
     {
+        if (enemy == null || this.Contains(enemy))
+        {
+            return;
+        }
+
         this.Add(enemy);
 
         if (this.Count == 1)
@@ -114,7 +119,10 @@ public class EnemyList(string name) : List<Enemy>
             return;
         }
 
-        this.Remove(enemy);
+        if (!this.Remove(enemy))
+        {
+            return;
+        }
 
         if (!enemy.IsAI)
         {
@@ -133,6 +141,7 @@ public class EnemyList(string name) : List<Enemy>
         {
             Bots = 0;
         }
+
         if (Humans < 0)
         {
             Humans = 0;

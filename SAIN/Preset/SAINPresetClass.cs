@@ -1,4 +1,5 @@
 using System;
+using SAIN.Helpers;
 using SAIN.Extensions;
 using SAIN.Plugin;
 using SAIN.Preset.BotSettings;
@@ -9,6 +10,7 @@ using SAIN.Preset.Shared.BotSettings.SAINSettings;
 using SAIN.Preset.Shared.Enums;
 using SAIN.Preset.Shared.GlobalSettings;
 using SAIN.Preset.Shared.Preset;
+using SAIN.Preset.Shared.Tactics;
 
 namespace SAIN.Preset;
 
@@ -17,6 +19,9 @@ public class SAINPresetClass
     public static SAINPresetClass Instance { get; private set; }
     public SAINPresetDefinition Info { get; private set; }
     public GlobalSettingsClass GlobalSettings { get; private set; }
+
+    private readonly GlobalSettingsClass _nativeGlobals;
+
     public SAINBotSettingsClass BotSettings { get; private set; }
     public PersonalityManagerClass PersonalityManager { get; private set; }
     public GearStealthValuesClass GearStealthValuesClass { get; private set; }
@@ -36,7 +41,9 @@ public class SAINPresetClass
         }
 
         Info = bundle.Info;
-        GlobalSettings = bundle.GlobalSettings ?? new GlobalSettingsClass();
+        _nativeGlobals = bundle.GlobalSettings ?? new GlobalSettingsClass();
+        GlobalSettings = _nativeGlobals;
+        ApplyTactics();
 
         var serverSettings = new System.Collections.Generic.Dictionary<EFT.WildSpawnType, SAINSettingsGroupClass>();
         if (bundle.BotSettings != null)
@@ -50,6 +57,44 @@ public class SAINPresetClass
         BotSettings = new SAINBotSettingsClass(this, serverSettings);
         PersonalityManager = new PersonalityManagerClass(this, bundle.Personalities);
         GearStealthValuesClass = new GearStealthValuesClass(bundle.GearStealthValues);
+    }
+
+    private static GlobalSettingsClass CopyGlobals(GlobalSettingsClass source)
+    {
+        return SAINJson.Deserialize<GlobalSettingsClass>(SAINJson.Serialize(source));
+    }
+
+    internal void ApplyTactics()
+    {
+        var tactics = ServerConfigClient.Tactics;
+        if (tactics != null)
+        {
+            if (ReferenceEquals(GlobalSettings, _nativeGlobals))
+            {
+                GlobalSettings = CopyGlobals(_nativeGlobals);
+            }
+
+            TacticalCatalog.Apply(tactics, GlobalSettings);
+        }
+        else if (!ReferenceEquals(GlobalSettings, _nativeGlobals))
+        {
+            TacticalCatalog.RestoreOwned(_nativeGlobals, GlobalSettings);
+        }
+
+        SAINComponent.Classes.Tactics.ContactManeuvers.ApplyDifficulty(GlobalSettings.General.TacticalDifficulty);
+        GlobalSettingsClass.Instance = GlobalSettings;
+    }
+
+    internal GlobalSettingsClass GlobalsForExport()
+    {
+        if (ReferenceEquals(GlobalSettings, _nativeGlobals))
+        {
+            return _nativeGlobals;
+        }
+
+        var copy = CopyGlobals(GlobalSettings);
+        TacticalCatalog.RestoreOwned(_nativeGlobals, copy);
+        return copy;
     }
 
     public void Init()
@@ -68,11 +113,7 @@ public class SAINPresetClass
         ClaimGlobalInstance();
     }
 
-    // SPT 5.0 port fix: GlobalSettingsClass's constructor sets Instance = this, and
-    // the server defaults list deserializes one per difficulty. Instance then
-    // pointed at the last bundle in that list, not the loaded preset, so bots
-    // read another preset's global settings. Only the loaded preset is
-    // Init'ed, so it takes the singleton back here.
+    // The global reference belongs to the active preset, even when other bundles are deserialized.
     private void ClaimGlobalInstance()
     {
         if (GlobalSettings != null)

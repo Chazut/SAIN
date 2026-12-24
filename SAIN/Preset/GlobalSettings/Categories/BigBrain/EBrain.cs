@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using SAIN.Preset.Shared.Enums;
 
 namespace SAIN.Preset.GlobalSettings.Categories;
@@ -33,6 +32,9 @@ public static class AIBrains
                     }
                 }
 
+                // SPT can assign the Killa brain to an assault player scav. The role was
+                // verified before this lookup and the native boss registrations stay intact.
+                combinedBrains.Add(nameof(EBrain.Killa));
                 _allowedPlayerScavBrains = combinedBrains.AsReadOnly();
             }
 
@@ -51,8 +53,10 @@ public static class AIBrains
                 {
                     brains.Add(EBrain.PMC);
                 }
+
                 _allowedPMCBrains = brains.ConvertAll(brain => brain.ToString()).AsReadOnly();
             }
+
             return _allowedPMCBrains;
         }
     }
@@ -69,6 +73,7 @@ public static class AIBrains
                 List<EBrain> brains = [EBrain.PMC, .. Scavs];
                 _allowedScavBrains = brains.ConvertAll(brain => brain.ToString()).AsReadOnly();
             }
+
             return _allowedScavBrains;
         }
     }
@@ -137,5 +142,5 @@ public static class AIBrains
         EBrain.KolonSec,
     ];
 
-    public static readonly EBrain[] AllBrains = Enum.GetValues(typeof(EBrain)).Cast<EBrain>().ToArray();
+    public static readonly EBrain[] AllBrains = (EBrain[])Enum.GetValues(typeof(EBrain));
 }

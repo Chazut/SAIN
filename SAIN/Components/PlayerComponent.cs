@@ -6,7 +6,6 @@ using EFT.Ballistics;
 using EFT.InventoryLogic;
 using SAIN.Classes;
 using SAIN.Components.BotController;
-using SAIN.Components.BotControllerSpace.Classes.Raycasts;
 using SAIN.Components.PlayerComponentSpace.Classes;
 using SAIN.Components.PlayerComponentSpace.Classes.Equipment;
 using SAIN.Components.PlayerComponentSpace.PersonClasses;
@@ -41,6 +40,7 @@ public class PlayerComponent : MonoBehaviour, IDisposable, ISPlayer
     public SAINAIData AIData { get; private set; }
     public SAINEquipmentClass Equipment { get; private set; }
     public PlayerTransformClass Transform { get; } = new PlayerTransformClass();
+    internal float TimeLastShot { get; private set; } = float.NegativeInfinity;
 
     public bool IsActive
     {
@@ -66,6 +66,7 @@ public class PlayerComponent : MonoBehaviour, IDisposable, ISPlayer
 #endif
             return;
         }
+
         BotOwner = botOwner;
         IsAI = true;
         Name = botOwner.name;
@@ -80,6 +81,7 @@ public class PlayerComponent : MonoBehaviour, IDisposable, ISPlayer
 #endif
             return;
         }
+
         BotComponent = bot;
         IsSAINBot = true;
     }
@@ -93,8 +95,12 @@ public class PlayerComponent : MonoBehaviour, IDisposable, ISPlayer
     public Player Player { get; private set; }
 
     public PlayerMovementController CharacterController { get; private set; } = new();
-    public PlayerTickData PlayerTickData { get; private set; }
     public OtherPlayersData OtherPlayersData { get; private set; }
+
+    /// <summary>
+    /// Row of this player in the last direction matrix pass. Stale once the player leaves the pass, so callers verify it.
+    /// </summary>
+    public int DirectionMatrixIndex { get; set; } = -1;
     public BodyPartsClass BodyParts { get; private set; }
     public PlayerSoundController SoundController { get; private set; }
 
@@ -114,6 +120,12 @@ public class PlayerComponent : MonoBehaviour, IDisposable, ISPlayer
                 );
 #endif
                 _currentWeapon = value;
+                var journal = GameWorldComponent.Instance?.TacticalJournal;
+                if (journal?.Recording == true && BotComponent != null)
+                {
+                    journal.Record(BotComponent, "weapon", "in hands", value?.Id.ToString() ?? "");
+                }
+
                 OnWeaponEquipped?.Invoke(value, LastWeapon);
             }
         }
@@ -145,7 +157,7 @@ public class PlayerComponent : MonoBehaviour, IDisposable, ISPlayer
     public void SetItemEquippedInHands(Item Item)
     {
         ItemInHands = Item;
-        CurrentWeapon = Item as Weapon;
+        CurrentWeapon = GameIdentity.Cast<Weapon>(Item);
     }
 
     public void PlayAISound(
@@ -186,13 +198,16 @@ public class PlayerComponent : MonoBehaviour, IDisposable, ISPlayer
             {
                 SoundSpeed = Weapon.BulletSpeed;
             }
+
             InVolume *= SAINPlugin.LoadedPreset.GlobalSettings.Hearing.GunshotAudioMultiplier;
         }
         else
         {
             InVolume *= SAINPlugin.LoadedPreset.GlobalSettings.Hearing.FootstepAudioMultiplier;
         }
-        if (!AIData.PlayerLocation.InBunker)
+
+        // Rain drowns out steps and gear. It does not hide a shot.
+        if (!AIData.PlayerLocation.InBunker && !InSoundType.IsGunShot())
         {
             var weather = SAINWeatherClass.Instance;
             if (weather != null)
@@ -207,6 +222,7 @@ public class PlayerComponent : MonoBehaviour, IDisposable, ISPlayer
                 }
             }
         }
+
         int Count = AISoundCachedEvents.Count;
         if (Count >= MaxCachedSounds)
         {
@@ -218,18 +234,22 @@ public class PlayerComponent : MonoBehaviour, IDisposable, ISPlayer
                 {
                     continue;
                 }
+
                 ShallInsert = true;
                 break;
             }
+
             if (!ShallInsert)
             {
                 return;
             }
+
             AISoundCachedEvents.Add(new(InSoundType, InPosition, this, InRange, InVolume, SoundSpeed, Phrase, TagStatus));
             AISoundCachedEvents.Sort((a, b) => b.BaseRangeWithVolume.CompareTo(a.BaseRangeWithVolume));
             AISoundCachedEvents.RemoveAt(AISoundCachedEvents.Count - 1);
             return;
         }
+
         AISoundCachedEvents.Add(new(InSoundType, InPosition, this, InRange, InVolume, SoundSpeed, Phrase, TagStatus));
     }
 
@@ -239,6 +259,7 @@ public class PlayerComponent : MonoBehaviour, IDisposable, ISPlayer
         {
             return Data.DistanceData.Distance;
         }
+
         return float.MaxValue;
     }
 
@@ -265,29 +286,37 @@ public class PlayerComponent : MonoBehaviour, IDisposable, ISPlayer
         }
     }
 
-    public PlayerTickData GetPreparedTickData()
-    {
-        var data = PlayerTickData;
-        data.Prepare(this);
-        PlayerTickData = data;
-        return data;
-    }
-
-    public void SetTickData(PlayerTickData data)
-    {
-        PlayerTickData = data;
-    }
-
     public void RegisterFlyBy(PlayerComponent Source, Shot Bullet)
     {
         OnBulletFlyBy?.Invoke(Source, Bullet);
     }
 
+    internal float LastRecoveryShot = float.NegativeInfinity;
+
     public void OnMakingShot(IWeapon Weapon, Vector3 Force)
     {
+        TimeLastShot = Time.time;
         if (IsActive)
         {
             WeaponInfo WeaponInfo = Equipment.CurrentWeaponInfo;
+            BotComponent?.FriendlyFire?.ObserveShot();
+            GameWorldComponent.Instance?.SAINBotController?.BotHearing?.RecoverySounds.Record(this, SAINSoundType.Shot, Player.Position);
+            BotComponent?.Shoot?.OpeningObservedShot(Weapon);
+            BotComponent?.Suppression?.OnConfirmedShot();
+            var journal = GameWorldComponent.Instance?.TacticalJournal;
+            if (journal?.Recording == true && BotComponent is { } shooter)
+            {
+                var target = shooter.ManualShoot?.ObservedShotTarget ?? shooter.GoalEnemy;
+                string action =
+                    SAINPlugin.LoadedPreset?.GlobalSettings.General.RecordExtendedTactics == true
+                        ? shooter.Decision?.CurrentCombatDecision.ToString()
+                        : null;
+                journal.Record(shooter, "combat", "shot", target: target?.EnemyProfileId ?? "", action: action);
+            }
+
+            BotComponent?.ContactMotion?.Shot();
+            BotComponent?.ReplaySquadShot();
+            BotComponent?.AimDownSightsController?.GivePriorityToFire();
             if (WeaponInfo != null)
             {
                 OnShoot?.Invoke(WeaponInfo, Force);
@@ -306,19 +335,20 @@ public class PlayerComponent : MonoBehaviour, IDisposable, ISPlayer
         try
         {
             ProfileId = iPlayer.ProfileId;
-            Player = iPlayer as Player;
+            Player = GameIdentity.Cast<Player>(iPlayer);
             Name = Player.name;
 
             ActivationClass = new PersonActiveClass(this);
 
             OtherPlayersData = new OtherPlayersData(this);
-            PlayerTickData = new PlayerTickData(this);
             BodyParts = new BodyPartsClass(this);
             Flashlight = new FlashLightClass(this);
             Equipment = new SAINEquipmentClass(this);
             AIData = new SAINAIData(Equipment.GearInfo, this);
             SoundController = new PlayerSoundController(this);
             Player.MovementContext.OnStateChanged += SoundController.HandleMovementState;
+            _fearWorld = GameWorldComponent.Instance;
+            Player.OnPlayerDead += RecordTacticalDeath;
             ActivationClass.OnPlayerActiveChanged += HandleCoroutines;
             HandleCoroutines(true);
         }
@@ -327,6 +357,7 @@ public class PlayerComponent : MonoBehaviour, IDisposable, ISPlayer
             Logger.LogError(ex);
             return false;
         }
+
         //Logger.LogDebug($"{Person.Nickname} Player Component Created");
         StartCoroutine(DelayInit());
         //StartCoroutine(voiceTest());
@@ -362,6 +393,38 @@ public class PlayerComponent : MonoBehaviour, IDisposable, ISPlayer
         StopAllCoroutines();
     }
 
+    private GameWorldComponent _fearWorld;
+    private bool _deathRecorded;
+
+    private void RecordTacticalDeath(Player victim, IPlayer aggressor, DamageInfo damage, EBodyPart part)
+    {
+        if (
+            _deathRecorded
+            || _fearWorld == null
+            || !GameIdentity.Same(_fearWorld, GameWorldComponent.Instance)
+            || victim.HealthController?.IsAlive != false
+            || !SAINComponent.Classes.TacticalIntegration.CanRecordDeath(victim)
+        )
+        {
+            return;
+        }
+
+        _deathRecorded = true;
+        _fearWorld.TacticalJournal.Record(BotComponent, "combat", "death", target: aggressor?.ProfileId);
+        if (SAINPlugin.LoadedPreset?.GlobalSettings.General.TacticalFear?.Enabled != true)
+        {
+            return;
+        }
+
+        var pos = victim.Position;
+        _fearWorld.FearHistory.Record(
+            victim.AIData?.BotOwner?.BotsGroup,
+            new System.Numerics.Vector3(pos.x, pos.y, pos.z),
+            aggressor?.IsAI == false,
+            Time.timeAsDouble
+        );
+    }
+
     public void Dispose()
     {
 #if DEBUG
@@ -370,6 +433,12 @@ public class PlayerComponent : MonoBehaviour, IDisposable, ISPlayer
         );
 #endif
         OnComponentDestroyed?.Invoke(this);
+        if (Player != null)
+        {
+            Player.OnPlayerDead -= RecordTacticalDeath;
+        }
+
+        _fearWorld = null;
         StopAllCoroutines();
         ActivationClass.Disable();
         ActivationClass.OnPlayerActiveChanged -= HandleCoroutines;

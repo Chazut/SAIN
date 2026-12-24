@@ -3,6 +3,7 @@ using SAIN.Extensions;
 using SAIN.Layers.Combat.Solo.Cover;
 using SAIN.Models.Enums;
 using SAIN.Preset.Shared.Enums;
+using UnityEngine;
 
 namespace SAIN.Layers.Combat.Solo;
 
@@ -15,7 +16,7 @@ internal class CombatSoloLayer(BotOwner bot, int priority) : SAINLayer(bot, prio
         _lastSelfDecision = _currentSelfDecision;
         _lastDecision = _currentDecision;
 
-        if (_doSurgeryAction)
+        if (_doSurgeryAction && _lastSelfDecision == ESelfActionType.Surgery)
         {
             _doSurgeryAction = false;
             return new Action(typeof(DoSurgeryAction), $"Surgery");
@@ -23,6 +24,8 @@ internal class CombatSoloLayer(BotOwner bot, int priority) : SAINLayer(bot, prio
 
         switch (_lastDecision)
         {
+            case ECombatDecision.SquadTactic:
+                return new Action(typeof(SquadCombatAction), $"{_lastDecision} {Bot.SquadCombat.Mode}");
             case ECombatDecision.MoveToEngage:
                 return new Action(typeof(MoveToEngageAction), $"{_lastDecision}");
 
@@ -34,6 +37,9 @@ internal class CombatSoloLayer(BotOwner bot, int priority) : SAINLayer(bot, prio
 
             case ECombatDecision.RushEnemy:
                 return new Action(typeof(RushEnemyAction), $"{_lastDecision}");
+
+            case ECombatDecision.DoorTactic:
+                return new Action(typeof(DoorTacticAction), $"{_lastDecision} {Bot.DoorTactic.Plan}");
 
             case ECombatDecision.ThrowGrenade:
                 return new Action(typeof(ThrowGrenadeAction), $"{_lastDecision}");
@@ -90,24 +96,43 @@ internal class CombatSoloLayer(BotOwner bot, int priority) : SAINLayer(bot, prio
             return true;
         }
 
-        // this is dumb im sorry
-        if (!_doSurgeryAction && _currentSelfDecision == ESelfActionType.Surgery && Bot.Cover.CoverInUse != null)
+        // The treatment action waits a second before touching the kit. Do not
+        // recreate it on every quarter-second cover check during that wait.
+        if (_currentSelfDecision != ESelfActionType.Surgery)
         {
-            _doSurgeryAction = true;
-            return true;
+            _doSurgeryAction = false;
+        }
+
+        if (
+            !_doSurgeryAction
+            && Bot.CurrentAction is not DoSurgeryAction
+            && _currentSelfDecision == ESelfActionType.Surgery
+            && Time.time >= _nextSurgeryCoverCheck
+            && (Bot.Medical.Surgery.Tactical ? Bot.Cover.MedicalCoverAtFeet() : Bot.Cover.CoverInUse) != null
+        )
+        {
+            _nextSurgeryCoverCheck = Time.time + 0.25f;
+            if (Bot.Cover.CanStartTreatmentHere())
+            {
+                _doSurgeryAction = true;
+                return true;
+            }
         }
 
         if (_lastSelfDecision == ESelfActionType.Surgery && _currentSelfDecision != ESelfActionType.Surgery)
         {
             return true;
         }
+
         return _currentDecision != _lastDecision;
     }
 
+    private float _nextSurgeryCoverCheck;
     private bool _doSurgeryAction;
 
     private ECombatDecision _lastDecision = ECombatDecision.None;
     private ESelfActionType _lastSelfDecision = ESelfActionType.None;
+
     public ECombatDecision _currentDecision
     {
         get { return Bot.Decision.CurrentCombatDecision; }

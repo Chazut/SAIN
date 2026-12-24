@@ -17,12 +17,35 @@ public class PathData
 
     public void CalcPath(Vector3 origin, Vector3 destination)
     {
+        CalcPath(origin, destination, null, out _);
+    }
+
+    // The analyzer consumes the corners immediately for both length and lane
+    // checks. Never retain its scratch buffer on a published cover point.
+    internal int CalcPath(Vector3 origin, Vector3 destination, Vector3[] scratch, out Vector3[] corners)
+    {
+        int count = 0;
+        corners = null;
         Path ??= new NavMeshPath();
         Path.ClearCorners();
         NavMesh.CalculatePath(origin, destination, NavMesh.AllAreas, Path);
         if (Path.status == NavMeshPathStatus.PathComplete)
         {
-            PathLength = Path.CalculatePathLength();
+            // IL2CPP copies managed arrays passed to GetCornersNonAlloc. Read the actual native corners once.
+            var route = Path.corners;
+            count = route.Length;
+            corners = scratch != null && count <= scratch.Length ? scratch : new Vector3[count];
+            for (int i = 0; i < count; i++)
+            {
+                corners[i] = route[i];
+            }
+
+            float length = 0f;
+            for (int i = 1; i < count; i++)
+            {
+                length += (corners[i - 1] - corners[i]).magnitude;
+            }
+            PathLength = length;
             RoundedPathLength = Mathf.FloorToInt(PathLength);
         }
         else
@@ -30,6 +53,8 @@ public class PathData
             PathLength = float.MaxValue;
             RoundedPathLength = int.MaxValue;
         }
+
         TimeLastUpdated = Time.time;
+        return count;
     }
 }

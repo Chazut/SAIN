@@ -14,13 +14,9 @@ public class SainBotCoverData()
     private readonly Il2CppReferenceArray<Collider> _preAllocatedColliderArray = new(PRELLOCATED_SIZE);
     private readonly HashSet<Collider> validCollidersHashSet = [];
 
-    //private readonly HashSet<Collider> _preAllocColliderHashSet = [];
-
     /// <returns>Number of valid colliders found in query</returns>
     public int OverlapBoxAndFilter(BotColliderQueryParams parameters)
     {
-        ClearColliderArray(_preAllocatedColliderArray);
-
         int hits = Physics.OverlapBoxNonAlloc(
             parameters.origin,
             parameters.halfExtents,
@@ -28,17 +24,30 @@ public class SainBotCoverData()
             Quaternion.identity,
             parameters.mask
         );
-        int validColliderCount = Filter(hits, _preAllocatedColliderArray, parameters.minColliderSize, parameters.maxColliderSize);
-
-        // SPT 5.0 port: only the first `hits` slots can hold results; skip walking all 500 interop slots.
         for (int i = 0; i < hits; i++)
         {
             Collider collider = _preAllocatedColliderArray[i];
-            if (collider != null && validCollidersHashSet.Add(collider))
+            _preAllocatedColliderArray[i] = null;
+            // Existing entries stay eligible until HandleLists removes them by distance.
+            if (collider == null || validCollidersHashSet.Contains(collider))
             {
-                ValidCollidersList.Add(new SainBotColliderData(collider));
+                continue;
             }
+
+            if (!FitsCoverBounds(collider.bounds.size, parameters.minColliderSize, parameters.maxColliderSize))
+            {
+                continue;
+            }
+
+            if (_excludedColliderNames.Contains(collider.transform?.parent?.name))
+            {
+                continue;
+            }
+
+            validCollidersHashSet.Add(collider);
+            ValidCollidersList.Add(new SainBotColliderData(collider));
         }
+
         return ValidCollidersList.Count;
     }
 
@@ -47,14 +56,40 @@ public class SainBotCoverData()
         const int MIN_COLLIDERS = 30;
         const float MAX_DISTANCE = 50f;
 
-        UpdateColliderDistances(ValidCollidersList, origin);
-        SortCollidersByDistance(ValidCollidersList, origin);
+        if (!UpdateColliderDistances(ValidCollidersList, origin))
+        {
+            SortCollidersByDistance(ValidCollidersList, origin);
+        }
+
         ClearCollidersOverDistance(ValidCollidersList, validCollidersHashSet, MAX_DISTANCE, MIN_COLLIDERS);
         //Logger.LogDebug($"Currently {ValidCollidersList.Count} valid colliders");
     }
 
-    private static void UpdateColliderDistances(List<SainBotColliderData> list, Vector3 origin)
+    // A run of failed candidates never yields to Unity. Use the same positions,
+    // clock and ownership for the run, then refresh them after each yield.
+    internal int NextCandidate(int index, float now, Vector3 origin, Vector3 target, ref int checks)
     {
+        while (index < ValidCollidersList.Count)
+        {
+            var data = ValidCollidersList[index];
+            if (data.Collider != null)
+            {
+                checks++;
+                if (data.CoverPoint != null || !data.ShallSkipRetry(now, origin, target))
+                {
+                    break;
+                }
+            }
+            index++;
+        }
+
+        return index;
+    }
+
+    private static bool UpdateColliderDistances(List<SainBotColliderData> list, Vector3 origin)
+    {
+        float next = float.PositiveInfinity;
+        bool strictlyOrdered = true;
         for (int i = list.Count - 1; i >= 0; i--)
         {
             SainBotColliderData data = list[i];
@@ -64,10 +99,16 @@ public class SainBotCoverData()
             }
             else
             {
-                data.SqrMagnitude = (data.Collider.transform.position - origin).sqrMagnitude;
+                // A long wall is near when its closest side is, wherever its pivot is
+                data.SqrMagnitude = data.Bounds.SqrDistance(origin);
+                // Preserve List.Sort's tie ordering whenever two distances compare equal.
+                strictlyOrdered &= data.SqrMagnitude < next;
+                next = data.SqrMagnitude;
                 list[i] = data;
             }
         }
+
+        return strictlyOrdered;
     }
 
     public static void ClearCollidersOverDistance(List<SainBotColliderData> list, HashSet<Collider> hashSet, float maxDistance, int min)
@@ -94,55 +135,14 @@ public class SainBotCoverData()
         list.Sort((x, y) => x.SqrMagnitude.CompareTo(y.SqrMagnitude));
     }
 
-    private static void ClearColliderArray(Il2CppReferenceArray<Collider> array)
+    private static bool FitsCoverBounds(Vector3 size, Vector3 min, Vector3 max)
     {
-        for (int i = 0; i < array.Length; i++)
+        if (size.x > max.x || size.y > max.y || size.z > max.z)
         {
-            array[i] = null;
+            return false;
         }
-    }
 
-    private static int Filter(int hits, Il2CppReferenceArray<Collider> array, Vector3 minSize, Vector3 maxSize)
-    {
-        int validCount = 0;
-        for (int i = 0; i < hits; i++)
-        {
-            Collider collider = array[i];
-            if (collider == null)
-            {
-                continue;
-            }
-
-            Vector3 boundsSize = collider.bounds.size;
-            if (boundsSize.x > maxSize.x || boundsSize.y > maxSize.y || boundsSize.z > maxSize.z)
-            {
-                array[i] = null;
-                continue;
-            }
-            if (boundsSize.y < minSize.y || (boundsSize.x < minSize.x && boundsSize.z < minSize.z))
-            {
-                array[i] = null;
-                continue;
-            }
-            if (_excludedColliderNames.Contains(collider.transform?.parent?.name))
-            {
-                array[i] = null;
-                continue;
-            }
-            // Compact valid colliders to the front of the array
-            if (validCount != i)
-            {
-                array[validCount] = collider;
-                array[i] = null;
-            }
-            validCount++;
-        }
-        // Null out the rest of the array for safety
-        for (int i = validCount; i < hits; i++)
-        {
-            array[i] = null;
-        }
-        return validCount;
+        return !(size.y < min.y || (size.x < min.x && size.z < min.z));
     }
 
     /// <summary>

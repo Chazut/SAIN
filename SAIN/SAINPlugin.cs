@@ -7,6 +7,7 @@ using BepInEx.Configuration;
 using BepInEx.Unity.IL2CPP;
 using BepInEx.Unity.IL2CPP.Configuration;
 using SAIN.Components.BotController;
+
 using SAIN.Editor;
 using SAIN.Helpers;
 using SAIN.Plugin;
@@ -27,10 +28,11 @@ namespace SAIN;
 [BepInPlugin(SAINGUID, SAINName, SAINVersionInfo.SAINVersion)]
 [BepInDependency(SPTGUID, BepInDependency.DependencyFlags.SoftDependency)]
 [BepInDependency(BigBrainGUID, BigBrainVersion)]
+[BepInDependency(FikaGUID, BepInDependency.DependencyFlags.SoftDependency)]
 [BepInProcess(EscapeFromTarkov)]
 [BepInIncompatibility("com.dvize.BushNoESP")]
 [BepInIncompatibility("com.dvize.NoGrenadeESP")]
-public class SAINPlugin : BasePlugin
+public partial class SAINPlugin : BasePlugin
 {
     private PatchManager _patchManager;
 
@@ -73,33 +75,50 @@ public class SAINPlugin : BasePlugin
     /// <summary>SPT 5.0 port addition: sidestep while standing to shoot when a squadmate blocks the shot.</summary>
     public static bool FriendlySidestep = true;
 
+    internal static bool NativeStartupComplete { get; private set; }
+    private static SAINPlugin _instance;
+
     public override void Load()
     {
-        // Unofficial-port notice, on every start, so support channels can see it in shared logs.
-        foreach (string line in new[] { "==================================================================", "UNOFFICIAL VERSION OF SAIN DETECTED: FUMS PORT FOR SPT 5.0.", "DO NOT PROVIDE SUPPORT FOR THIS MOD, AND DO NOT REPORT ITS ISSUES TO THE ORIGINAL AUTHOR.", "It is a proof of concept, not an official release, and may not work as intended.", "==================================================================" })
-            base.Log.LogWarning(line);
         Log = base.Log;
+        _instance = this;
+        _startupStep = "patch-manager";
+        try
+        {
+            InitializeClient();
+        }
+        catch (Exception ex)
+        {
+            ReportStartup("startup-incomplete", ex.GetBaseException().GetType().Name);
+            throw;
+        }
+    }
 
+    private void InitializeClient()
+    {
         _patchManager = new(this, false);
 
+        _startupStep = "presets";
         if (!PresetHandler.Init() || !EFTCoreSettings.Load())
         {
             Log.LogError(
                 "[SAIN] Startup aborted: could not load the presets and core overrides from the SAIN server mod, re-install SAIN correctly and restart."
             );
 
+            ReportStartup("startup-incomplete", "Configuration unavailable");
             return;
         }
 
         // Every SAIN MonoBehaviour must exist in IL2CPP before the first AddComponent (in raid).
         // Registering runs each type's static constructor, and some read the loaded preset, so this comes after the preset load.
+        _startupStep = "il2cpp-injection";
         Il2CppInjection.RegisterAll(typeof(SAINPlugin).Assembly, Log);
         BotSpawnController.LoadExclusionList();
+        _startupStep = "patches";
         EnablePatches();
 
-        // SPT 5.0 port check: on by default while the port is unproven in game.
         bool logPatchHits = Config
-            .Bind("Debug", "Log Patch Hits", true, "Log the first call of each patched game method (finds patches that never fire on IL2CPP).")
+            .Bind("Debug", "Log Patch Hits", false, "Log the first call of each patched game method (finds patches that never fire on IL2CPP).")
             .Value;
         if (logPatchHits)
         {
@@ -124,8 +143,8 @@ public class SAINPlugin : BasePlugin
             )
             .Value;
 
+        _startupStep = "brain-layers";
         BigBrainHandler.Init();
-        BindEditorConfigs();
 
         // BasePlugin has no Update(); the per-frame work runs on an injected MonoBehaviour.
         AddComponent<SAINPluginUpdater>();
@@ -136,21 +155,28 @@ public class SAINPlugin : BasePlugin
         get { return PresetHandler.LoadedPreset; }
     }
 
-    private void BindEditorConfigs()
+    internal static void StartClient()
     {
-        string category = "SAIN Editor";
-        OpenEditorButton = Config.Bind(category, "Open Editor", false, "Opens the Editor on press");
-        OpenEditorConfigEntry = Config.Bind(
-            category,
-            "Open Editor Shortcut",
-            new KeyboardShortcut(KeyCode.F6),
-            "The keyboard shortcut that toggles editor"
-        );
+        _instance.BindWebUiShortcut();
+        NativeStartupComplete = true;
+        _instance._startupStep = "complete";
+        string provider = Interop.SAINExternal.GetTacticalProvider();
+        if (provider == "native")
+        {
+            Interop.GasIntegration.Start();
+        }
+        Log.LogInfo($"[SAIN] Tactical provider: {provider}, module {typeof(SAINPlugin).Module.ModuleVersionId}");
+        _instance.ReportStartup(provider, null);
     }
 
-    public static ConfigEntry<bool> OpenEditorButton { get; private set; }
+    internal static void CheckWebUiShortcut() => _instance.UpdateWebUiShortcut();
 
-    public static ConfigEntry<KeyboardShortcut> OpenEditorConfigEntry { get; private set; }
+    internal static void StopClient()
+    {
+        Interop.GasIntegration.Stop();
+        NativeStartupComplete = false;
+        PresetSyncWebSocket.Instance?.Close();
+    }
 
     /// <summary>
     /// SPT 5.0 port check: patches are enabled one by one (same set PatchManager's auto-patch would pick), so single
@@ -162,7 +188,7 @@ public class SAINPlugin : BasePlugin
         string disabledList = Config
             .Bind("Debug", "Disabled Patches", "", "Comma-separated patch class names to skip, e.g. GrenadeCollisionPatch,DisableGrenadesPatch")
             .Value;
-        if (Config.Bind("Debug", "Write Native Map", true, "Write every native method address to SAIN-native-map.txt (names native crash addresses).").Value)
+        if (Config.Bind("Debug", "Write Native Map", false, "Write every native method address to SAIN-native-map.txt (names native crash addresses).").Value)
         {
             PatchDiagnostics.MapPath = System.IO.Path.Combine(BepInEx.Paths.BepInExRootPath, "SAIN-native-map.txt");
         }
@@ -273,51 +299,11 @@ public class SAINPluginUpdater : MonoBehaviour
         ModDetection.ManualUpdate();
         // SPT 5.0: the GameWorld hook target is inlined on IL2CPP; this inits SAIN once per new GameWorld instead.
         SAIN.Patches.GameWorld.AddGameWorldPatch.Poll();
-        RunEditor(SAINEditor.ManualUpdate);
+        SAINPlugin.CheckWebUiShortcut();
+        DebugGizmos.ManualUpdate();
     }
 
-    private void Start()
-    {
-        RunEditor(SAINEditor.Init);
-    }
+    private void Start() => SAINPlugin.StartClient();
 
-    private void LateUpdate()
-    {
-        RunEditor(SAINEditor.LateUpdate);
-    }
-
-    // SPT 5.0: the F6 editor is IMGUI. Unity calls OnGUI on this injected MonoBehaviour as on a Mono one.
-    private void OnGUI()
-    {
-        RunEditor(SAINEditor.OnGUI);
-    }
-
-    // An editor error is logged once and closes the editor, so it can never spam the log every frame or break SAIN.
-    private static string _lastEditorError;
-
-    private static void RunEditor(Action action)
-    {
-        try
-        {
-            action();
-        }
-        catch (Exception ex)
-        {
-            string text = ex.ToString();
-            if (text != _lastEditorError)
-            {
-                _lastEditorError = text;
-                SAINPlugin.Log.LogError($"[SAIN] F6 editor error: {ex}");
-            }
-            if (SAINEditor.DisplayingWindow)
-            {
-                SAINEditor.DisplayingWindow = false;
-            }
-        }
-    }
-
-    private void OnDestroy()
-    {
-        PresetSyncWebSocket.Instance?.Close();
-    }
+    private void OnDestroy() => SAINPlugin.StopClient();
 }

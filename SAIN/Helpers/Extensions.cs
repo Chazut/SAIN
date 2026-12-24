@@ -15,6 +15,7 @@ public static class Extensions
         {
             result += path[i].DirectionFromPrevious.Magnitude;
         }
+
         return result;
     }
 

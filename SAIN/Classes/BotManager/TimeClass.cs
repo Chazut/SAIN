@@ -31,11 +31,13 @@ public class TimeClass : BotManagerBase
             {
                 return;
             }
+
             var gameDateTime = gameWorld.GameDateTime;
             if (gameDateTime == null)
             {
                 return;
             }
+
             _visUpdateTime = currentTime + TIME_CALC_FREQ;
 
             DateTime = gameDateTime.Calculate().ToManaged(); // SPT 5.0: Il2CppSystem.DateTime
@@ -63,7 +65,7 @@ public class TimeClass : BotManagerBase
 
     private static float calcTime(DateTime dateTime)
     {
-        return (dateTime.Hour + (dateTime.Minute / 59f)).Round100();
+        return (dateTime.Hour + (dateTime.Minute / 60f)).Round100();
     }
 
     private static float getModifier(float time, ETimeOfDay timeOfDay, out float visibilityRatio)
@@ -97,6 +99,7 @@ public class TimeClass : BotManagerBase
                 visibilityRatio = 1f - current / difference;
                 break;
         }
+
         return Mathf.Lerp(min, max, visibilityRatio);
     }
 
@@ -107,14 +110,17 @@ public class TimeClass : BotManagerBase
         {
             return ETimeOfDay.Day;
         }
+
         if (time >= nightSettings.HourDuskEnd || time <= nightSettings.HourDawnStart)
         {
             return ETimeOfDay.Night;
         }
+
         if (time < nightSettings.HourDawnEnd)
         {
             return ETimeOfDay.Dawn;
         }
+
         return ETimeOfDay.Dusk;
     }
 

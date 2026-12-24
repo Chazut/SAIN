@@ -15,21 +15,30 @@ namespace SAIN.SAINComponent.Classes.EnemyClasses;
 
 public class Enemy : BotBase, ISPlayer
 {
+    private const float ZOMBIE_FORGET_TIME = 30f;
+
     public PredictivePositionSmoother PositionSmoother { get; } = new PredictivePositionSmoother();
 
     public bool ShallCheckLook(float currentTime, out float deltaTime)
     {
-        if (_nextCheckLookTime < currentTime)
+        if (_lookClock.IsDue(currentTime))
         {
             if (!CheckValid())
             {
                 deltaTime = 0f;
                 return false;
             }
-            deltaTime = currentTime - _nextCheckLookTime;
-            _nextCheckLookTime = currentTime + LookUpdateInterval();
+
+            bool active = Bot.BotActive && IsEnemyActive(this);
+            deltaTime = _lookClock.Sample(
+                currentTime,
+                LookUpdateInterval(active),
+                active && EnemyPlayerComponent.IsActive,
+                Vision.Angles.CanBeSeen && Vision.EnemyParts.CanBeSeen
+            );
             return true;
         }
+
         deltaTime = 0f;
         return false;
     }
@@ -43,16 +52,31 @@ public class Enemy : BotBase, ISPlayer
                 return false;
             }
 
-            _nextCheckLoSTime = currentTime + LookUpdateInterval();
+            if (GlobalSettings.General.Performance.LighterScavAI
+                && currentTime < _lastSweepTime + 0.25f
+                && currentTime >= _lastSweepTime
+                && ScavBackground.Dormant(this, currentTime)
+                && ScavBackground.Eligible(Bot)
+                && ScavBackground.Behind(
+                    EnemyTransform.Position - Bot.Position,
+                    Bot.PlayerComponent.CharacterController.CurrentControlLookDirection,
+                    Bot.Info.FileSettings.Core.VisibleAngle))
+            {
+                return false;
+            }
+
+            _lastSweepTime = currentTime;
+            _nextCheckLoSTime = currentTime + LookUpdateInterval(Bot.BotActive && IsEnemyActive(this));
             return true;
         }
+
         return false;
     }
 
-    private float LookUpdateInterval()
+    private float LookUpdateInterval(bool active)
     {
         float interval;
-        if (!Bot.BotActive || !IsEnemyActive(this))
+        if (!active)
         {
             interval = 0.5f;
         }
@@ -76,11 +100,13 @@ public class Enemy : BotBase, ISPlayer
         {
             interval = IsAI ? 1f / 12f : 1f / 16f;
         }
+
         return interval * UnityEngine.Random.Range(0.75f, 1.25f);
     }
 
-    private float _nextCheckLookTime = 0f;
+    private EnemyLookClock _lookClock;
     private float _nextCheckLoSTime = 0f;
+    private float _lastSweepTime = float.NegativeInfinity;
 
     public Vector3 NavMeshPosition
     {
@@ -112,7 +138,8 @@ public class Enemy : BotBase, ISPlayer
             IsSniper = RealDistance > Bot.Info.PersonalitySettings.General.ENEMYSNIPER_DISTANCE_END;
         }
 
-        KnownChecker.TickEnemy(currentTime, forgetEnemyTime, botSearching);
+        // Zombies are not searched for, so one that stays out of sight and quiet is dropped soon
+        KnownChecker.TickEnemy(currentTime, IsZombie ? Mathf.Min(forgetEnemyTime, ZOMBIE_FORGET_TIME) : forgetEnemyTime, botSearching);
         Vision.TickEnemy(currentTime);
         Hearing.TickEnemy(currentTime);
         KnownPlaces.TickEnemy(currentTime);
@@ -130,19 +157,38 @@ public class Enemy : BotBase, ISPlayer
     public event Action OnEnemyDisposed;
 
     public string EnemyName { get; }
+    internal bool IsScavMarksman { get; }
+
+    internal bool UnsuitedForPost()
+    {
+        return IsScavMarksman
+            && Seen
+            && Bot.Player.HandsController?.Item is EFT.InventoryLogic.Weapon item
+            && MarksmanRules.OutOfRange(IsScavMarksman, Bot.Info.Profile.IsPMC, item.WeapClass, KnownDistance)
+            && TacticalRoleScope.Supports(Bot, EnemyPlayer)
+            && TacticalIntegration.Allows(Bot);
+    }
+
     public string EnemyProfileId { get; }
     public PlayerComponent EnemyPlayerComponent { get; }
     public Player EnemyPlayer { get; private set; }
     public PlayerTransformClass EnemyTransform { get; }
     public OtherPlayerData EnemyPlayerData { get; }
+
     public bool IsAI
     {
         get { return EnemyPlayer.IsAI; }
     }
 
-    public bool IsZombie
+    // Infected Tagilla uses the normal skeleton, so the role is checked as well
+    public bool IsZombie { get; }
+
+    /// <summary>
+    ///     Distance to the enemy while it is visible, otherwise to where the bot last knew it was
+    /// </summary>
+    public float KnownDistance
     {
-        get { return EnemyPlayer.UsedSimplifiedSkeleton; }
+        get { return IsVisible ? RealDistance : KnownPlaces.BotDistanceFromLastKnown; }
     }
 
     /// <summary>
@@ -151,7 +197,7 @@ public class Enemy : BotBase, ISPlayer
     /// <returns></returns>
     public bool IsShooter()
     {
-        return !IsZombie && EnemyPlayer.HandsController is Player.FirearmController;
+        return !IsZombie && EnemyPlayer.HandsController?.TryCast<Player.FirearmController>() != null;
     }
 
     public bool IsSamePlayer(string profileId)
@@ -186,19 +232,22 @@ public class Enemy : BotBase, ISPlayer
     {
         get
         {
-            if (!GlobalSettingsClass.Instance.Mind.TARGET_SUPPRESS_TOGGLE)
+            if (!TacticalPresetPermissions.Suppress)
             {
                 return null;
             }
+
             Vector3? enemyLastKnown = KnownPlaces.LastKnownPosition;
             if (enemyLastKnown == null)
             {
                 return null;
             }
+
             if (GetVisibilePathPoint(out Vector3 point) && IsTargetInSuppRange(enemyLastKnown.Value, point))
             {
                 return point;
             }
+
             return null;
         }
     }
@@ -294,7 +343,14 @@ public class Enemy : BotBase, ISPlayer
             return false;
         }
 
-        if (!enemy.PlayerComponent.IsActive)
+        bool active = enemy.PlayerComponent.IsActive;
+        bool targetActive = enemy.EnemyPlayerComponent?.IsActive == true;
+        if (targetActive != active && TacticalRoleScope.OwnsNativeCorrections(enemy.Bot))
+        {
+            active = targetActive;
+        }
+
+        if (!active)
         {
             return false;
         }
@@ -317,6 +373,7 @@ public class Enemy : BotBase, ISPlayer
                 return false;
             }
         }
+
         return true;
     }
 
@@ -325,6 +382,8 @@ public class Enemy : BotBase, ISPlayer
     {
         EnemyPlayerComponent = enemyComponent;
         EnemyPlayer = enemyComponent.Player;
+        IsScavMarksman = EnemyPlayer.IsAI && EnemyPlayer.Profile?.Info?.Settings?.Role == WildSpawnType.marksman;
+        IsZombie = EnemyPlayer.UsedSimplifiedSkeleton || (EnemyPlayer.IsAI && EnemyPlayer.Profile.Info.Settings.Role.IsInfected());
         EnemyTransform = enemyComponent.Transform;
         EnemyName = $"{enemyComponent.Name} ({enemyComponent.Player.Profile.Nickname})";
         EnemyInfo = enemyInfo;
@@ -346,7 +405,7 @@ public class Enemy : BotBase, ISPlayer
         AimTarget = new EnemyAimTarget(_enemyData);
         Hearing = new EnemyHearing(_enemyData);
 
-        _nextCheckLookTime = Time.time + UnityEngine.Random.Range(0, 1f);
+        _lookClock = new EnemyLookClock(Time.time + UnityEngine.Random.Range(0, 1f));
     }
 
     private readonly string OwnerProfileId;
@@ -408,10 +467,12 @@ public class Enemy : BotBase, ISPlayer
         {
             return;
         }
+
         if (lastKnown == null)
         {
             return;
         }
+
         distToBot = (visPathPoint.Value - headPosition).magnitude;
         distToEnemy = (visPathPoint.Value - lastKnown.Value).magnitude;
     }
@@ -425,8 +486,10 @@ public class Enemy : BotBase, ISPlayer
             {
                 pathPoint += Bot.Steering.WeaponRootOffset;
             }
+
             return true;
         }
+
         pathPoint = Vector3.zero;
         return false;
     }
@@ -486,11 +549,13 @@ public class Enemy : BotBase, ISPlayer
             Position = EnemyPosition + Bot.Steering.WeaponRootOffset;
             return true;
         }
+
         if (GetVisibilePathPoint(out Position))
         {
             EnemySteerDir = EEnemySteerDir.PathNode;
             return true;
         }
+
         EnemyKnownPlaces Places = KnownPlaces;
         EnemyPlace lastKnown = Places.LastKnownPlace;
         if (lastKnown == null)
@@ -498,6 +563,7 @@ public class Enemy : BotBase, ISPlayer
             EnemySteerDir = EEnemySteerDir.NullLastKnown_ERROR;
             return false;
         }
+
         var lastSeen = Places.LastSeenPlace;
         if (
             lastSeen != null
@@ -536,20 +602,23 @@ public class Enemy : BotBase, ISPlayer
             //Logger.LogError($"Enemy {Enemy.EnemyName} PlayerComponent is Null");
             return false;
         }
+
         var Player = enemyPlayerComp.Player;
         if (Player == null)
         {
             //Logger.LogError($"Enemy {Enemy.EnemyName} PlayerComponent is Null");
             return false;
         }
+
         if (!Player.HealthController.IsAlive)
         {
             //Logger.LogDebug("Enemy Player Is Dead");
             return false;
         }
+
         // Checks specific to bots
         BotOwner enemyBotOwner = enemyPlayerComp.BotOwner;
-        if (enemyPlayerComp.IsAI && enemyBotOwner == null)
+        if (enemyPlayerComp.IsAI)
         {
             if (enemyBotOwner == null)
             {
@@ -558,7 +627,12 @@ public class Enemy : BotBase, ISPlayer
 #endif
                 return false;
             }
-            if (enemyBotOwner.ProfileId == botProfileId)
+
+            if (
+                enemyBotOwner.ProfileId == botProfileId
+                && SAINEnableClass.GetSAIN(botProfileId, out var owner)
+                && TacticalRoleScope.OwnsNativeCorrections(owner)
+            )
             {
 #if DEBUG
                 Logger.LogWarning("Enemy has same profile id as Bot?");
@@ -566,6 +640,7 @@ public class Enemy : BotBase, ISPlayer
                 return false;
             }
         }
+
         return true;
     }
 
@@ -578,10 +653,12 @@ public class Enemy : BotBase, ISPlayer
         {
             return true;
         }
+
         if (distSqr > settings.TARGET_SUPPRESS_DIST_MAX.Sqr())
         {
             return false;
         }
+
         Vector3 directionToSuppPoint = suppressPoint - Bot.Position;
         Vector3 directionToTarget = target - Bot.Position;
         float angle = Vector3.Angle(directionToSuppPoint.normalized, directionToTarget.normalized);
@@ -589,10 +666,11 @@ public class Enemy : BotBase, ISPlayer
         {
             return true;
         }
+
         return false;
     }
 
-    private void UpdateDistAndDirection()
+    internal void UpdateDistAndDirection()
     {
         var data = EnemyPlayerData.DistanceData;
         RealDistance = data.Distance;
@@ -618,6 +696,7 @@ public class Enemy : BotBase, ISPlayer
 #endif
             return;
         }
+
         Bot.Squad.SquadInfo?.ReportEnemyPosition(this, place, true, currentTime);
     }
 
@@ -653,6 +732,11 @@ public class Enemy : BotBase, ISPlayer
     }
 
     private EnemyKnownChecker KnownChecker { get; }
+
+    internal bool DeferredPost
+    {
+        get { return IsScavMarksman && KnownChecker.LastSearchRelease == "marksman-out-of-range"; }
+    }
 
     private bool _visPathPointIsCorner;
     public float NextCheckFlashLightTime;

@@ -1,0 +1,7 @@
+<Project>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)InteropDoubles.cs" Link="InteropDoubles.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../SAIN/Helpers/GameIdentity.cs" Link="GameIdentity.cs" />
+    <Using Include="SAIN" />
+  </ItemGroup>
+</Project>

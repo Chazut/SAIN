@@ -57,26 +57,14 @@ public class DoorSoundPatch : ModulePatch
     [PatchPrefix]
     public static void PatchPrefix(Door __instance, InteractionResult interactionResult)
     {
-        // SPT 5.0 port: a door opened by code (no InteractingPlayer, e.g. Pathing Fixes' padlock doors) threw a
-        // NullReferenceException here, and the exception stopped the door from opening at all.
-        var player = __instance.InteractingPlayer;
-        if (interactionResult == null || player == null)
+        var actor = __instance.InteractingPlayer;
+        if (interactionResult == null || interactionResult.InteractionType != EInteractionType.Open || actor == null)
         {
             return;
         }
-        switch (interactionResult.InteractionType)
-        {
-            case EInteractionType.Open:
-                float baseRange = SAINPlugin.LoadedPreset.GlobalSettings.Hearing.DOOR_OPEN_SOUND_RANGE;
-                BotManagerComponent.Instance?.BotHearing.PlayAISound(
-                    player.ProfileId,
-                    SAINSoundType.Door,
-                    player.Position,
-                    baseRange,
-                    1f
-                );
-                break;
-        }
+
+        float range = SAINPlugin.LoadedPreset.GlobalSettings.Hearing.DOOR_OPEN_SOUND_RANGE;
+        BotManagerComponent.Instance?.BotHearing.PlayAISound(actor.ProfileId, SAINSoundType.Door, actor.Position, range, 1f);
     }
 }
 

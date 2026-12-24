@@ -20,12 +20,13 @@ public class Firemode
             _nextSwapTime = Time.time + _swapFreq;
             Player player = bot.Player;
             if (
-                player.HandsController is Player.FirearmController firearmController
+                player.HandsController?.TryCast<Player.FirearmController>() is { } firearmController
                 && (firearmController.IsInReloadOperation() || firearmController.IsInInteraction())
             )
             {
                 return;
             }
+
             var manager = bot.BotOwner.WeaponManager;
             if (
                 manager.Selector?.IsWeaponReady == true
@@ -60,11 +61,13 @@ public class Firemode
                 mode = EFireMode.fullauto;
                 return true;
             }
+
             if (weaponInfo.HasFireMode(EFireMode.burst))
             {
                 mode = EFireMode.burst;
                 return true;
             }
+
             mode = EFireMode.doublet;
             return false;
         }
@@ -93,6 +96,7 @@ public class Firemode
                 mode = EFireMode.doubleaction;
             }
         }
+
         return mode != EFireMode.doublet;
     }
 
@@ -102,6 +106,7 @@ public class Firemode
         {
             return;
         }
+
         weapon.FireMode.SetFireMode(fireMode);
         player.HandsController?.FirearmsAnimator?.SetFireMode(fireMode);
     }
@@ -128,13 +133,13 @@ public class Firemode
                 // SPT 5.0: start the real hands operation, as vanilla BotMagazineChecker does. A bare animator trigger
                 // plays the animation with no UtilityOperation, and the next vanilla check on that weapon then waits for an
                 // animation event that never comes ("UtilityOperationEvent not found", 2.5 s of busy hands) [game].
-                (player.HandsController as Player.FirearmController)?.CheckAmmo();
+                (player.HandsController?.TryCast<Player.FirearmController>())?.CheckAmmo();
             }
             else if (CheckChamberTimer < Time.time && NextCheckTimer < Time.time)
             {
                 NextCheckTimer = Time.time + 30f;
                 CheckChamberTimer = Time.time + 360f * Random.Range(0.5f, 1.5f);
-                (player.HandsController as Player.FirearmController)?.CheckChamber();
+                (player.HandsController?.TryCast<Player.FirearmController>())?.CheckChamber();
             }
         }
     }

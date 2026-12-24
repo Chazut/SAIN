@@ -33,6 +33,13 @@ public class DogFight : BotBase
 
     public void DogFightMove(bool aggressive, Enemy Enemy)
     {
+        // Seeing the target across an open door can activate this movement
+        // policy while the native entry still owns the character's path.
+        if (Bot.DoorOpener.HasTacticalEntry)
+        {
+            return;
+        }
+
         bool HasEnemy = Enemy != null;
         if (HasEnemy && BotOwner.WeaponManager.IsMelee)
         {
@@ -45,8 +52,10 @@ public class DogFight : BotBase
             {
                 BotOwner.WeaponManager.Selector.TryChangeToMain();
             }
+
             return;
         }
+
         if (HasEnemy && Enemy.IsVisible && Enemy.CanShoot && Player.IsInPronePose)
         {
             Bot.Mover.Lean.HoldLean(1f);
@@ -114,6 +123,7 @@ public class DogFight : BotBase
             _updateDogFightTimer = Time.time + timeAdd;
             return;
         }
+
         _updateDogFightTimer = Time.time + 0.33f;
     }
 
@@ -133,10 +143,12 @@ public class DogFight : BotBase
         {
             return true;
         }
+
         if (findStrafePoint2(out backupPoint, Enemy))
         {
             return Bot.Mover.WalkToPoint(backupPoint, false);
         }
+
         return false;
     }
 
@@ -157,6 +169,7 @@ public class DogFight : BotBase
         {
             return Enemy.VisiblePathPoint ?? Enemy.LastKnownPosition ?? Enemy.EnemyTransform.Position;
         }
+
         return null;
     }
 
@@ -197,6 +210,7 @@ public class DogFight : BotBase
                 }
             }
         }
+
         movePosition = Vector3.zero;
         return false;
     }
@@ -208,7 +222,7 @@ public class DogFight : BotBase
             Vector3? LastKnown = Enemy.LastKnownPosition;
             if (LastKnown != null)
             {
-                Vector3 botNavPos = Bot.Transform.NavData.Position;
+                Vector3 botNavPos = Bot.Mover.PathOrigin(Bot.Transform.NavData.Position);
                 Vector3 direction = (botNavPos - LastKnown.Value).normalized;
                 Vector3 random = Random.onUnitSphere * Random.Range(1.25f, 2f);
                 random.y = 0f;
@@ -218,20 +232,23 @@ public class DogFight : BotBase
                     if (RaycastHit.distance <= 0.5f)
                     {
                         dogFightPath.ClearCorners();
-                        if (NavMesh.CalculatePath(Bot.Position, Point, -1, dogFightPath))
+                        if (NavMesh.CalculatePath(Bot.Mover.PathOrigin(Bot.Position), Point, -1, dogFightPath))
                         {
                             Vector3[] corners = dogFightPath.corners;
                             MovePoint = corners[corners.Length - 1];
                             return true;
                         }
                     }
+
                     MovePoint = RaycastHit.position;
                     return true;
                 }
+
                 MovePoint = Point;
                 return true;
             }
         }
+
         MovePoint = Bot.Position;
         return false;
     }

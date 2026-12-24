@@ -10,6 +10,8 @@ namespace SAIN.SAINComponent.Classes.Mover;
 
 public class PoseClass : BotBase
 {
+    private MovementSampleClock _poseClock;
+
     public PoseClass(BotComponent sain)
         : base(sain) { }
 
@@ -19,9 +21,10 @@ public class PoseClass : BotBase
         {
             _stopSprintAndPoseChangeTime = Time.time + 0.5f;
         }
+
+        float deltaTime = _poseClock.Elapsed(Time.timeAsDouble);
         if (Bot.SAINLayersActive && Bot.HasEnemy)
         {
-            float deltaTime = Time.fixedDeltaTime;
             if (_stopSprintAndPoseChangeTime > Time.time)
             {
                 PoseValue.Set(1);
@@ -29,6 +32,7 @@ public class PoseClass : BotBase
                 SetPlayerPoseLevel(1);
                 return;
             }
+
             SetPlayerPoseLevel(PoseValue.Get(deltaTime));
         }
     }
@@ -39,6 +43,7 @@ public class PoseClass : BotBase
         {
             return;
         }
+
         BotOwner?.SetPose(value);
         const float poseChangeSpeedCoef = 1f;
         float difference = value - this.Player.PoseLevel;
@@ -70,10 +75,12 @@ public class PoseClass : BotBase
         {
             return false;
         }
+
         if (!Bot.Info.FileSettings.Move.AUTOCROUCH_TOGGLE || !GlobalSettingsClass.Instance.Move.AUTOCROUCH_TOGGLE)
         {
             return false;
         }
+
         FindObjectsInFront(enemy);
         return SetTargetPose(ObjectTargetPoseCover);
     }
@@ -138,6 +145,7 @@ public class PoseClass : BotBase
                 targetPose = FindCrouchHeightRaycast(position);
             }
         }
+
         //}
         return targetPose < 1f;
     }
@@ -167,6 +175,7 @@ public class PoseClass : BotBase
                 targetHeight -= heightStep;
             }
         }
+
         return 1f;
     }
 
@@ -186,6 +195,7 @@ public class PoseClass : BotBase
             targetHeight = hitInfo.collider.bounds.size.y;
             return FindCrouchHeight(targetHeight);
         }
+
         return 1f;
     }
 

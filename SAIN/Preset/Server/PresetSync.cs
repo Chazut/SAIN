@@ -42,6 +42,7 @@ public static class PresetSync
         {
             return _serverDefaults ?? [];
         }
+
         _serverDefaultsFetched = true;
         try
         {
@@ -56,6 +57,7 @@ public static class PresetSync
         {
             Logger.LogError($"[SAIN] Failed to fetch server-generated default presets: {ex.Message}");
         }
+
         return _serverDefaults ?? [];
     }
 
@@ -77,6 +79,7 @@ public static class PresetSync
                 return true;
             }
         }
+
         return false;
     }
 
@@ -99,6 +102,7 @@ public static class PresetSync
                     {
                         continue;
                     }
+
                     _customBundles[bundle.Info.Name] = bundle;
                     Logger.LogInfo($"[SAIN] Pulled custom preset '{name}' from server.");
                 }
@@ -114,6 +118,22 @@ public static class PresetSync
         }
     }
 
+    private static bool _tacticsPending;
+
+    internal static void RefreshTactics()
+    {
+        if (InRaid)
+        {
+            _tacticsPending = true;
+            return;
+        }
+
+        _tacticsPending = false;
+        ServerConfigClient.Fetch();
+        PresetHandler.LoadedPreset?.ApplyTactics();
+        PresetHandler.ReportSelection();
+    }
+
     public static void ProcessDeferred()
     {
         if (InRaid)
@@ -121,11 +141,17 @@ public static class PresetSync
             return;
         }
 
+        if (_tacticsPending)
+        {
+            RefreshTactics();
+        }
+
         if (_configReapplyPending)
         {
             _configReapplyPending = false;
             var target = _pendingConfigTarget;
             _pendingConfigTarget = null;
+            _liveReapplyPending = false;
             Logger.LogInfo("[SAIN] Applying the server preset change from during the raid.");
             PresetHandler.ApplyDefinition(target);
         }
@@ -134,6 +160,7 @@ public static class PresetSync
         {
             return;
         }
+
         _liveReapplyPending = false;
 
         string name = PresetHandler.LoadedPreset?.Info?.Name;
@@ -167,8 +194,11 @@ public static class PresetSync
             var loaded = PresetHandler.LoadedPreset?.Info;
             if (loaded == null || loaded.IsCustom || PresetHandler.IsDefaultAvailable(loaded.Name))
             {
+                _configReapplyPending = false;
+                _pendingConfigTarget = null;
                 return;
             }
+
             target = PresetHandler.NearestAvailableDefault(loaded.BaseSAINDifficulty);
             Logger.LogInfo($"[SAIN] Preset '{loaded.Name}' was hidden by the server, falling back to '{target?.Name ?? "a default"}'.");
         }
@@ -176,6 +206,8 @@ public static class PresetSync
         string currentName = PresetHandler.LoadedPreset?.Info?.Name;
         if (string.Equals(currentName, target?.Name, StringComparison.Ordinal))
         {
+            _configReapplyPending = false;
+            _pendingConfigTarget = null;
             return;
         }
 
@@ -198,6 +230,7 @@ public static class PresetSync
             Logger.LogInfo($"[SAIN] Preset '{info?.Name}' changed, but a raid is running — applying when it ends.");
             return;
         }
+
         PresetHandler.InitPresetFromDefinition(info);
     }
 
@@ -230,6 +263,7 @@ public static class PresetSync
             {
                 ReapplyLivePreset(null);
             }
+
             return;
         }
 
@@ -282,6 +316,7 @@ public static class PresetSync
         {
             return;
         }
+
         PublishCustom(preset, preset.Info);
     }
 
@@ -319,7 +354,7 @@ public static class PresetSync
         return new SAINPresetBundle
         {
             Info = preset.Info,
-            GlobalSettings = preset.GlobalSettings,
+            GlobalSettings = preset.GlobalsForExport(),
             BotSettings = bot,
             Personalities = preset.PersonalityManager.PersonalityDictionary,
             GearStealthValues = preset.GearStealthValuesClass.ItemStealthValues,

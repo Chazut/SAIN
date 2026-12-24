@@ -84,6 +84,7 @@ public class SAINBotUnstuckClass : BotComponentClassBase
                 break;
             }
         }
+
         return closeHuman;
     }
 
@@ -95,11 +96,13 @@ public class SAINBotUnstuckClass : BotComponentClassBase
         {
             return false;
         }
+
         if (Bot.Mover.TryVault())
         {
             _botVaultedTime = Time.time;
             return true;
         }
+
         return false;
     }
 
@@ -126,6 +129,7 @@ public class SAINBotUnstuckClass : BotComponentClassBase
         {
             return;
         }
+
         if (_nextVaultCheckTime < Time.time && (BotOwner?.Mover?.IsMoving == true || Bot.Mover.Moving))
         {
             float timeAdd;
@@ -140,21 +144,102 @@ public class SAINBotUnstuckClass : BotComponentClassBase
             {
                 timeAdd = 0.5f;
             }
+
             _nextVaultCheckTime = Time.time + timeAdd;
         }
     }
 
     public override void ManualUpdate()
     {
-        if (!DontUnstuckMe && !Bot.BotActivation.BotInStandBy)
+        float now = Time.time;
+        if (now >= _nextRecoverySample)
         {
-            StartCoroutine();
+            _nextRecoverySample = now + .5f;
+            if (Bot.SAINLayersActive)
+            {
+                Bot.DoorOpener?.ReconcileNativeInteraction(now);
+            }
+
+            SampleRecovery(now);
         }
-        else if (_botUnstuckCoroutine != null)
-        {
-            Bot.StopCoroutine(_botUnstuckCoroutine);
-        }
+
         base.ManualUpdate();
+    }
+
+    private float _nextRecoverySample;
+    private MovementRecoveryPolicy _recovery;
+    private readonly MovementRecoveryFrame _recoveryFrame = new();
+    private static readonly MovementRecoveryConfig _recoveryConfig = new();
+
+    private void SampleRecovery(float now)
+    {
+        var path = Bot.Mover.ActivePath;
+        bool eligible =
+            !DontUnstuckMe
+            && !Bot.BotInStandBy
+            && GlobalSettings.General.RecoverTacticalMovement
+            && TacticalRoleScope.Supports(Bot)
+            && TacticalIntegration.Allows(Bot);
+        if (!eligible)
+        {
+            _recovery = null;
+            return;
+        }
+
+        bool ownsPath = Bot.SAINLayersActive;
+        bool orbit = Bot.TacticalOwner == "orbit";
+        bool intent = ownsPath ? path?.Moving == true : orbit && BotOwner.Mover.IsMoving && BotOwner.Mover.HasPathAndNoComplete;
+        if (!intent && _recovery == null)
+        {
+            return;
+        }
+
+        var f = _recoveryFrame;
+        var position = Bot.Position;
+        f.Now = now;
+        f.X = position.x;
+        f.Y = position.y;
+        f.Z = position.z;
+        f.Intent = intent;
+        f.Pause =
+            BotOwner.Medecine.Using || Bot.Medical.ProtectPosture ? "medical"
+            : BotOwner.DoorOpener.Interacting || path?.Status == SAIN.Models.Enums.EBotMoveStatus.DoorInteraction ? "door interaction"
+            : BotOwner.WeaponManager.Reload.Reloading ? "reload"
+            : path?.Status == SAIN.Models.Enums.EBotMoveStatus.Paused ? "requested pause"
+            : "";
+        _recovery ??= new MovementRecoveryPolicy();
+        _recoveryConfig.Teleport = GlobalSettings.General.AllowTacticalReposition;
+        string step = _recovery.Observe(f, _recoveryConfig);
+        if (step.Length == 0)
+        {
+            return;
+        }
+
+        bool applied = false;
+        string reason = null;
+        switch (step)
+        {
+            case "early-vault":
+                applied = Bot.Mover.TryVault();
+                break;
+            case "vault-or-jump":
+                applied = Bot.Mover.TryVault() || Bot.Mover.TryJump();
+                break;
+            case "repath" when ownsPath && path != null:
+                Bot.Mover.RecalcPath();
+                applied = true;
+                break;
+            case "teleport" when ownsPath && path?.Moving == true && path.CurrentIndex >= 0 && path.CurrentIndex < path.PathCorners.Count:
+                applied = TacticalReposition.TryMove(Bot, path.GetCurrentCorner().Position, _recoveryConfig, out reason);
+                break;
+            case "stop" when ownsPath && path?.NavMeshPath != null:
+                Bot.Mover.CancelTacticalRoute(path.NavMeshPath);
+                applied = true;
+                break;
+        }
+
+        _recovery.Result(applied);
+        Bot.OnTacticalManeuver("C06", step + (applied ? " requested" : " declined"));
     }
 
     private void StartCoroutine()
@@ -202,12 +287,12 @@ public class SAINBotUnstuckClass : BotComponentClassBase
             {
                 Vector3 corner = PathController.CurPath.GetPoint(i);
                 Vector3 cornerDirection = corner - Bot.Position;
-                float cornerDistance = cornerDirection.sqrMagnitude;
                 if (cornerDirection.sqrMagnitude >= minTeleDist * minTeleDist)
                 {
                     teleportDestination = new Vector3?(corner);
                     break;
                 }
+
                 yield return null;
             }
         }
@@ -262,8 +347,11 @@ public class SAINBotUnstuckClass : BotComponentClassBase
         if (IsTeleporting)
         {
             TeleportWithLimit(teleportDestination.Value + Vector3.up * 0.25f);
-            float distance = (teleportDestination.Value - botPosition).magnitude;
-            Logger.LogDebug($"Teleporting stuck bot: [{Player.name}] [{distance}] meters to the next corner they are trying to go to");
+            if (Logger.DebugEnabled)
+            {
+                float distance = (teleportDestination.Value - botPosition).magnitude;
+                Logger.LogDebug($"Teleporting stuck bot: [{Player.name}] [{distance}] meters to the next corner they are trying to go to");
+            }
             _botStuckAfterVault = false;
             BotIsStuck = false;
         }
@@ -279,6 +367,7 @@ public class SAINBotUnstuckClass : BotComponentClassBase
         {
             return false;
         }
+
         return Player.HealthController.IsAlive == true && Player.AIData.IsAI == false;
     }
 
@@ -301,6 +390,7 @@ public class SAINBotUnstuckClass : BotComponentClassBase
         {
             _pathToPlayer = new NavMeshPath();
         }
+
         if (NavMesh.SamplePosition(end, out NavMeshHit hit, 1f, -1))
         {
             _pathToPlayer.ClearCorners();
@@ -310,6 +400,7 @@ public class SAINBotUnstuckClass : BotComponentClassBase
                 return _pathToPlayer;
             }
         }
+
         pathLength = 0f;
         return null;
     }
@@ -320,6 +411,7 @@ public class SAINBotUnstuckClass : BotComponentClassBase
         {
             return false;
         }
+
         if (path.status == NavMeshPathStatus.PathPartial)
         {
             Vector3[] corners = path.corners;
@@ -331,10 +423,12 @@ public class SAINBotUnstuckClass : BotComponentClassBase
                 return false;
             }
         }
+
         if (path.status == NavMeshPathStatus.PathComplete && pathLength < _minDistancePathLength)
         {
             return false;
         }
+
         return path.status != NavMeshPathStatus.PathInvalid;
     }
 
@@ -352,11 +446,13 @@ public class SAINBotUnstuckClass : BotComponentClassBase
                 }
             }
         }
+
         return _humanPlayers;
     }
 
     private static NavMeshPath _pathToPlayer;
     private readonly List<Player> _humanPlayers = [];
+
     public float TimeSinceStuck
     {
         get { return Time.time - TimeStuck; }

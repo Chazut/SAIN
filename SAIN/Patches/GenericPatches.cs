@@ -9,6 +9,7 @@ using SAIN.Components;
 using SAIN.Components.PlayerComponentSpace;
 using SAIN.Helpers;
 using SAIN.Preset.Shared.Enums;
+using SAIN.SAINComponent.Classes.Decision;
 using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
@@ -149,6 +150,7 @@ namespace SAIN.Patches.Generic
                     soundType = SAINSoundType.Heal;
                     range = SAINPlugin.LoadedPreset.GlobalSettings.Hearing.BaseSoundRange_Healing;
                 }
+
                 BotManagerComponent.Instance?.BotHearing.PlayAISound(__instance.ProfileId, soundType, __instance.Position, range, 1f);
                 Helpers.SetItemEquiped(__instance, meds);
             }
@@ -177,6 +179,7 @@ namespace SAIN.Patches.Generic
                     soundType = SAINSoundType.Heal;
                     range = SAINPlugin.LoadedPreset.GlobalSettings.Hearing.BaseSoundRange_Healing;
                 }
+
                 BotManagerComponent.Instance?.BotHearing.PlayAISound(__instance.ProfileId, soundType, __instance.Position, range, 1f);
                 Helpers.SetItemEquiped(__instance, meds);
             }
@@ -230,6 +233,7 @@ namespace SAIN.Patches.Generic
             {
                 return true;
             }
+
             // ORIGINAL METHOD:
             //if (__instance.Settings.FileSettings.Boss.EFFECT_PAINKILLER)
             //{
@@ -268,6 +272,7 @@ namespace SAIN.Patches.Generic
                 __result = false;
                 return false;
             }
+
             if (
                 request.Requester != null
                 && request.Requester.IsAI
@@ -278,6 +283,7 @@ namespace SAIN.Patches.Generic
                 __result = false;
                 return false;
             }
+
             return true;
         }
     }
@@ -351,10 +357,32 @@ namespace SAIN.Patches.Generic
         }
 
         [PatchPrefix]
-        public static void PatchPrefix(BotWeaponSelector __instance)
+        public static bool PatchPrefix(BotWeaponSelector __instance, EquipmentSlot __0, bool __1, ref bool __result)
         {
+            if (!RifleReloadCheck.AllowsDraw(__instance, __0, __1))
+            {
+                __result = false;
+                return false;
+            }
+
             // Try to turn a gun's light off before swapping weapon.
             __instance._owner?.BotLight?.TurnOff(false, true);
+            return true;
+        }
+
+        [PatchPostfix]
+        public static void RecordDraw(BotWeaponSelector __instance, EquipmentSlot __0, bool __result)
+        {
+            if (
+                __result
+                && __0 is (EquipmentSlot.FirstPrimaryWeapon or EquipmentSlot.SecondPrimaryWeapon or EquipmentSlot.Holster)
+                && SAIN.Components.GameWorldComponent.Instance?.TacticalJournal.Recording == true
+                && __instance._owner != null
+                && SAINEnableClass.GetSAIN(__instance._owner, out var bot)
+            )
+            {
+                bot.Info?.WeaponInfo?.RecordAcceptedRifleDraw(__0);
+            }
         }
     }
 
@@ -372,6 +400,7 @@ namespace SAIN.Patches.Generic
             {
                 return;
             }
+
             var enemy = botComponent.EnemyController.CheckAddEnemy(__instance.Person);
             __result = enemy?.EnemyKnown == true;
         }
@@ -391,6 +420,7 @@ namespace SAIN.Patches.Generic
             {
                 return;
             }
+
             var enemy = botComponent.EnemyController.CheckAddEnemy(__instance.Person);
             __result = enemy?.EnemyKnown == true;
         }
@@ -414,6 +444,7 @@ namespace SAIN.Patches.Generic
                     bot.BewareGrenade.AddGrenadeDanger(danger, grenade);
                 }
             }
+
             return false;
         }
     }
@@ -501,6 +532,7 @@ namespace SAIN.Patches.Generic
                 __result = false;
                 return false;
             }
+
             return true;
         }
     }

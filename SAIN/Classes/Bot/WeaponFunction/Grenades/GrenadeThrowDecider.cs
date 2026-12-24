@@ -1,11 +1,11 @@
-﻿using EFT;
+using EFT;
 using SAIN.Preset;
 using SAIN.SAINComponent.Classes.EnemyClasses;
 using UnityEngine;
 
 namespace SAIN.SAINComponent.Classes.WeaponFunction;
 
-public class GrenadeThrowDecider : BotSubClass<BotGrenadeManager>, IBotDecisionClass
+public partial class GrenadeThrowDecider : BotSubClass<BotGrenadeManager>, IBotDecisionClass
 {
     private const float MIN_THROW_DISPERSION = 0.5f;
     private const float MAX_THROW_DISPERSION = 5f;
@@ -14,6 +14,7 @@ public class GrenadeThrowDecider : BotSubClass<BotGrenadeManager>, IBotDecisionC
 
     private float _nextSayNeedGrenadeTime;
     private float _minThrowDistPercent;
+
     private float _maxPower
     {
         get { return BotOwner.WeaponManager.Grenades.MaxPower; }
@@ -46,6 +47,7 @@ public class GrenadeThrowDecider : BotSubClass<BotGrenadeManager>, IBotDecisionC
 
     protected override void UpdatePresetSettings(SAINPresetClass preset)
     {
+        ResetTacticalThrow();
         _grenadesEnabled = preset.GlobalSettings.General.BotsUseGrenades;
 
         var sainSettings = Bot.Info.FileSettings;
@@ -57,7 +59,7 @@ public class GrenadeThrowDecider : BotSubClass<BotGrenadeManager>, IBotDecisionC
         _minFriendlyDistToThrow_SQR = _minFriendlyDistToThrow * _minFriendlyDistToThrow;
         _throwGrenadeFreq = sainSettings.Grenade.ThrowGrenadeFrequency;
         _throwGrenadeFreqMax = sainSettings.Grenade.ThrowGrenadeFrequency_MAX;
-        _minThrowDistPercent = 0.66f;
+        _minThrowDistPercent = TacticalRoleScope.OwnsNativeCorrections(Bot) ? 0f : 0.66f;
 
         _blindCornerDistToThrow = 5f;
         _blindCornerDistToLastKnown_Max_SQR = _blindCornerDistToThrow * _blindCornerDistToThrow;
@@ -68,7 +70,6 @@ public class GrenadeThrowDecider : BotSubClass<BotGrenadeManager>, IBotDecisionC
     private bool _canThrowGrenades = true;
     private bool _canThrowAtVisEnemies = false;
     private bool _canThrowWhileSprint = false;
-    private float _timeSinceSeenBeforeThrow = 3f;
     private float _maxTimeSinceUpdatedCanThrow = 120f;
     private float _minEnemyDistToThrow = 8f;
     private float _throwGrenadeFreq = 5f;
@@ -85,29 +86,45 @@ public class GrenadeThrowDecider : BotSubClass<BotGrenadeManager>, IBotDecisionC
 
     public bool GetDecision(Enemy enemy, out string reason)
     {
+        if (GlobalSettings.General.JudgeOffensiveGrenades && TacticalRoleScope.Supports(Bot) && TacticalIntegration.Allows(Bot))
+        {
+            ObserveGrenadeContact(enemy);
+        }
+
         if (enemy.IsAI && !GlobalSettings.General.BotVsBotGrenade)
         {
             reason = "noGoodTarget";
             return false;
         }
+
         if (!_grenadesEnabled || !_canThrowGrenades)
         {
             reason = "grenadesDisabled";
             return false;
         }
+
         if (BotOwner.WeaponManager?.Grenades.ThrowindNow == true)
         {
             reason = "throwingNow";
             return true;
         }
+
+        if (Bot.DoorTactic?.BlocksItemUse == true)
+        {
+            reason = "doorItemAnimation";
+            return false;
+        }
+
         if (!CheckCanThrow(out reason))
         {
             return false;
         }
+
         if (!CanThrowAtEnemy(enemy, out reason))
         {
             return false;
         }
+
         var grenades = BotOwner.WeaponManager.Grenades;
         if (!grenades.HaveGrenade)
         {
@@ -123,12 +140,28 @@ public class GrenadeThrowDecider : BotSubClass<BotGrenadeManager>, IBotDecisionC
             return false;
         }
 
-        if (FindThrowTarget(enemy) && TryThrowGrenade())
+        if (!PrepareCarriedGrenade(grenades))
+        {
+            ResetTacticalThrow();
+            _nextPossibleAttempt = Time.time + 1.5f;
+            reason = "noOffensiveGrenade";
+            return false;
+        }
+
+        bool tactical =
+            GlobalSettings.General.TacticalGrenadeTrajectories && TacticalRoleScope.Supports(Bot) && TacticalIntegration.Allows(Bot);
+        if (!tactical)
+        {
+            ResetTacticalThrow();
+        }
+
+        if (tactical ? TryTacticalThrow(enemy) : FindThrowTarget(enemy) && TryThrowGrenade())
         {
             _nextPossibleAttempt = Time.time + Random.Range(_throwGrenadeFreq, _throwGrenadeFreqMax);
             reason = "startThrow";
             return true;
         }
+
         reason = "noGoodTarget";
         return false;
     }
@@ -143,6 +176,7 @@ public class GrenadeThrowDecider : BotSubClass<BotGrenadeManager>, IBotDecisionC
                 reason = "changingWeapon";
                 return false;
             }
+
             if (weaponManager.Reload.Reloading)
             {
                 reason = "reloading";
@@ -155,105 +189,66 @@ public class GrenadeThrowDecider : BotSubClass<BotGrenadeManager>, IBotDecisionC
             reason = "nextAttemptTime";
             return false;
         }
+
         if (!_canThrowWhileSprint && (Player.IsSprintEnabled || Bot.Mover.Running))
         {
             reason = "running";
             return false;
         }
+
         if (Player.HandsController.IsInInteractionStrictCheck())
         {
             reason = "handsController Busy";
             return false;
         }
+
         reason = "canThrow";
         return true;
     }
 
     private bool CanThrowAtEnemy(Enemy enemy, out string reason)
     {
-        if (!_canThrowAtVisEnemies)
+        if (enemy.IsVisible || enemy.InLineOfSight)
         {
-            if (enemy.IsVisible || enemy.InLineOfSight)
+            if (!_canThrowAtVisEnemies)
             {
                 reason = "enemyVisible";
                 return false;
             }
-            if (enemy.TimeSinceSeen < _timeSinceSeenBeforeThrow)
-            {
-                reason = "enemySeenRecent";
-                return false;
-            }
         }
+        else if (enemy.TimeSinceSeen < Bot.Info.FileSettings.Grenade.TimeSinceSeenBeforeThrow)
+        {
+            reason = "enemySeenRecent";
+            return false;
+        }
+
         if (enemy.TimeSinceLastKnownUpdated > _maxTimeSinceUpdatedCanThrow)
         {
             reason = "lastUpdatedTooLong";
             return false;
         }
+
         var lastKnown = enemy.KnownPlaces.LastKnownPlace;
         if (lastKnown == null)
         {
             reason = "nullLastKnown";
             return false;
         }
+
         if (lastKnown.DistanceToBot > _maxEnemyDistToCheckThrow)
         {
             reason = "tooFar";
             return false;
         }
+
         if (lastKnown.DistanceToBot < _minEnemyDistToThrow)
         {
             reason = "tooClose";
             return false;
         }
+
         reason = string.Empty;
         return true;
-    }
-
-    private bool FindThrowTarget(Enemy enemy)
-    {
-        EnemyPlace lastKnown = enemy.KnownPlaces.LastKnownPlace;
-        if (lastKnown != null)
-        {
-            Vector3 lastKnownPos = lastKnown.Position;
-            if (!CheckFriendlyDistances(lastKnownPos))
-            {
-                return false;
-            }
-            var angles = Bot.Memory.Location.IsIndoors ? _indoorAngles : _outdoorAngles;
-            if (TryThrowToPos(lastKnownPos, "LastKnownPosition", lastKnown.DistanceToBot, angles))
-            {
-                return true;
-            }
-            if (CheckCanThrowBlindCorner(enemy, lastKnownPos))
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private bool CheckCanThrowBlindCorner(Enemy enemy, Vector3 lastKnownPos)
-    {
-        Vector3? blindCorner = enemy.VisiblePathPoint;
-        if (blindCorner == null)
-        {
-            return false;
-        }
-        Vector3 blindCornerPos = blindCorner.Value;
-        float sqrMag = (blindCornerPos - lastKnownPos).sqrMagnitude;
-        if (sqrMag > _blindCornerDistToLastKnown_Max_SQR)
-        {
-            return false;
-        }
-        if (!CheckFriendlyDistances(blindCornerPos))
-        {
-            return false;
-        }
-        if (TryThrowToPos(blindCornerPos, "BlindCornerToEnemy", Mathf.Sqrt(sqrMag), AIGreandeAng.ang5))
-        {
-            return true;
-        }
-        return false;
     }
 
     private bool TryThrowToPos(Vector3 pos, string posString, float distance, params AIGreandeAng[] possibleAngles)
@@ -275,11 +270,13 @@ public class GrenadeThrowDecider : BotSubClass<BotGrenadeManager>, IBotDecisionC
         {
             return dispersionMin;
         }
+
         float dispersionMax = MAX_THROW_DISPERSION;
         if (range >= MAX_THROW_DISTANCE_DISPERSION)
         {
             return dispersionMax;
         }
+
         range = Mathf.Clamp(range, MIN_THROW_DISTANCE_DISPERSION, MAX_THROW_DISTANCE_DISPERSION);
         float num = MAX_THROW_DISTANCE_DISPERSION - MIN_THROW_DISTANCE_DISPERSION;
         float num2 = range - MIN_THROW_DISTANCE_DISPERSION;
@@ -314,8 +311,54 @@ public class GrenadeThrowDecider : BotSubClass<BotGrenadeManager>, IBotDecisionC
         return Random.Range(-maxJitter, maxJitter);
     }
 
+    // Relocation can reuse a live EFT preparation once. Other combat actions own any pending trajectory search.
+    internal bool TryPreparedRelocation(Enemy enemy, Vector3 destination, out Vector3 target)
+    {
+        target = default;
+        if (
+            !_grenadesEnabled
+            || !_canThrowGrenades
+            || enemy.IsAI && !GlobalSettings.General.BotVsBotGrenade
+            || !CheckCanThrow(out _)
+            || !CanThrowAtEnemy(enemy, out _)
+        )
+        {
+            return false;
+        }
+
+        var equipment = BotOwner.WeaponManager.Grenades;
+        var item = equipment.grenade;
+        var arc = equipment.AIGreanageThrowData;
+        if (
+            item == null
+            || item.IsDummy
+            || item.GetExplDelay < 2.5
+            || item.ThrowType.ToString().IndexOf("smoke", System.StringComparison.OrdinalIgnoreCase) >= 0
+            || arc == null
+            || !arc.CanThrow
+            || !arc.IsUpToDate()
+            || !enemy.LastKnownPosition.HasValue
+        )
+        {
+            return false;
+        }
+
+        target = arc.Target;
+        return float.IsFinite(target.sqrMagnitude)
+            && (target - enemy.LastKnownPosition.Value).sqrMagnitude <= 36f
+            && (target - Bot.Position).sqrMagnitude > 36f
+            && (target - destination).sqrMagnitude > 36f
+            && CheckFriendlyDistances(target)
+            && TryThrowGrenade();
+    }
+
     private bool TryThrowGrenade()
     {
+        if (Bot.DoorTactic?.BlocksItemUse == true)
+        {
+            return false;
+        }
+
         var grenades = BotOwner.WeaponManager.Grenades;
         if (!grenades.ReadyToThrow)
         {
@@ -327,11 +370,60 @@ public class GrenadeThrowDecider : BotSubClass<BotGrenadeManager>, IBotDecisionC
             return false;
         }
 
+        if (FilterGrenades)
+        {
+            var actual = grenades.grenade;
+            var arc = grenades.AIGreanageThrowData;
+            if (
+                actual == null
+                || grenades.ThrowindNow
+                || !GameIdentity.Same(actual, ChooseCarriedGrenade(actual))
+                || (_throwItem != null && !GameIdentity.Same(actual, _throwItem))
+                || (arc.GrenadeType is { HasValue: true } type && type.Value != actual.ThrowType)
+            )
+            {
+                return false;
+            }
+
+            arc.GrenadeType = new Il2CppSystem.Nullable<EFT.InventoryLogic.ThrowWeapType>(); // EFT would otherwise reselect an item by type after validation.
+        }
+
+        bool useJudgment =
+            GlobalSettings.General.JudgeOffensiveGrenades && TacticalRoleScope.Supports(Bot) && TacticalIntegration.Allows(Bot);
+        if (useJudgment && !WorthThrowing())
+        {
+            if (_throwEnemy != null)
+            {
+                RecordThrow(_throwEnemy, "save-grenade");
+            }
+
+            ResetTacticalThrow();
+            return false;
+        }
+
+        if (!ApplyTimedGrenade(grenades, grenades.AIGreanageThrowData))
+        {
+            return false;
+        }
+
+        if (_throwEnemy != null || useJudgment)
+        {
+            _pendingRelease = grenades.grenade;
+            _releaseDeadline = Time.time + 8f;
+        }
+
+        var selected = grenades.grenade;
         if (grenades.DoThrow())
         {
+            if (Bot.Squad.BotInGroup)
+            {
+                Bot.Squad.SquadInfo?.CoordinatedThrow.OnNativeRequest(Bot, selected);
+            }
+
             return true;
         }
 
+        _pendingRelease = null;
         return false;
     }
 

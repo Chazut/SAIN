@@ -21,11 +21,17 @@ public class BotLightController : BotComponentClassBase
         {
             return;
         }
+
         updateLightToggle();
     }
 
     private void updateLightToggle()
     {
+        if (_devices.Update(Bot, wantLightOn, SAINPlugin.LoadedPreset.GlobalSettings.General.TacticalDevices))
+        {
+            return;
+        }
+
         if ((Bot.SAINLayersActive || Bot.HasEnemy) && IsLightEnabled != wantLightOn && _nextLightChangeTime < Time.time)
         {
             _nextLightChangeTime = Time.time + _changelightFreq * UnityEngine.Random.Range(0.66f, 1.33f);
@@ -65,6 +71,17 @@ public class BotLightController : BotComponentClassBase
     }
 
     private bool wantLightOn;
+    private readonly WeaponDeviceController _devices = new();
+
+    internal void InventoryChanged()
+    {
+        _devices.InventoryChanged();
+    }
+
+    internal void BeforeHolster(Player.FirearmController hand)
+    {
+        _devices.BeforeHolster(Bot, hand, SAINPlugin.LoadedPreset.GlobalSettings.General.TacticalDevices);
+    }
 
     public void ToggleLaser(bool value) { }
 
@@ -91,10 +108,12 @@ public class BotLightController : BotComponentClassBase
         {
             return;
         }
+
         if (BotOwner.ShootData.Shooting)
         {
             return;
         }
+
         if (enemy != null)
         {
             if (!enemy.Seen)
@@ -122,6 +141,7 @@ public class BotLightController : BotComponentClassBase
                 {
                     ToggleLight(false);
                 }
+
                 return;
             }
 
@@ -142,6 +162,7 @@ public class BotLightController : BotComponentClassBase
                 _nextRandomTime = Time.time + _randomFreq * UnityEngine.Random.Range(0.66f, 1.33f);
                 _randomTime = UnityEngine.Random.Range(_minRandom, _maxRandom);
             }
+
             return _randomTime;
         }
     }

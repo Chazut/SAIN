@@ -37,27 +37,45 @@ public sealed class PlayerTransformClass
         return Quaternion.Euler(x, y, z) * LookDirection;
     }
 
+    private PlayerBones _eyeBones;
+    private BodyPartCollider _eyeCollider;
+
     public void ManualUpdate(Player player, bool isAI)
     {
         Vector3 playerPosition = player.Position;
         Vector3 playerLookDir = player.LookDirection;
-        BifacialTransform headTransform = player.PlayerBones.Head;
-        BifacialTransform bodyTransform = player.PlayerBones.Ribcage;
-
-        // zombies don't have eye part
-        EBodyPartColliderType eyePart = player.PlayerBones.BodyPartCollidersDictionary.ContainsKey(EBodyPartColliderType.Eyes)
-            ? EBodyPartColliderType.Eyes
-            : EBodyPartColliderType.HeadCommon;
-        BodyPartCollider eyeCollider = player.PlayerBones.BodyPartCollidersDictionary[eyePart];
+        PlayerBones bones = player.PlayerBones;
+        BifacialTransform headTransform = bones.Head;
+        BifacialTransform bodyTransform = bones.Ribcage;
 
         Position = playerPosition;
         LookDirection = playerLookDir;
-        EyePosition = eyeCollider.Center;
+        EyePosition = GetEyePosition(bones);
         BodyPosition = bodyTransform.position;
 
         WeaponData = WeaponData.Update(playerPosition, player);
         NavData = NavData.Update(playerPosition, isAI);
         VelocityData = VelocityData.Update(player.MovementContext.Velocity);
-        HeadData = HeadData.Update(headTransform.position, headTransform.rotation, headTransform.up);
+        HeadData = HeadData.Update(headTransform.position, headTransform.up);
+    }
+
+    private Vector3 GetEyePosition(PlayerBones bones)
+    {
+        if (ReferenceEquals(_eyeBones, bones) && _eyeCollider != null)
+        {
+            return _eyeCollider.Center;
+        }
+
+        _eyeBones = bones;
+        var colliders = bones.BodyPartCollidersDictionary;
+        if (colliders.TryGetValue(EBodyPartColliderType.Eyes, out _eyeCollider) && _eyeCollider != null)
+        {
+            return _eyeCollider.Center;
+        }
+
+        // Zombies have no eye collider. Retry on later frames in case the skeleton is still loading.
+        return colliders.TryGetValue(EBodyPartColliderType.HeadCommon, out var head) && head != null
+            ? head.Center
+            : bones.Head.position;
     }
 }

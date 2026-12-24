@@ -12,7 +12,9 @@ public struct AISoundData(SoundEvent InSound, BotComponent InBot, float InPlayer
     public readonly BotComponent Bot = InBot;
     public readonly Enemy Enemy = InEnemy;
     public readonly float PlayerDistance = InPlayerDistance;
+    internal float ReactionDelay;
     public readonly float SoundTravelTime = InPlayerDistance / InSound.SoundSpeed;
+
     public readonly Player HeardPlayer
     {
         get { return Sound.GetPlayer(); }
@@ -55,6 +57,11 @@ public struct AISoundData(SoundEvent InSound, BotComponent InBot, float InPlayer
 
     public readonly bool CanReport(float ReactionDelay)
     {
-        return Sound.IsValid() && Time.time - Sound.TimeCreated >= SoundTravelTime + ReactionDelay;
+        return Sound.IsValid() && HasArrived(ReactionDelay);
+    }
+
+    internal readonly bool HasArrived(float delay)
+    {
+        return Time.time - Sound.TimeCreated >= SoundTravelTime + delay;
     }
 }

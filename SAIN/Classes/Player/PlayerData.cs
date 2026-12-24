@@ -2,6 +2,7 @@
 using EFT;
 using SAIN.Models.PlayerData;
 using SAIN.ManagedJobs;
+using SAIN.Types.Jobs;
 using UnityEngine;
 
 namespace SAIN.Components.PlayerComponentSpace;
@@ -10,8 +11,25 @@ public class OtherPlayerData(string id, PlayerComponent Component)
 {
     public readonly string ProfileId = id;
     public readonly PlayerComponent OtherPlayerComponent = Component;
-    public PlayerDistanceData DistanceData { get; } = new PlayerDistanceData(Component);
-    public OtherPlayerLoSData LoSData { get; } = new OtherPlayerLoSData(Component.Player);
+
+    public PlayerDistanceData DistanceData { get; } = new PlayerDistanceData();
+
+    private OtherPlayerLoSData _loSData;
+    private bool _disposed;
+
+    // Keep the public API for other mods without allocating two persistent arrays for every player pair.
+    public OtherPlayerLoSData LoSData
+    {
+        get
+        {
+            if (_disposed)
+            {
+                throw new System.ObjectDisposedException(nameof(OtherPlayerData));
+            }
+
+            return _loSData ??= new OtherPlayerLoSData(OtherPlayerComponent.Player);
+        }
+    }
 
     public bool IsInHearingRadius_Footsteps
     {
@@ -25,12 +43,16 @@ public class OtherPlayerData(string id, PlayerComponent Component)
 
     public void Dispose()
     {
-        LoSData.Dispose();
+        _disposed = true;
+        _loSData?.Dispose();
+        _loSData = null;
     }
 }
 
 public class OtherPlayerLoSData
 {
+    private JobHandle _pendingRaycasts;
+
     public NativeArray<RaycastCommand> RaycastCommands { get; private set; }
     public NativeArray<RaycastHit> RaycastHits { get; private set; }
     public BodyColliderLoSData[] RaycastArray { get; private set; }
@@ -70,7 +92,10 @@ public class OtherPlayerLoSData
 
         BodyPartColliders = [.. _bodyPartColliders];
 
-        Logger.LogDebug($"Found [{BodyPartColliders.Length}] Parts for [{player.name}]");
+        if (Logger.DebugEnabled)
+        {
+            Logger.LogDebug($"Found [{BodyPartColliders.Length}] Parts for [{player.name}]");
+        }
 
         _bodyPartColliders.Clear();
         _bodyPartColliderTypes.Clear();
@@ -78,21 +103,25 @@ public class OtherPlayerLoSData
 
     public JobHandle ScheduleRaycasts(Vector3 origin, QueryParameters queryParams)
     {
+        _pendingRaycasts.Complete();
         var commands = RaycastCommands;
         var hits = RaycastHits;
         int count = RaycastArray.Length;
         for (int i = 0; i < count; i++)
         {
-            commands[i] = new RaycastCommand(origin, BodyPartColliders[i].Center - origin, queryParams, 1f);
+            commands[i] = PathVisionJob.PathRay(origin, BodyPartColliders[i].Center, queryParams);
             hits[i] = default;
         }
+
         RaycastCommands = commands;
         RaycastHits = hits;
-        return ManagedRaycast.ScheduleBatch(commands, hits, count);
+        _pendingRaycasts = ManagedRaycast.ScheduleBatch(commands, hits, count);
+        return _pendingRaycasts;
     }
 
     public void ReadLoSRaycastResults()
     {
+        _pendingRaycasts.Complete();
         var resultsCache = RaycastArray;
         for (int i = 0; i < RaycastHits.Length; i++)
         {
@@ -103,11 +132,13 @@ public class OtherPlayerLoSData
                 resultsCache[i].TimeLastLineofSightSuccess = Time.time;
             }
         }
+
         RaycastArray = resultsCache;
     }
 
     public void ReadVisionRaycastResults()
     {
+        _pendingRaycasts.Complete();
         var resultsCache = RaycastArray;
         for (int i = 0; i < RaycastHits.Length; i++)
         {
@@ -118,11 +149,13 @@ public class OtherPlayerLoSData
                 resultsCache[i].TimeLastVisibleSuccess = Time.time;
             }
         }
+
         RaycastArray = resultsCache;
     }
 
     public void ReadShootRaycastResults()
     {
+        _pendingRaycasts.Complete();
         var resultsCache = RaycastArray;
         for (int i = 0; i < RaycastHits.Length; i++)
         {
@@ -133,18 +166,23 @@ public class OtherPlayerLoSData
                 resultsCache[i].TimeLastCanShootSuccess = Time.time;
             }
         }
+
         RaycastArray = resultsCache;
     }
 
     public void Dispose()
     {
+        _pendingRaycasts.Complete();
         if (RaycastCommands.IsCreated)
         {
             RaycastCommands.Dispose();
+            RaycastCommands = default;
         }
+
         if (RaycastHits.IsCreated)
         {
             RaycastHits.Dispose();
+            RaycastHits = default;
         }
     }
 
