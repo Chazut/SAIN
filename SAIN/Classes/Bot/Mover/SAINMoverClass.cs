@@ -609,7 +609,12 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
             && Bot.GoalEnemy == null
             && (BotOwner.Mover.CurrentState != EBotMoverState.NearDoor && !BotOwner.DoorOpener.Interacting) // Door interact animations won't play
 #if SPT5
-            && (Player.HandsController?.TryCast<Player.FirearmController>() is { } fireCont && !fireCont.IsInRemoveOperation()); // Gets stuck indefinitely in operation
+            && Player.HandsController?.TryCast<Player.FirearmController>() is { } fireCont
+            && !fireCont.IsInRemoveOperation()
+            // A patrol layer can start a reload or weapon check with the gun already lowered.
+            // Raise it so the animator can finish the operation without waiting for combat.
+            && !fireCont.IsInReloadOperation()
+            && !InWeaponCheck(fireCont);
 #else
             && (Player.HandsController is Player.FirearmController fireCont && !fireCont.IsInRemoveOperation()); // Gets stuck indefinitely in operation
 #endif
@@ -681,14 +686,13 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
             Player.HandsController is Player.FirearmController firearmController
 #endif
             && !firearmController.IsAiming
+#if !SPT5
             && !firearmController.IsInReloadOperation()
+#endif
             && !firearmController.IsInventoryOpen()
             && !firearmController.IsInInteractionStrictCheck()
             && !firearmController.IsInSpawnOperation()
             && !firearmController.IsHandsProcessing()
-#if SPT5
-            && !InWeaponCheck(firearmController)
-#endif
         )
         {
             return true;

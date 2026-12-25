@@ -35,6 +35,23 @@ firearm.CurrentHandsOperation = new Player.FirearmController.UtilityOperation();
 Tick(64, false, "An active weapon check outlasts the minimum hold");
 firearm.CurrentHandsOperation = null;
 Tick(65, true, "Patrol resumes after the weapon check");
+// A patrol layer can ask the game to reload without changing the combat layer.
+mover.BotOwner.WeaponManager.Reload.Reloading = true;
+firearm.ReloadOperation = true;
+Tick(65.3f, false, "A reload already underway must release an existing patrol stance");
+mover.BotOwner.WeaponManager.Reload.Reloading = false;
+Tick(66, false, "Hands still reloading after the bot reload flag cleared");
+Tick(90, false, "A long operation must finish before the weapon is lowered");
+firearm.ReloadOperation = false;
+Tick(91, true, "Patrol resumes without needing an enemy");
+firearm.ReloadOperation = true;
+Tick(92, false, "A hands reload alone releases an existing patrol stance");
+firearm.ReloadOperation = false;
+Tick(93, true, "Normal patrol after the hands reload");
+firearm.CurrentHandsOperation = new Player.FirearmController.UtilityOperation();
+Tick(94, false, "A game weapon check started in patrol also needs the weapon raised");
+firearm.CurrentHandsOperation = null;
+Tick(95, true, "Normal patrol after the game weapon check");
 #endif
 Console.WriteLine($"{checks} native post-combat stance transitions passed.");
 
@@ -83,7 +100,8 @@ internal class Player
 #endif
         internal bool IsAiming => false;
         internal bool IsInRemoveOperation() => false;
-        internal bool IsInReloadOperation() => false;
+        internal bool ReloadOperation { get; set; }
+        internal bool IsInReloadOperation() => ReloadOperation;
         internal bool IsInventoryOpen() => false;
         internal bool IsInInteractionStrictCheck() => false;
         internal bool IsInSpawnOperation() => false;
