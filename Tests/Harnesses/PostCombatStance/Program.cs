@@ -52,6 +52,46 @@ firearm.CurrentHandsOperation = new Player.FirearmController.UtilityOperation();
 Tick(94, false, "A game weapon check started in patrol also needs the weapon raised");
 firearm.CurrentHandsOperation = null;
 Tick(95, true, "Normal patrol after the game weapon check");
+
+// The ADAR stayed in this left-hand state after patrol had already been dropped.
+var anim = new Animator();
+firearm._weaponPrefab = new() { _animator = anim };
+void ExpectCheck(float t, bool ready, int reads, string reason)
+{
+    Time.time = t;
+    if (mover.ReadyForWeaponCheck() != ready || anim.Reads != reads) throw new Exception(reason);
+    checks++;
+}
+ExpectCheck(96, false, 1, "Drop patrol with an idle animator");
+anim.State = -2137829858; // Hands.L ACTIONS START on the ADAR
+ExpectCheck(96.2f, false, 1, "Do not poll while patrol settles");
+ExpectCheck(96.7f, false, 2, "A left-hand action can outlast the patrol drop");
+ExpectCheck(97.2f, false, 2, "Repeated requests must not poll the animator every frame");
+ExpectCheck(97.4f, false, 3, "Still busy on retry");
+Tick(98.1f, true, "Waiting on the left hand must not keep extending the patrol hold");
+ExpectCheck(98.2f, false, 4, "Do not interrupt the left-hand action to drop patrol");
+Tick(98.4f, true, "Leave the stance alone while the animator is occupied");
+anim.State = -1479210739; // Hands.IDLE
+ExpectCheck(99, false, 5, "Recovery must still drop patrol");
+ExpectCheck(99.7f, true, 6, "A recovered animator allows the check after settling");
+anim.State = -2137829858;
+anim.enabled = false;
+ExpectCheck(100, true, 6, "Do not read a disabled animator");
+anim.enabled = true;
+anim.layerCount = 0;
+ExpectCheck(102, true, 6, "Do not read a missing base layer");
+firearm._weaponPrefab._animator = null;
+ExpectCheck(103, true, 6, "Missing animator retains normal eligibility");
+mover.Player.HandsController = new object();
+ExpectCheck(104, true, 6, "Other hands are unaffected");
+mover.Player.HandsController = firearm;
+firearm._weaponPrefab._animator = anim;
+anim.layerCount = 1;
+anim.State = -1821557201;
+ExpectCheck(105, false, 7, "The AUG can remain in RELOAD IN after the hands operation ended");
+anim.State = -1479210739;
+ExpectCheck(105.4f, false, 7, "Do not poll a pending animation every frame");
+ExpectCheck(105.8f, true, 8, "Allow the chamber check once the weapon is idle");
 #endif
 Console.WriteLine($"{checks} native post-combat stance transitions passed.");
 
@@ -97,6 +137,7 @@ internal class Player
 #if SPT5
         internal class UtilityOperation { }
         internal object CurrentHandsOperation;
+        internal WeaponPrefab _weaponPrefab;
 #endif
         internal bool IsAiming => false;
         internal bool IsInRemoveOperation() => false;
@@ -108,6 +149,28 @@ internal class Player
         internal bool IsHandsProcessing() => false;
     }
 }
+#if SPT5
+internal class WeaponPrefab { internal Animator _animator; }
+internal class Animator
+{
+    internal bool enabled = true;
+    internal int layerCount = 1, State = -1479210739, Reads;
+    internal static int StringToHash(string name) =>
+        name switch
+        {
+            "Hands.L ACTIONS START" => -2137829858,
+            "Hands.RELOAD IN" => -1821557201,
+            _ => throw new Exception("Unexpected animator state")
+        };
+    internal AnimatorStateInfo GetCurrentAnimatorStateInfo(int layer)
+    {
+        if (layer != 0) throw new Exception("Expected the weapon base layer");
+        Reads++;
+        return new(State);
+    }
+}
+internal readonly record struct AnimatorStateInfo(int fullPathHash);
+#endif
 internal class MovementContext
 {
     internal bool IsSprintEnabled { get; set; }

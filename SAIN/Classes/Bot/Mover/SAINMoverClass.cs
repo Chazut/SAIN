@@ -628,6 +628,9 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
     // So a check waits until patrol stance is dropped and the animator has settled, and the stance stays off until it ends.
     private const float WEAPON_CHECK_SETTLE_TIME = 0.6f;
     private const float WEAPON_CHECK_HOLD_TIME = 2f;
+    private static readonly int LeftActionStart = Animator.StringToHash("Hands.L ACTIONS START");
+    private static readonly int ReloadIn = Animator.StringToHash("Hands.RELOAD IN");
+    private float _nextWeaponCheckProbe;
     private float _holdPatrolStanceUntil;
     private float _patrolDroppedForCheckAt = -100f;
 
@@ -638,6 +641,26 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
     public bool ReadyForWeaponCheck()
     {
         float now = Time.time;
+        if (now < _nextWeaponCheckProbe || now - _patrolDroppedForCheckAt < WEAPON_CHECK_SETTLE_TIME)
+        {
+            return false;
+        }
+
+        // The weapon animator can still be busy after the hands operation ends.
+        // Optional checks would time out waiting for an event in either state.
+        // Retry without interrupting the animation or extending the patrol hold.
+        var gun = Player.HandsController?.TryCast<Player.FirearmController>();
+        var animator = gun?._weaponPrefab?._animator;
+        if (animator != null && animator.enabled && animator.layerCount > 0)
+        {
+            int state = animator.GetCurrentAnimatorStateInfo(0).fullPathHash;
+            if (state == LeftActionStart || state == ReloadIn)
+            {
+                _nextWeaponCheckProbe = now + WEAPON_CHECK_SETTLE_TIME;
+                return false;
+            }
+        }
+
         MovementContext movementContext = Player.MovementContext;
         if (movementContext == null)
         {
@@ -650,7 +673,7 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
             _patrolDroppedForCheckAt = now;
             return false;
         }
-        return now - _patrolDroppedForCheckAt >= WEAPON_CHECK_SETTLE_TIME;
+        return true;
     }
 
     private static bool InWeaponCheck(Player.FirearmController firearmController)
