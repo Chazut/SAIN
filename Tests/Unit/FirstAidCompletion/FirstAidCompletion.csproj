@@ -5,6 +5,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../../SAIN/Patches/Fixes/WeaponCallbackGuard.cs" Link="WeaponCallbackGuard.cs" />
+    <Compile Include="../../../SAIN/Patches/Fixes/DisposedSurgeryCompletionPatch.cs" Link="DisposedSurgeryCompletionPatch.cs" />
     <Compile Include="../../../SAIN/Patches/Fixes/DisposedFirstAidCompletionPatch.cs" Link="DisposedFirstAidCompletionPatch.cs" />
   </ItemGroup>
 </Project>

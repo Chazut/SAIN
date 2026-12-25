@@ -1,6 +1,5 @@
 #if SPT5
 using System.Reflection;
-using Comfort.Common;
 using EFT;
 using HarmonyLib;
 using SPTushonka.Reflection.Patching;
@@ -19,12 +18,7 @@ internal sealed class DisposedFirstAidCompletionPatch : ModulePatch
     [PatchPrefix]
     internal static bool Prefix(BotFirstAid.__c__DisplayClass42_0 __instance)
     {
-        if (Singleton<AbstractGame>.Instance?.Status is not (GameStatus.SoftStopping or GameStatus.Stopping or GameStatus.Stopped))
-        {
-            return true;
-        }
-
-        if (__instance?.__4__this?._owner?.WeaponManager is not { _disposed: true, Selector: null })
+        if (!WeaponCallbackGuard.SelectorDisposedAtShutdown(__instance?.__4__this?._owner?.WeaponManager))
         {
             return true;
         }
