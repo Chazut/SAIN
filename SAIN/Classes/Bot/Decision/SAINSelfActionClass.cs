@@ -28,13 +28,21 @@ public class SAINSelfActionClass : BotComponentClassBase
         base.ManualUpdate();
         if (InterruptedReload.Active)
         {
+#if SPT5
             InterruptedReload.Observe(Player.HandsController?.Item?.TryCast<Weapon>(), BotOwner.WeaponManager?.Reload?.Reloading == true, Time.time);
+#else
+            InterruptedReload.Observe(Player.HandsController?.Item as Weapon, BotOwner.WeaponManager?.Reload?.Reloading == true, Time.time);
+#endif
         }
 
         var receipt = Bot.Decision?.SelfActionDecisions?.AidReceipt;
         if (receipt?.Pending == true)
         {
+#if SPT5
             if (BotOwner.Medecine?.Using == false && Player.HandsController?.TryCast<IMedsController>() == null)
+#else
+            if (BotOwner.Medecine?.Using == false && Player.HandsController is not IMedsController)
+#endif
             {
                 receipt.Finish(Bot, Time.time);
             }
@@ -192,14 +200,27 @@ public class SAINSelfActionClass : BotComponentClassBase
             }
 
             _firstAidTimer = Time.time + 5f;
+#if SPT5
             if (scoped && heal._bodyPartToHeal is { HasValue: true } part && heal.CurUsingMeds is EFT.InventoryLogic.Meds med)
             {
                 Bot.Decision.SelfActionDecisions.AidReceipt.Begin(Bot, med, part.Value);
             }
 
             heal.TryApplyToCurrentPart(new Il2CppSystem.Nullable<int>());
+#else
+            if (scoped && heal._bodyPartToHeal is EBodyPart part && heal.CurUsingMeds is EFT.InventoryLogic.Meds med)
+            {
+                Bot.Decision.SelfActionDecisions.AidReceipt.Begin(Bot, med, part);
+            }
+
+            heal.TryApplyToCurrentPart();
+#endif
             // The game starts nothing when the item cannot be applied to the part or a reload is running
+#if SPT5
             return heal.Using || Player.HandsController?.TryCast<IMedsController>() != null;
+#else
+            return heal.Using || Player.HandsController is IMedsController;
+#endif
         }
 
         return false;
@@ -240,7 +261,11 @@ public class SAINSelfActionClass : BotComponentClassBase
             _stimTimer = Time.time + 3f;
             try
             {
+#if SPT5
                 stims.TryApply(false, new Il2CppSystem.Nullable<int>()); /* SPT 5.0: optional Il2CppSystem.Nullable params default to null, which throws; pass an empty one */
+#else
+                stims.TryApply();
+#endif
             }
             catch { }
             return true;
@@ -258,7 +283,11 @@ public class SAINSelfActionClass : BotComponentClassBase
 
     public void BotCancelReload()
     {
+#if SPT5
         if (BotOwner.WeaponManager?.Reload?.Reloading == true && Player.HandsController?.TryCast<Player.FirearmController>() is { } firearm)
+#else
+        if (BotOwner.WeaponManager?.Reload?.Reloading == true && Player.HandsController is Player.FirearmController firearm)
+#endif
         {
             InterruptedReload.RequestFinish(firearm);
         }

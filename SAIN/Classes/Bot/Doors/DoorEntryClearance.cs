@@ -1,8 +1,10 @@
 using System;
 using EFT;
 using EFT.Interactive;
-using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
+#if SPT5
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+#endif
 
 namespace SAIN.SAINComponent.Classes.Mover;
 
@@ -10,10 +12,17 @@ namespace SAIN.SAINComponent.Classes.Mover;
 // buffer; a saturated retry cannot certify the lane.
 internal static class DoorEntryClearance
 {
+#if SPT5
     private static readonly Il2CppReferenceArray<Collider> _smallOverlaps = new(24);
     private static readonly Il2CppReferenceArray<Collider> _largeOverlaps = new(128);
     private static readonly Il2CppStructArray<RaycastHit> _smallHits = new(24);
     private static readonly Il2CppStructArray<RaycastHit> _largeHits = new(128);
+#else
+    private static readonly Collider[] _smallOverlaps = new Collider[24];
+    private static readonly Collider[] _largeOverlaps = new Collider[128];
+    private static readonly RaycastHit[] _smallHits = new RaycastHit[24];
+    private static readonly RaycastHit[] _largeHits = new RaycastHit[128];
+#endif
 
     private static int Mask
     {
@@ -101,8 +110,13 @@ internal static class DoorEntryClearance
         bool sweep = travel.sqrMagnitude > .0001f;
         for (int retry = 0; retry < 2; retry++)
         {
+#if SPT5
             var contacts = retry == 0 ? _smallOverlaps : _largeOverlaps;
             var hits = retry == 0 ? _smallHits : _largeHits;
+#else
+            Collider[] contacts = retry == 0 ? _smallOverlaps : _largeOverlaps;
+            RaycastHit[] hits = retry == 0 ? _smallHits : _largeHits;
+#endif
             int count = 0;
             try
             {
@@ -123,8 +137,13 @@ internal static class DoorEntryClearance
                     var collider = sweep ? hits[i].collider : contacts[i];
                     if (
                         collider != null
+#if SPT5
                         && collider.GetComponentInParent<Player>() != owner
                         && (door == null || collider.GetComponentInParent<Door>() != door)
+#else
+                        && !ReferenceEquals(collider.GetComponentInParent<Player>(), owner)
+                        && (door == null || !ReferenceEquals(collider.GetComponentInParent<Door>(), door))
+#endif
                     )
                     {
                         return false;
@@ -138,6 +157,7 @@ internal static class DoorEntryClearance
             }
             finally
             {
+#if SPT5
                 // RaycastHit holds value data. Only the overlap buffer retains game objects.
                 if (!sweep)
                 {
@@ -145,6 +165,15 @@ internal static class DoorEntryClearance
                     {
                         contacts[i] = null;
                     }
+#else
+                if (sweep)
+                {
+                    Array.Clear(hits, 0, count);
+                }
+                else
+                {
+                    Array.Clear(contacts, 0, count);
+#endif
                 }
             }
         }

@@ -106,7 +106,11 @@ internal readonly struct EnemyIdentity
 
     private static ContactFaction FactionOf(string role)
     {
+#if SPT5
         if (Starts(role, "ruaf") || Starts(role, "remnant") || Starts(role, "vsRF"))
+#else
+        if (Starts(role, "ruaf") || Starts(role, "remnant"))
+#endif
         {
             return ContactFaction.RUAF;
         }
@@ -121,7 +125,11 @@ internal readonly struct EnemyIdentity
             return ContactFaction.ISB;
         }
 
+#if SPT5
         if (Starts(role, "blackDiv") || Starts(role, "Black Division") || role.Contains("BlackDiv", StringComparison.OrdinalIgnoreCase))
+#else
+        if (Starts(role, "blackDiv") || Starts(role, "Black Division"))
+#endif
         {
             return ContactFaction.BlackDivision;
         }
@@ -143,7 +151,11 @@ internal readonly struct EnemyIdentity
 
         return role switch
         {
+#if SPT5
             "exUsec" or "exUsecFree" => ContactFaction.Rogue,
+#else
+            "exUsec" => ContactFaction.Rogue,
+#endif
             "pmcBot" => ContactFaction.Raider,
             "arenaFighterEvent" => ContactFaction.Bloodhound,
             "Faction" or "Factions" => ContactFaction.OtherFaction,

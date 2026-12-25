@@ -63,10 +63,12 @@ public class SAINBotTalkClass : BotComponentClassBase
     {
         TickRequirement = ESAINTickState.OnlyNoSleep;
         PhraseObjectsAdd(_phraseDictionary);
+#if SPT5
         if (VoiceFallback.AppliesTo(sain.Info.Profile.WildSpawnType))
         {
             _voiceFallback = new VoiceFallback();
         }
+#endif
         GroupTalk = new GroupTalk(sain);
         EnemyTalk = new EnemyTalk(sain);
         _timeCanTalk = Time.time + UnityEngine.Random.Range(1f, 2f);
@@ -321,12 +323,19 @@ public class SAINBotTalkClass : BotComponentClassBase
         }
 
         ETagStatus etagStatus = (aggressive || Player.Awareness > Time.time) ? ETagStatus.Combat : ETagStatus.Unaware;
+#if SPT5
         // SPT 5.0: new-role voices lack many squad lines; play a close line they have (VoiceFallback).
         EPhraseTrigger played = _voiceFallback != null ? _voiceFallback.Resolve(Player.Speaker, trigger) : trigger;
         if (PlayerComponent.PlayVoiceLine(played, Bot.Memory.Health.HealthStatus | mask | etagStatus, aggressive))
         {
             BotManagerComponent.Instance?.BotHearing.PlayerTalked(played, etagStatus, Player);
             BotOwner.BotsGroup.GroupTalk.PhraseSad(BotOwner, played);
+#else
+        if (PlayerComponent.PlayVoiceLine(trigger, Bot.Memory.Health.HealthStatus | mask | etagStatus, aggressive))
+        {
+            BotManagerComponent.Instance?.BotHearing.PlayerTalked(trigger, etagStatus, Player);
+            BotOwner.BotsGroup.GroupTalk.PhraseSad(BotOwner, trigger);
+#endif
             if (_phraseDictionary.TryGetValue(trigger, out var phrase))
             {
                 phrase.TimeLastSaid = Time.time;
@@ -546,7 +555,9 @@ public class SAINBotTalkClass : BotComponentClassBase
     private float _talkDelayTimer = 0f;
 
     private readonly Dictionary<EPhraseTrigger, PhraseInfo> _phraseDictionary = new();
+#if SPT5
     private readonly VoiceFallback _voiceFallback;
+#endif
 }
 
 public struct BotTalkPackage

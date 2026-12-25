@@ -35,7 +35,11 @@ public partial class BotWeaponInfoClass
     internal void RecordAcceptedRifleDraw(EquipmentSlot slot)
     {
         var equipment = Bot.Player.Inventory?.Equipment;
+#if SPT5
         if (equipment?.GetSlot(slot)?.ContainedItem?.TryCast<Weapon>() is not { } target || !HasAlternative(equipment, target))
+#else
+        if (equipment?.GetSlot(slot)?.ContainedItem is not Weapon target || !HasAlternative(equipment, target))
+#endif
         {
             return;
         }
@@ -49,22 +53,38 @@ public partial class BotWeaponInfoClass
         var shot = PlayerComponent.TimeLastShot;
         bool newShot = shot != _lastInspectedShot;
         _lastInspectedShot = shot;
+#if SPT5
         if (Bot.Player.HandsController?.TryCast<Player.FirearmController>() is not { } gun)
+#else
+        if (Bot.Player.HandsController is not Player.FirearmController gun)
+#endif
         {
             _lastObservedRifle = null;
             return;
         }
 
+#if SPT5
         if (gun.Item?.TryCast<Weapon>() is not { } held)
+#else
+        if (gun.Item is not Weapon held)
+#endif
             return;
 
         if (newShot && held.ReloadMode == Weapon.EReloadMode.ExternalMagazine && ReloadMagazineGain.Loaded(held) <= 1
             && Bot.Player.InventoryController is { } inventory && Bot.Player.Inventory?.Equipment is { } gear)
         {
             var other = gear.GetSlot(EquipmentSlot.FirstPrimaryWeapon)?.ContainedItem == held
+#if SPT5
                 ? gear.GetSlot(EquipmentSlot.SecondPrimaryWeapon)?.ContainedItem?.TryCast<Weapon>()
+#else
+                ? gear.GetSlot(EquipmentSlot.SecondPrimaryWeapon)?.ContainedItem as Weapon
+#endif
                 : gear.GetSlot(EquipmentSlot.SecondPrimaryWeapon)?.ContainedItem == held
+#if SPT5
                     ? gear.GetSlot(EquipmentSlot.FirstPrimaryWeapon)?.ContainedItem?.TryCast<Weapon>()
+#else
+                    ? gear.GetSlot(EquipmentSlot.FirstPrimaryWeapon)?.ContainedItem as Weapon
+#endif
                     : null;
             if (other != null)
             {
@@ -109,9 +129,15 @@ public partial class BotWeaponInfoClass
 
     private static bool HasAlternative(InventoryEquipment equipment, Weapon current)
     {
+#if SPT5
         return equipment.GetSlot(EquipmentSlot.FirstPrimaryWeapon)?.ContainedItem?.TryCast<Weapon>() is { } first && first != current
             || equipment.GetSlot(EquipmentSlot.SecondPrimaryWeapon)?.ContainedItem?.TryCast<Weapon>() is { } second && second != current
             || equipment.GetSlot(EquipmentSlot.Holster)?.ContainedItem?.TryCast<Weapon>() is { } pistol && pistol != current;
+#else
+        return equipment.GetSlot(EquipmentSlot.FirstPrimaryWeapon)?.ContainedItem is Weapon first && first != current
+            || equipment.GetSlot(EquipmentSlot.SecondPrimaryWeapon)?.ContainedItem is Weapon second && second != current
+            || equipment.GetSlot(EquipmentSlot.Holster)?.ContainedItem is Weapon pistol && pistol != current;
+#endif
     }
 
     private static string Describe(Weapon weapon)

@@ -1,13 +1,15 @@
-﻿using SAIN.Extensions;
-using System;
-using System.Collections.Generic;
-using Il2CppInterop.Runtime.InteropTypes;
-using EFT;
+﻿using EFT;
 using SAIN.Components;
 using SAIN.Components.BotController;
 using SAIN.Plugin;
 using SAIN.Preset.Shared.GlobalSettings.Categories.General;
 using static SAIN.Helpers.EnumValues;
+#if SPT5
+using SAIN.Extensions;
+using System;
+using System.Collections.Generic;
+using Il2CppInterop.Runtime.InteropTypes;
+#endif
 
 namespace SAIN;
 
@@ -38,7 +40,11 @@ public static class SAINEnableClass
 
         bool excluded = IsBotExcluded(botOwner);
         var registered = BotSpawnController.Instance?.GetSAIN(player.ProfileId);
+#if SPT5
         if (registered == null || registered.BotOwner == botOwner)
+#else
+        if (registered == null || ReferenceEquals(registered.BotOwner, botOwner))
+#endif
         {
             cache?.Remember(player, excluded);
         }
@@ -52,6 +58,7 @@ public static class SAINEnableClass
     public static bool IsSAINDisabledForBot(IPlayer iPlayer)
     {
         return iPlayer?.IsAI != true || IsSAINDisabledForBot(iPlayer.AIData?.BotOwner);
+#if SPT5
     }
 
     // SPT 5.0: hot patches (vision per body part, MovePlayer per FixedUpdate) find the bot by native pointer. Reading
@@ -102,6 +109,7 @@ public static class SAINEnableClass
     {
         sain = null;
         return (player as IIl2CppObjectBase) is { } native && native.Pointer != IntPtr.Zero && _byPointer.TryGetValue(native.Pointer, out sain);
+#endif
     }
 
     /// <summary>
@@ -148,10 +156,12 @@ public static class SAINEnableClass
             || ExcludeRogues(wildSpawnType)
             || ExcludeRaiders(wildSpawnType)
             || ExcludeBloodHounds(wildSpawnType)
+#if SPT5
             || ExcludeSentries(wildSpawnType)
             || (SAINEnabled.VanillaBlackDivision && WildSpawn.IsBlackDivision(wildSpawnType))
             || (SAINEnabled.VanillaRUAF && WildSpawn.IsRUAF(wildSpawnType))
             || (SAINEnabled.VanillaWedge && WildSpawn.IsWedge(wildSpawnType))
+#endif
             || ExcludeLabyrinthBots(wildSpawnType)
             || ExcludeSpecialBots(wildSpawnType);
     }
@@ -160,7 +170,11 @@ public static class SAINEnableClass
     {
         return wildSpawnType.IsPmcBot()
             || (
+#if SPT5
                 BotSpawnController.Instance?.GetSAIN(botOwner.ProfileId) is { } registered && registered.BotOwner == botOwner
+#else
+                BotSpawnController.Instance?.GetSAIN(botOwner.ProfileId) is { } registered && ReferenceEquals(registered.BotOwner, botOwner)
+#endif
             );
     }
 
@@ -191,17 +205,23 @@ public static class SAINEnableClass
 
     private static bool ExcludeRogues(WildSpawnType wildSpawnType)
     {
+#if SPT5
         return SAINEnabled.VanillaRogues && wildSpawnType.IsRogue();
+#else
+        return SAINEnabled.VanillaRogues && wildSpawnType == WildSpawnType.exUsec;
+#endif
     }
 
     private static bool ExcludeRaiders(WildSpawnType wildSpawnType)
     {
         return SAINEnabled.VanillaRaiders && wildSpawnType == WildSpawnType.pmcBot;
+#if SPT5
     }
 
     private static bool ExcludeSentries(WildSpawnType wildSpawnType)
     {
         return SAINEnabled.VanillaSentries && wildSpawnType == WildSpawnType.sentry;
+#endif
     }
 
     private static bool ExcludeBloodHounds(WildSpawnType wildSpawnType)
@@ -239,7 +259,12 @@ public static class SAINEnableClass
     /// <returns></returns>
     public static bool IsBotInCombat(IPlayer player)
     {
+#if SPT5
         return GetSAIN(player, out var bot) && bot.SAINLayersActive;
+#else
+        GetSAIN(player.ProfileId, out var bot);
+        return bot != null && bot.SAINLayersActive;
+#endif
     }
 
     public static bool GetSAIN(string profileId, out BotComponent sain)

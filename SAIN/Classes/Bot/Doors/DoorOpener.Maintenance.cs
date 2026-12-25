@@ -1,11 +1,15 @@
 using System;
-using System.Collections.Generic;
 using Comfort.Common;
 using EFT;
 using EFT.Interactive;
 using SAIN.Preset.Shared.GlobalSettings.Categories.General;
 using UnityEngine;
 using Stopwatch = System.Diagnostics.Stopwatch;
+#if SPT5
+using System.Collections.Generic;
+#else
+using System.Runtime.CompilerServices;
+#endif
 
 namespace SAIN.SAINComponent.Classes.Mover;
 
@@ -16,12 +20,24 @@ public partial class DoorOpener
         internal int Generation;
         internal int ConsumedGeneration = -1;
         internal float RetryAfter;
+#if SPT5
         internal readonly Dictionary<IntPtr, float> SquadOpens = new();
     }
 
     // A native door and squad can be wrapped more than once over a raid.
     private static readonly Dictionary<IntPtr, DoorHistory> _histories = new();
     internal static void ClearDoorHistories() => _histories.Clear();
+#else
+        internal readonly ConditionalWeakTable<object, OpenStamp> SquadOpens = new();
+    }
+
+    internal sealed class OpenStamp
+    {
+        internal float Time;
+    }
+
+    private static readonly ConditionalWeakTable<Door, DoorHistory> _histories = new();
+#endif
     private static readonly DoorTransitBudget _maintenanceBudget = new();
 
     private static DoorSettings DoorOptions
@@ -29,10 +45,18 @@ public partial class DoorOpener
         get { return SAINPlugin.LoadedPreset.GlobalSettings.General.Doors; }
     }
 
+#if SPT5
     private IntPtr SquadKey => BotOwner.BotsGroup?.Pointer ?? BotOwner.Pointer;
+#else
+    private object SquadKey
+    {
+        get { return (object)BotOwner.BotsGroup ?? Bot; }
+    }
+#endif
 
     internal static DoorHistory History(Door door)
     {
+#if SPT5
         var key = door.Pointer;
         if (!_histories.TryGetValue(key, out var history))
         {
@@ -40,11 +64,18 @@ public partial class DoorOpener
         }
 
         return history;
+#else
+        return _histories.GetOrCreateValue(door);
+#endif
     }
 
     internal static void AdvanceDoorGeneration(WorldInteractiveObject door)
     {
+#if SPT5
         if (door != null && _histories.TryGetValue(door.Pointer, out var history))
+#else
+        if (door is Door hinged && _histories.TryGetValue(hinged, out var history))
+#endif
         {
             ++history.Generation;
         }
@@ -173,7 +204,11 @@ public partial class DoorOpener
             return "retry-cooldown";
         }
 
+#if SPT5
         if (h.SquadOpens.TryGetValue(SquadKey, out var opened) && Time.time - opened < DoorOptions.DoorOpenGrace)
+#else
+        if (h.SquadOpens.TryGetValue(SquadKey, out var opened) && Time.time - opened.Time < DoorOptions.DoorOpenGrace)
+#endif
         {
             return "squad-open-grace";
         }
@@ -285,7 +320,11 @@ public partial class DoorOpener
         internal DoorDataStruct Data;
         internal BotPathDataManual Path;
         internal object Action;
+#if SPT5
         internal IntPtr Squad;
+#else
+        internal object Squad;
+#endif
         internal float StartedPath;
         internal float Started;
         internal float TargetAngle;
@@ -425,7 +464,11 @@ public partial class DoorOpener
             || route.PausedRequested
             || now < w.Started
             || History(d).Generation != w.Generation
+#if SPT5
             || !GameIdentity.Same(DoorInteractionState.Current(d), w.Native)
+#else
+            || !ReferenceEquals(DoorInteractionState.Current(d), w.Native)
+#endif
         )
         {
             _watch = null;
@@ -457,7 +500,11 @@ public partial class DoorOpener
         {
             if (w.Own && w.Target == EDoorState.Open)
             {
+#if SPT5
                 History(d).SquadOpens[w.Squad] = now;
+#else
+                History(d).SquadOpens.GetOrCreateValue(w.Squad).Time = now;
+#endif
             }
 
             if (w.Own && w.Target == EDoorState.Shut)

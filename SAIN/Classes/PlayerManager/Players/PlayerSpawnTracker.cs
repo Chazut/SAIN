@@ -99,7 +99,11 @@ public class PlayerSpawnTracker
 
     private void AddPlayer(IPlayer iPlayer)
     {
+#if SPT5
         var player = GameIdentity.Cast<Player>(iPlayer);
+#else
+        var player = iPlayer as Player;
+#endif
         if (player == null)
         {
 #if DEBUG
@@ -140,7 +144,11 @@ public class PlayerSpawnTracker
 
         if (
             AlivePlayersDictionary.TryGetValue(player.ProfileId, out var current)
+#if SPT5
             && GameIdentity.Same(current.Player, player)
+#else
+            && ReferenceEquals(current.Player, player)
+#endif
             && TryRemove(player.ProfileId, out _)
         )
         {

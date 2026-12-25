@@ -18,6 +18,7 @@ public class BotWeightManagement : BotComponentClassBase
     {
         if (GlobalSettingsClass.Instance.General.BOT_INERTIA_TOGGLE)
         {
+#if SPT5
             // SPT 5.0: SAIN's own weight function is NOT installed. Giving the game a Deferred<float> built from a C# method
             // crashed the game in raid (2026-11-29): Inventory.UpdateTotalWeight (on an item add/remove) invoked the
             // converted Il2CppSystem.Func<float> and jumped to a null pointer. Inventory.UpdateTotalWeight is also inlined
@@ -27,14 +28,23 @@ public class BotWeightManagement : BotComponentClassBase
             //Player.InventoryController.Inventory.TotalWeight = new Deferred<float>(
             //    (Il2CppSystem.Func<float>)(System.Func<float>)GetBotTotalWeight
             //);
+#else
+            GetSlots();
+            Traverse.Create(Player.InventoryController.Inventory).Field<Deferred<float>>("TotalWeight").Value = new Deferred<float>(
+                GetBotTotalWeight
+            );
+#endif
             Player.Physical.EncumberDisabled = false;
+#if SPT5
             _totalWeight = Player.InventoryController?.Inventory?.TotalWeight;
             CanEverTick = _totalWeight != null;
             TickRequirement = ESAINTickState.OnlyBotActive;
             TickInterval = 1f;
+#endif
         }
 
         base.Init();
+#if SPT5
     }
 
     public override void ManualUpdate()
@@ -62,6 +72,7 @@ public class BotWeightManagement : BotComponentClassBase
         weight._isDirty = false;
         _lastWritten = result;
         Player.Physical.MarkWeightAsDirty();
+#endif
     }
 
     private void GetSlots()
@@ -80,11 +91,15 @@ public class BotWeightManagement : BotComponentClassBase
         return result;
     }
 
+#if SPT5
     private Deferred<float> _totalWeight;
     private float _lastWritten = float.NaN;
 
     // SPT 5.0: an IL2CPP list, so it can go straight to InventoryEquipment.GetTotalWeight.
     private readonly Il2CppSystem.Collections.Generic.List<Slot> _slots = new();
+#else
+    private readonly List<Slot> _slots = [];
+#endif
 
     public static readonly EquipmentSlot[] _botEquipmentSlots =
     [

@@ -454,9 +454,13 @@ public static class BuilderClass
 
             GUIStyle style = StyleHandler(selected, hovering);
 
+#if SPT5
             var optionContent = new GUIContent(option, tooltip);
             bool toggleActivated = GUI.Button(optionRects[i], optionContent, style);
             Tooltips.Check(optionRects[i], optionContent);
+#else
+            bool toggleActivated = GUI.Button(optionRects[i], new GUIContent(option, tooltip), style);
+#endif
             if (toggleActivated && selected)
             {
                 Sounds.PlaySound(EUISoundType.ButtonClick);

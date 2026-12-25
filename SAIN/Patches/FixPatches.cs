@@ -1,13 +1,17 @@
 ﻿using System.Reflection;
 using EFT;
-using EFT.InventoryLogic;
 using HarmonyLib;
 using SAIN.Components;
 using SAIN.Extensions;
 using SAIN.Models.Enums;
 using SAIN.SAINComponent.Classes.EnemyClasses;
-using SPTushonka.Reflection.Patching;
 using UnityEngine;
+#if SPT5
+using EFT.InventoryLogic;
+using SPTushonka.Reflection.Patching;
+#else
+using SPT.Reflection.Patching;
+#endif
 
 namespace SAIN.Patches.Generic.Fixes;
 
@@ -22,7 +26,11 @@ internal class RunToEnemyUpdatePatch : ModulePatch
     public static bool Patch(BotMeleeWeaponData __instance)
     {
         // Bots without SAIN, such as zombies, only swing through the game's own melee
+#if SPT5
         if (!SAINEnableClass.GetSAIN(__instance._owner, out BotComponent bot))
+#else
+        if (!SAINEnableClass.GetSAIN(__instance._owner.ProfileId, out BotComponent bot))
+#endif
         {
             return true;
         }
@@ -100,7 +108,11 @@ internal class RunToEnemyUpdatePatch : ModulePatch
                     }
 
                     __instance._runPathCheck = Time.time + num;
+#if SPT5
                     if (!__instance.CanRunToEnemyToHit(goalEnemy, out var way))
+#else
+                    if (!__instance.CanRunToEnemyToHit(goalEnemy, out Vector3[] way))
+#endif
                     {
                         __instance.ShallEndRun = true;
                         return false;
@@ -118,7 +130,11 @@ internal class RunToEnemyUpdatePatch : ModulePatch
             }
             else
             {
+#if SPT5
                 if (!__instance.CanRunToEnemyToHit(goalEnemy, out var way2))
+#else
+                if (!__instance.CanRunToEnemyToHit(goalEnemy, out Vector3[] way2))
+#endif
                 {
                     __instance.ShallEndRun = true;
                     return false;
@@ -180,6 +196,7 @@ internal class FightShallReloadFixPatch : ModulePatch
     }
 }
 
+#if SPT5
 // SPT 5.0: vanilla BotReload.MaxBulletCount reads ShootController.Item.GetCurrentMagazine().MaxCount with no null check,
 // so it throws a native NRE while the magazine is out (mid-reload, dropped). It has 8 native callers (vanilla layers,
 // targeting, FightShallReload), and the NRE unwound through SAIN's world tick. With no magazine, answer 0, as vanilla
@@ -230,6 +247,7 @@ internal class MagazineCheckPatrolStancePatch : ModulePatch
     }
 }
 
+#endif
 //Todo: Still necessary?
 internal class FixItemTakerPatch : ModulePatch
 {
@@ -281,15 +299,25 @@ internal class BotGroupAddEnemyPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
     {
+#if SPT5
         // SPT 5.0: group enemies moved to BotsGroup.BotGroupHostility; 4.1 BotsGroup.AddEnemy(person, cause) maps to
         // AddEnemyAction(player, info). Unproven that it is the same choke point: 1.3.5 reworked hostility.
         return AccessTools.Method(typeof(BotGroupHostility), nameof(BotGroupHostility.AddEnemyAction));
+#else
+        return AccessTools.Method(typeof(BotsGroup), nameof(BotsGroup.AddEnemy));
+#endif
     }
 
     [PatchPrefix]
+#if SPT5
     public static bool PatchPrefix(IPlayer player)
     {
         if (player == null || player.IsAI && player.AIData?.BotOwner?.GetPlayer == null)
+#else
+    public static bool PatchPrefix(IPlayer person)
+    {
+        if (person == null || person.IsAI && person.AIData?.BotOwner?.GetPlayer == null)
+#endif
         {
             return false;
         }
@@ -302,8 +330,12 @@ internal class BotMemoryAddEnemyPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
     {
+#if SPT5
         // SPT 5.0: 4.1 AddEnemy is now AddEnemyInfo(enemy, groupInfo, onActivation).
         return AccessTools.Method(typeof(BotMemory), nameof(BotMemory.AddEnemyInfo));
+#else
+        return AccessTools.Method(typeof(BotMemory), nameof(BotMemory.AddEnemy));
+#endif
     }
 
     [PatchPrefix]
@@ -357,6 +389,7 @@ public class StopSetToNavMeshPatch2 : ModulePatch
         return true;
     }
 }
+#if SPT5
 
 // SPT 5.0 [game, proven 2026-12-06, RaidTest snap probe on Factory]: on 1.3.5, BotMover.SetPlayerToNavMesh also teleports
 // the bot (BotMover.Teleport -> Player.Teleport) when the link result is extraConnect. On 4.1 only superFail teleported.
@@ -661,3 +694,4 @@ public class ReloadCheckSwitchHoldPatch : ModulePatch
         return rounds;
     }
 }
+#endif

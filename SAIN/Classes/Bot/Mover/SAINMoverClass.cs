@@ -39,12 +39,20 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
             return;
         }
 
+#if SPT5
         if (GameIdentity.Same(_preparedPath1.NavMeshPath, route))
+#else
+        if (ReferenceEquals(_preparedPath1.NavMeshPath, route))
+#endif
         {
             _preparedPath1.Cancel();
         }
 
+#if SPT5
         if (GameIdentity.Same(_preparedPath2.NavMeshPath, route))
+#else
+        if (ReferenceEquals(_preparedPath2.NavMeshPath, route))
+#endif
         {
             _preparedPath2.Cancel();
         }
@@ -57,7 +65,11 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
             return true;
         }
 
+#if SPT5
         if (ownedRoute == null || !GameIdentity.Same(_activePath.NavMeshPath, ownedRoute))
+#else
+        if (ownedRoute == null || !ReferenceEquals(_activePath.NavMeshPath, ownedRoute))
+#endif
         {
             return false;
         }
@@ -81,12 +93,20 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
         }
 
         var queued = ReferenceEquals(_activePath, _preparedPath1) ? _preparedPath2 : _preparedPath1;
+#if SPT5
         if (queued.Status == EBotMoveStatus.ReadyToMove && GameIdentity.Same(queued.NavMeshPath, route))
+#else
+        if (queued.Status == EBotMoveStatus.ReadyToMove && ReferenceEquals(queued.NavMeshPath, route))
+#endif
         {
             return queued;
         }
 
+#if SPT5
         return GameIdentity.Same(_activePath.NavMeshPath, route) ? _activePath : null;
+#else
+        return ReferenceEquals(_activePath.NavMeshPath, route) ? _activePath : null;
+#endif
     }
 
     public bool Running
@@ -588,6 +608,7 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
         return !Player.MovementContext.IsSprintEnabled
             && Bot.GoalEnemy == null
             && (BotOwner.Mover.CurrentState != EBotMoverState.NearDoor && !BotOwner.DoorOpener.Interacting) // Door interact animations won't play
+#if SPT5
             && (Player.HandsController?.TryCast<Player.FirearmController>() is { } fireCont && !fireCont.IsInRemoveOperation()); // Gets stuck indefinitely in operation
     }
 
@@ -626,15 +647,20 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
     private static bool InWeaponCheck(Player.FirearmController firearmController)
     {
         return firearmController.CurrentHandsOperation?.TryCast<Player.FirearmController.UtilityOperation>() != null;
+#else
+            && (Player.HandsController is Player.FirearmController fireCont && !fireCont.IsInRemoveOperation()); // Gets stuck indefinitely in operation
+#endif
     }
 
     private bool CanSetPatrol()
     {
+#if SPT5
         if (Time.time < _holdPatrolStanceUntil)
         {
             return false;
         }
 
+#endif
         if (BotOwner.WeaponManager?.Reload?.Reloading == true)
         {
             return false;
@@ -647,14 +673,20 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
 
         // Credit to Fontaine, these checks are taken from realism mod's code.
         if (
+#if SPT5
             Player.HandsController?.TryCast<Player.FirearmController>() is { } firearmController
+#else
+            Player.HandsController is Player.FirearmController firearmController
+#endif
             && !firearmController.IsAiming
             && !firearmController.IsInReloadOperation()
             && !firearmController.IsInventoryOpen()
             && !firearmController.IsInInteractionStrictCheck()
             && !firearmController.IsInSpawnOperation()
             && !firearmController.IsHandsProcessing()
+#if SPT5
             && !InWeaponCheck(firearmController)
+#endif
         )
         {
             return true;

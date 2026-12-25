@@ -192,8 +192,13 @@ internal sealed class AfterContactRecovery
     private static bool Busy(BotComponent bot)
     {
         return bot.BotOwner.Medecine.Using
+#if SPT5
             || bot.Player.HandsController?.TryCast<IMedsController>() != null
             || bot.Player.HandsController?.TryCast<Player.FirearmController>() is { } gun && gun.IsInReloadOperation();
+#else
+            || bot.Player.HandsController is IMedsController
+            || bot.Player.HandsController is Player.FirearmController gun && gun.IsInReloadOperation();
+#endif
     }
 
     private BotComponent FindPatient(BotComponent bot)
@@ -348,7 +353,11 @@ internal sealed class AfterContactRecovery
     private bool MedicalWork(BotComponent bot)
     {
         return bot.BotOwner.Medecine.Using
+#if SPT5
             || bot.Player.HandsController?.TryCast<IMedsController>() != null
+#else
+            || bot.Player.HandsController is IMedsController
+#endif
             || bot.BotOwner.Medecine.FirstAid?.Have2Do == true
             || bot.BotOwner.Medecine.SurgicalKit?.HaveWork == true
             || FractureWork(bot);
@@ -390,7 +399,11 @@ internal sealed class AfterContactRecovery
 
     internal void Act(BotComponent bot)
     {
+#if SPT5
         if (_route != null && (bot.BotOwner.Medecine.Using || bot.Player.HandsController?.TryCast<IMedsController>() != null))
+#else
+        if (_route != null && (bot.BotOwner.Medecine.Using || bot.Player.HandsController is IMedsController))
+#endif
         {
             if (
                 _routeCover == null
@@ -453,20 +466,32 @@ internal sealed class AfterContactRecovery
 
         var owner = bot.BotOwner;
         var reload = owner.WeaponManager.Reload;
+#if SPT5
         if (owner.Medecine.Using || bot.Player.HandsController?.TryCast<IMedsController>() != null)
+#else
+        if (owner.Medecine.Using || bot.Player.HandsController is IMedsController)
+#endif
         {
             StopRoute(bot);
             Set(bot, "H04", "treating");
             return;
         }
 
+#if SPT5
         bool inOperation = bot.Player.HandsController?.TryCast<Player.FirearmController>() is { } hands && hands.IsInReloadOperation();
+#else
+        bool inOperation = bot.Player.HandsController is Player.FirearmController hands && hands.IsInReloadOperation();
+#endif
         if (
             !inOperation
             && !reload.Reloading
             && !_triedReload
             && NeedsPostCombatReload(owner)
+#if SPT5
             && bot.Player.HandsController?.TryCast<Player.FirearmController>() is { } ready
+#else
+            && bot.Player.HandsController is Player.FirearmController ready
+#endif
             && !ready.Blindfire
             && ready.CanStartReload()
             && !ready.IsHandsProcessing()
@@ -494,7 +519,11 @@ internal sealed class AfterContactRecovery
             }
         }
 
+#if SPT5
         if (bot.Player.HandsController?.TryCast<Player.FirearmController>() is { } active && active.IsInReloadOperation())
+#else
+        if (bot.Player.HandsController is Player.FirearmController active && active.IsInReloadOperation())
+#endif
         {
             StopRoute(bot);
             Set(bot, "H04", "reloading");

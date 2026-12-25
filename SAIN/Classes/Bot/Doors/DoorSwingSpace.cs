@@ -2,15 +2,21 @@ using System;
 using Comfort.Common;
 using EFT;
 using EFT.Interactive;
-using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using SAIN.Components;
 using UnityEngine;
+#if SPT5
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+#endif
 
 namespace SAIN.SAINComponent.Classes.Mover;
 
 internal static partial class DoorSwingSpace
 {
+#if SPT5
     private static readonly Il2CppReferenceArray<Collider> _swingHits = new(32);
+#else
+    private static readonly Collider[] _swingHits = new Collider[32];
+#endif
 
     internal static bool LeafFrame(Door door, out Vector3 local, out float half)
     {
@@ -63,7 +69,11 @@ internal static partial class DoorSwingSpace
         hinge = default;
         shut = default;
         open = default;
+#if SPT5
         if (door == null || GameIdentity.Cast<SlidingDoor>(door) != null || !LeafFrame(door, out var local, out _, out var bounds))
+#else
+        if (door == null || door is SlidingDoor || !LeafFrame(door, out var local, out _, out var bounds))
+#endif
         {
             return false;
         }
@@ -129,7 +139,11 @@ internal static partial class DoorSwingSpace
                 return false;
             }
 
+#if SPT5
             if (GameIdentity.Same(player, owner.Player))
+#else
+            if (player == owner.Player)
+#endif
             {
                 ownerIndex = nearbyCount;
             }
@@ -198,6 +212,7 @@ internal static partial class DoorSwingSpace
         }
         finally
         {
+#if SPT5
             for (int i = 0; i < _swingHits.Length; i++)
             {
                 _swingHits[i] = null;
@@ -205,3 +220,9 @@ internal static partial class DoorSwingSpace
         }
     }
 }
+#else
+            Array.Clear(_swingHits, 0, _swingHits.Length);
+        }
+    }
+}
+#endif

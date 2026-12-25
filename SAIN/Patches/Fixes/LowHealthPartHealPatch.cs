@@ -1,6 +1,10 @@
 using System.Reflection;
 using HarmonyLib;
+#if SPT5
 using SPTushonka.Reflection.Patching;
+#else
+using SPT.Reflection.Patching;
+#endif
 
 namespace SAIN.Patches.Fixes;
 
@@ -11,11 +15,16 @@ internal sealed class LowHealthPartHealPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
     {
+#if SPT5
         // get_min_percent is an inlined constant with a shared native body on IL2CPP.
         return AccessTools.Method(typeof(BotFirstAid), nameof(BotFirstAid.FindDamagedPart));
+#else
+        return AccessTools.PropertyGetter(typeof(BotFirstAid), nameof(BotFirstAid.min_percent));
+#endif
     }
 
     [PatchPostfix]
+#if SPT5
     private static void AllowAnyLivePart(BotFirstAid __instance)
     {
         // Keep the game's chosen part, especially when treating a bleed. Only fill an empty selection.
@@ -45,3 +54,10 @@ internal sealed class LowHealthPartHealPatch : ModulePatch
         }
     }
 }
+#else
+    private static void AllowAnyLivePart(ref float __result)
+    {
+        __result = 0f;
+    }
+}
+#endif

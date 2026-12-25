@@ -121,7 +121,11 @@ public partial class SAINFriendlyFireClass
                     if (
                         NavMesh.SamplePosition(position + side * 1.2f, out var hit, .35f, NavMesh.AllAreas)
                         && Mathf.Abs(hit.position.y - position.y) < .4f
+#if SPT5
                         && !SAIN.Helpers.NavMeshCompat.Raycast(position, hit.position, out _, NavMesh.AllAreas)
+#else
+                        && !NavMesh.Raycast(position, hit.position, out _, NavMesh.AllAreas)
+#endif
                         && !Physics.SphereCast(chest, .25f, side, out _, 1.2f, LayersMaskController.HighPolyWithTerrainMask)
                         && Vector3.Dot(hit.position - position, side) >= .9f
                     )

@@ -70,7 +70,11 @@ public partial class DoorOpener
             breaching
             || state is EPlayerState.Approach or EPlayerState.DoorInteraction or EPlayerState.Open
             || BotOwner.DoorOpener.Interacting
+#if SPT5
             || GameIdentity.Cast<Weapon>(Player.HandsController?.Item) == null
+#else
+            || Player.HandsController?.Item is not Weapon
+#endif
             || Player.HandsController is IGrenadeController
             || BotOwner.WeaponManager?.HaveBullets != true
         )
@@ -97,6 +101,10 @@ public partial class DoorOpener
 
         var group = BotOwner.BotsGroup;
         var other = enemy.EnemyPlayer?.AIData?.BotOwner;
+#if SPT5
         return group == null || other == null || (!GameIdentity.Same(group, other.BotsGroup) && !group.Contains(other));
+#else
+        return group == null || other == null || (!ReferenceEquals(group, other.BotsGroup) && !group.Contains(other));
+#endif
     }
 }

@@ -406,6 +406,7 @@ public class BotExtractManager(BotManagerComponent botController) : BotManagerBa
 
     private void CheckTimeRemaining()
     {
+#if SPT5
         // SPT 5.0: SPTushonka has no RaidTimeUtil/RaidChangesUtil, so this reads the game's own timer.
         // The session length is the raid time this raid actually got. 4.1 used the map's original length as the total,
         // so a scav raid that starts late now reads as "full" at its start instead of already part-way through.
@@ -429,6 +430,22 @@ public class BotExtractManager(BotManagerComponent botController) : BotManagerBa
         {
             TimeRemaining = TotalRaidTime;
         }
+#else
+        TotalRaidTime = SPT.SinglePlayer.Utils.InRaid.RaidChangesUtil.OriginalEscapeTimeSeconds;
+
+        //if (Aki.SinglePlayer.Utils.InRaid.RaidTimeUtil.HasRaidStarted())
+        if (Singleton<AbstractGame>.Instance.GameTimer.Started())
+        {
+            TimeRemaining = SPT.SinglePlayer.Utils.InRaid.RaidTimeUtil.GetRemainingRaidSeconds();
+            PercentageRemaining = SPT.SinglePlayer.Utils.InRaid.RaidTimeUtil.GetRaidTimeRemainingFraction() * 100;
+        }
+        else
+        {
+            TimeRemaining = SPT.SinglePlayer.Utils.InRaid.RaidChangesUtil.NewEscapeTimeSeconds;
+#endif
         PercentageRemaining = 100f * TimeRemaining / TotalRaidTime;
     }
 }
+#if !SPT5
+}
+#endif

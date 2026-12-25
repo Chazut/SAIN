@@ -35,6 +35,7 @@ public partial class BotHitByEnemyClass
         if (enemy == null)
         {
             var group = BotOwner.BotsGroup;
+#if SPT5
             var hostility = group?.BotGroupHostility;
             if (hostility == null || group.Enemies.ContainsKey(shooter) || group.IsAlly(shooter)
                 || hostility.Allies.ContainsKey(shooter) || hostility.Neutrals.ContainsKey(shooter))
@@ -44,6 +45,14 @@ public partial class BotHitByEnemyClass
 
             // Let EFT's hostility service apply the current faction rules.
             group.ReportAboutEnemy(shooter, EEnemyPartVisibleType.Sence, BotOwner);
+#else
+            if (group == null || group.Enemies.ContainsKey(shooter) || group.IsAlly(shooter) || !group.IsPlayerEnemy(shooter))
+            {
+                return;
+            }
+
+            group.AddEnemy(shooter, EBotEnemyCause.checkAddTODO);
+#endif
             enemy = Bot.EnemyController.CheckAddEnemy(shooter);
             if (enemy == null)
             {

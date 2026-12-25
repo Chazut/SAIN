@@ -136,8 +136,12 @@ public class LocationClass : GameWorldBase, IGameWorldClass
                 _lastUnknownLocationId = locationString;
                 Logger.LogWarning($"Unknown location ID [{locationString}]. Using default map settings.");
                 Location = ELocation.None;
+#if SPT5
                 _foundLocation = true;
                 return Location;
+#else
+                break;
+#endif
         }
 
         _foundLocation = Location != ELocation.None;

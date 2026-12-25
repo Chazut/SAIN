@@ -2,8 +2,13 @@
 using EFT;
 using SAIN.SAINComponent.Classes;
 using SAIN.SAINComponent.Classes.EnemyClasses;
-using SAIN.ManagedJobs;
 using UnityEngine;
+#if SPT5
+using SAIN.ManagedJobs;
+#else
+using Unity.Collections;
+using Unity.Jobs;
+#endif
 
 namespace SAIN.Types.Jobs;
 
@@ -52,7 +57,11 @@ public struct RaycastJob : IRaycastJob, IBotRaycastJobSingleOwner, IBotRaycastJo
 
     public JobHandle Schedule(int MaxCommandsPerJob = 32)
     {
+#if SPT5
         Handle = ManagedRaycast.ScheduleBatch(Commands, Hits, MaxCommandsPerJob);
+#else
+        Handle = RaycastCommand.ScheduleBatch(Commands, Hits, MaxCommandsPerJob);
+#endif
         _IsScheduled = true;
         return Handle;
     }

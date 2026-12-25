@@ -18,10 +18,12 @@ namespace SAIN.Components.PlayerComponentSpace;
 
 public class PlayerComponent : MonoBehaviour, IDisposable, ISPlayer
 {
+#if SPT5
     // SPT 5.0: injected IL2CPP type; Il2CppInterop builds the managed side through this constructor.
     public PlayerComponent(System.IntPtr pointer)
         : base(pointer) { }
 
+#endif
     public Vector3 NavMeshPosition
     {
         get { return Transform.NavData.Position; }
@@ -157,7 +159,11 @@ public class PlayerComponent : MonoBehaviour, IDisposable, ISPlayer
     public void SetItemEquippedInHands(Item Item)
     {
         ItemInHands = Item;
+#if SPT5
         CurrentWeapon = GameIdentity.Cast<Weapon>(Item);
+#else
+        CurrentWeapon = Item as Weapon;
+#endif
     }
 
     public void PlayAISound(
@@ -335,7 +341,11 @@ public class PlayerComponent : MonoBehaviour, IDisposable, ISPlayer
         try
         {
             ProfileId = iPlayer.ProfileId;
+#if SPT5
             Player = GameIdentity.Cast<Player>(iPlayer);
+#else
+            Player = iPlayer as Player;
+#endif
             Name = Player.name;
 
             ActivationClass = new PersonActiveClass(this);
@@ -401,7 +411,11 @@ public class PlayerComponent : MonoBehaviour, IDisposable, ISPlayer
         if (
             _deathRecorded
             || _fearWorld == null
+#if SPT5
             || !GameIdentity.Same(_fearWorld, GameWorldComponent.Instance)
+#else
+            || !ReferenceEquals(_fearWorld, GameWorldComponent.Instance)
+#endif
             || victim.HealthController?.IsAlive != false
             || !SAINComponent.Classes.TacticalIntegration.CanRecordDeath(victim)
         )
@@ -475,8 +489,12 @@ public class PlayerComponent : MonoBehaviour, IDisposable, ISPlayer
         //    }
         //}
 
+#if SPT5
         // SPT 5.0: the importance argument is an Il2CppSystem.Nullable<int> object; null throws, an empty one means "no value".
         return speaker.Play(phrase, mask, true, new Il2CppSystem.Nullable<int>()) != null;
+#else
+        return speaker.Play(phrase, mask, true, null) != null;
+#endif
     }
 
     private void drawTransformGizmos()

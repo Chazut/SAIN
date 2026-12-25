@@ -42,7 +42,11 @@ public partial class EnemyEvents
         nextSample = now + .5f;
         if (VisiblePart(EBodyPart.LeftArm, now) && VisiblePart(EBodyPart.RightArm, now))
         {
+#if SPT5
             _observed.RecordWeapon((Enemy.EnemyPlayer.HandsController?.Item?.TryCast<Weapon>())?.WeapClass, now);
+#else
+            _observed.RecordWeapon((Enemy.EnemyPlayer.HandsController?.Item as Weapon)?.WeapClass, now);
+#endif
         }
 
         if (distance > config.ProtectionRange)

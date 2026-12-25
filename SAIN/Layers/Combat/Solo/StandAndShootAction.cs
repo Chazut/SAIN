@@ -24,14 +24,17 @@ public class StandAndShootAction(BotOwner bot) : BotAction(bot, nameof(StandAndS
         //{
         Bot.Mover.Pose.SetPoseToCover(enemy);
         //}
+#if SPT5
         if (SAINPlugin.FriendlySidestep)
         {
             CheckFriendlySidestep(enemy);
         }
+#endif
     }
 
     private bool shallMoveShoot = false;
 
+#if SPT5
     // SPT 5.0 port addition (friendly sidestep). A squadmate in the line of fire stops the shot (SAIN's friendly-fire
     // check, or COMET's when COMET runs), but nothing moved the bot, so it stood blocked while its decisions flipped.
     // After the block has lasted BLOCK_SECONDS, step SIDESTEP_DISTANCE metres sideways, away from the squadmate.
@@ -146,12 +149,15 @@ public class StandAndShootAction(BotOwner bot) : BotAction(bot, nameof(StandAndS
 
     private static readonly float[] SIDESTEP_DISTANCES = { 2f, 3f };
 
+#endif
     public override void Start()
     {
         const float STAND_AND_SHOOT_HOLDLEAN_DURATION = 0.66f;
+#if SPT5
         _blockedSince = -1f;
         _nextSidestep = 0f;
         _sidesteps = 0;
+#endif
         base.Start();
         shallMoveShoot = moveShoot(Bot.GoalEnemy);
         if (!shallMoveShoot)
@@ -201,7 +207,11 @@ public class StandAndShootAction(BotOwner bot) : BotAction(bot, nameof(StandAndS
             if (NavMesh.SamplePosition(navData.Position + rotated, out var hit, 3f, -1))
             {
                 movePosition = hit.position;
+#if SPT5
                 if (SAIN.Helpers.NavMeshCompat.Raycast(Bot.Mover.PathOrigin(navData.Position), movePosition, out var rayHit, -1))
+#else
+                if (NavMesh.Raycast(Bot.Mover.PathOrigin(navData.Position), movePosition, out var rayHit, -1))
+#endif
                 {
                     movePosition = rayHit.position;
                 }

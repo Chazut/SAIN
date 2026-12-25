@@ -1,13 +1,21 @@
 global using EFTMath = MyExtensions;
 using System;
+#if SPT5
 using System.Collections.Generic;
+#else
+using System.IO;
+#endif
 using BepInEx;
+#if SPT5
 using BepInEx.Logging;
 using BepInEx.Configuration;
 using BepInEx.Unity.IL2CPP;
 using BepInEx.Unity.IL2CPP.Configuration;
+#else
+using SAIN.Burst;
+using SAIN.Components;
+#endif
 using SAIN.Components.BotController;
-
 using SAIN.Editor;
 using SAIN.Helpers;
 using SAIN.Plugin;
@@ -16,9 +24,18 @@ using SAIN.Preset.Server;
 using SAIN.Preset.Shared;
 using SAIN.Preset.Shared.Enums;
 using SAIN.Preset.Shared.GlobalSettings.Categories.General;
+#if SPT5
 using SPTushonka.Reflection.Il2Cpp;
 using SPTushonka.Reflection.Patching;
 using UnityEngine;
+#else
+using SAIN.SAINComponent.Classes.Decision;
+using SAIN.SAINComponent.Classes.EnemyClasses;
+using SAIN.SAINComponent.Classes.Info;
+using SAIN.SAINComponent.Classes.Tactics;
+using SAIN.SAINComponent.Classes.WeaponFunction;
+using SPT.Reflection.Patching;
+#endif
 using static SAIN.AssemblyInfoClass;
 
 namespace SAIN;
@@ -26,17 +43,29 @@ namespace SAIN;
 // SPT 5.0: BepInEx 6 IL2CPP plugin. SAIN talks to the server in Load(), so it must load after SPTushonka Core
 // (plugins in plugins/<Mod> can otherwise load first).
 [BepInPlugin(SAINGUID, SAINName, SAINVersionInfo.SAINVersion)]
+#if SPT5
 [BepInDependency(SPTGUID, BepInDependency.DependencyFlags.SoftDependency)]
+#endif
 [BepInDependency(BigBrainGUID, BigBrainVersion)]
 [BepInDependency(FikaGUID, BepInDependency.DependencyFlags.SoftDependency)]
 [BepInProcess(EscapeFromTarkov)]
 [BepInIncompatibility("com.dvize.BushNoESP")]
 [BepInIncompatibility("com.dvize.NoGrenadeESP")]
+#if SPT5
 public partial class SAINPlugin : BasePlugin
+#else
+public partial class SAINPlugin : BaseUnityPlugin
+#endif
 {
     private PatchManager _patchManager;
+#if SPT5
 
     internal static new ManualLogSource Log;
+#else
+    private bool _initialized;
+
+    internal static bool NativeStartupComplete { get; private set; }
+#endif
 
     public static DebugSettings DebugSettings
     {
@@ -69,6 +98,7 @@ public partial class SAINPlugin : BasePlugin
 
     public static ESelfActionType ForceSelfDecision = ESelfActionType.None;
 
+#if SPT5
     /// <summary>SPT 5.0 port addition: minimum seconds a soft combat decision is kept (0 = off).</summary>
     public static float CombatDecisionHold = 1.5f;
 
@@ -82,6 +112,10 @@ public partial class SAINPlugin : BasePlugin
     {
         Log = base.Log;
         _instance = this;
+#else
+    public void Awake()
+    {
+#endif
         _startupStep = "patch-manager";
         try
         {
@@ -94,14 +128,49 @@ public partial class SAINPlugin : BasePlugin
         }
     }
 
+#if !SPT5
+    private void LoadBurstLibrary()
+    {
+        EBurstLoadResult result = BurstBootstrap.Load(Path.GetDirectoryName(Info.Location));
+        if (result == EBurstLoadResult.Compiled)
+        {
+            Logger.LogInfo("[SAIN] Burst library loaded");
+        }
+        else
+        {
+            Logger.LogWarning($"[SAIN] Burst jobs will run as managed code: {result}");
+        }
+    }
+
+#endif
     private void InitializeClient()
     {
+#if SPT5
         _patchManager = new(this, false);
+#else
+        _startupStep = "burst-library";
+        LoadBurstLibrary();
+        _startupStep = "patch-manager";
+        _patchManager = new(this, true);
+#endif
 
         _startupStep = "presets";
+#if SPT5
         if (!PresetHandler.Init() || !EFTCoreSettings.Load())
         {
             Log.LogError(
+#else
+        bool loaded = PresetHandler.Init();
+        if (loaded)
+        {
+            _startupStep = "core-settings";
+            loaded = EFTCoreSettings.Load();
+        }
+
+        if (!loaded)
+        {
+            Logger.LogError(
+#endif
                 "[SAIN] Startup aborted: could not load the presets and core overrides from the SAIN server mod, re-install SAIN correctly and restart."
             );
 
@@ -109,12 +178,17 @@ public partial class SAINPlugin : BasePlugin
             return;
         }
 
+#if SPT5
         // Every SAIN MonoBehaviour must exist in IL2CPP before the first AddComponent (in raid).
         // Registering runs each type's static constructor, and some read the loaded preset, so this comes after the preset load.
         _startupStep = "il2cpp-injection";
         Il2CppInjection.RegisterAll(typeof(SAINPlugin).Assembly, Log);
+#else
+        _startupStep = "bot-exclusions";
+#endif
         BotSpawnController.LoadExclusionList();
         _startupStep = "patches";
+#if SPT5
         EnablePatches();
 
         bool logPatchHits = Config
@@ -143,11 +217,19 @@ public partial class SAINPlugin : BasePlugin
             )
             .Value;
 
+#else
+        _patchManager.EnablePatches();
+#endif
         _startupStep = "brain-layers";
         BigBrainHandler.Init();
+#if SPT5
 
         // BasePlugin has no Update(); the per-frame work runs on an injected MonoBehaviour.
         AddComponent<SAINPluginUpdater>();
+#else
+        _initialized = true;
+        _startupStep = "complete";
+#endif
     }
 
     public static SAINPresetClass LoadedPreset
@@ -155,16 +237,39 @@ public partial class SAINPlugin : BasePlugin
         get { return PresetHandler.LoadedPreset; }
     }
 
+#if SPT5
     internal static void StartClient()
     {
         _instance.BindWebUiShortcut();
         NativeStartupComplete = true;
         _instance._startupStep = "complete";
+#else
+    public void Update()
+    {
+        UpdateWebUiShortcut();
+        PresetSyncWebSocket.Resync();
+
+        ModDetection.ManualUpdate();
+        DebugGizmos.ManualUpdate();
+    }
+
+    public void Start()
+    {
+        // All plugin instances now exist. A consumer querying us from its Awake must
+        // not freeze optional-provider discovery while BepInEx is still loading mods.
+        BindWebUiShortcut();
+        NativeStartupComplete = _initialized;
+#endif
         string provider = Interop.SAINExternal.GetTacticalProvider();
+#if SPT5
         if (provider == "native")
+#else
+        if (NativeStartupComplete && provider == "native")
+#endif
         {
             Interop.GasIntegration.Start();
         }
+#if SPT5
         Log.LogInfo($"[SAIN] Tactical provider: {provider}, module {typeof(SAINPlugin).Module.ModuleVersionId}");
         _instance.ReportStartup(provider, null);
     }
@@ -172,11 +277,55 @@ public partial class SAINPlugin : BasePlugin
     internal static void CheckWebUiShortcut() => _instance.UpdateWebUiShortcut();
 
     internal static void StopClient()
+#else
+
+        Logger.LogInfo($"[SAIN] Tactical provider: {provider}, module {typeof(SAINPlugin).Module.ModuleVersionId}");
+        ReportStartup(provider, null);
+        if (NativeStartupComplete)
+        {
+            StartCoroutine(
+                ClientWarmup.Prepare(
+                    [
+                        typeof(BotComponent),
+                        typeof(SAINBotInfoClass),
+                        typeof(BotWeaponInfoClass),
+                        typeof(BotLightController),
+                        typeof(Enemy),
+                        typeof(SAINEnemyController),
+                        typeof(EnemyVisionClass),
+                        typeof(BotDecisionManager),
+                        typeof(Patches.Vision.VisionSpeedPatch),
+                        typeof(Patches.GameWorld.ActivateBotComponentPatch),
+                        typeof(VisionRaycastJob),
+                        typeof(Patches.Shoot.RateOfFire.BotShootPatch),
+                        typeof(Layers.BotAction),
+                        typeof(SAINComponent.Classes.Mover.SAINMoverClass),
+                        typeof(ContactManeuvers),
+                        typeof(SelfActionDecisionClass),
+                        typeof(SquadDecisionClass),
+                        typeof(Layers.AfterContactRecovery),
+                        typeof(Components.Extract.ExtractPositionFinder),
+                        typeof(Components.CoverFinder.CoverFinderComponent),
+                        typeof(EnemyDecisionClass),
+                        typeof(CombatRanking),
+                        typeof(CombatUtilityScores),
+                        typeof(SquadCombatClass),
+                        typeof(DoorTacticClass),
+                    ],
+                    ex => Logger.LogWarning("SAIN will compile remaining methods on first use. " + ex.Message)
+                )
+            );
+        }
+    }
+
+    public void OnDestroy()
+#endif
     {
         Interop.GasIntegration.Stop();
         NativeStartupComplete = false;
         PresetSyncWebSocket.Instance?.Close();
     }
+#if SPT5
 
     /// <summary>
     /// SPT 5.0 port check: patches are enabled one by one (same set PatchManager's auto-patch would pick), so single
@@ -307,3 +456,6 @@ public class SAINPluginUpdater : MonoBehaviour
 
     private void OnDestroy() => SAINPlugin.StopClient();
 }
+#else
+}
+#endif

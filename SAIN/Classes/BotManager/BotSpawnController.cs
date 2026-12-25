@@ -1,12 +1,16 @@
 using System;
 using System.Collections.Generic;
 using EFT;
-using SAIN.Helpers;
 using SAIN.Components.PlayerComponentSpace;
 using SAIN.Extensions;
 using SAIN.Preset.Server;
 using SAIN.Preset.Shared.Enums;
 using UnityEngine;
+#if SPT5
+using SAIN.Helpers;
+#else
+using Newtonsoft.Json;
+#endif
 
 namespace SAIN.Components.BotController;
 
@@ -45,7 +49,11 @@ public class BotSpawnController : BotManagerBase
         try
         {
             string json = ServerDataClient.GetBotTypeExclusions();
+#if SPT5
             var shared = SAINJson.Deserialize<List<ESainWildSpawnType>>(json);
+#else
+            var shared = JsonConvert.DeserializeObject<List<ESainWildSpawnType>>(json);
+#endif
             if (shared != null)
             {
                 foreach (var type in shared)
@@ -174,7 +182,9 @@ public class BotSpawnController : BotManagerBase
         }
 
         BotDictionary.Add(bot.ProfileId, bot);
+#if SPT5
         SAINEnableClass.RegisterBot(bot);
+#endif
         bot.PlayerComponent.InitializeBotComponent(bot);
         bot.BotOwner.LeaveData.OnLeave += RemoveBot;
         OnBotAdded?.Invoke(bot);
@@ -188,7 +198,11 @@ public class BotSpawnController : BotManagerBase
 
     public void Subscribe(BotSpawner botSpawner)
     {
+#if SPT5
         if (GameIdentity.Same(_subscribedSpawner, botSpawner))
+#else
+        if (ReferenceEquals(_subscribedSpawner, botSpawner))
+#endif
         {
             return;
         }
@@ -245,7 +259,11 @@ public class BotSpawnController : BotManagerBase
     public BotComponent GetSAIN(BotOwner botOwner)
     {
         var bot = GetSAIN(botOwner?.ProfileId);
+#if SPT5
         return bot != null && GameIdentity.Same(bot.BotOwner, botOwner) ? bot : null;
+#else
+        return bot != null && ReferenceEquals(bot.BotOwner, botOwner) ? bot : null;
+#endif
     }
 
     public BotComponent GetSAIN(string profileId)
@@ -286,7 +304,11 @@ public class BotSpawnController : BotManagerBase
         {
             if (botOwner != null)
             {
+#if SPT5
                 if (BotDictionary.TryGetValue(botOwner.ProfileId, out var bot) && GameIdentity.Same(bot.BotOwner, botOwner))
+#else
+                if (BotDictionary.TryGetValue(botOwner.ProfileId, out var bot) && ReferenceEquals(bot.BotOwner, botOwner))
+#endif
                 {
                     RemoveRegistered(bot);
                 }
@@ -325,7 +347,9 @@ public class BotSpawnController : BotManagerBase
 
         try
         {
+#if SPT5
             SAINEnableClass.UnregisterBot(bot);
+#endif
             var removed = OnBotRemoved;
             if (removed != null)
             {

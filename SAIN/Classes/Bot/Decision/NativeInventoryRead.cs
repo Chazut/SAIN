@@ -1,3 +1,4 @@
+#if SPT5
 using System;
 using System.Collections.Generic;
 using EFT.InventoryLogic;
@@ -61,3 +62,4 @@ internal static class NativeInventoryRead
         }
     }
 }
+#endif

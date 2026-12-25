@@ -137,7 +137,11 @@ internal sealed partial class ContactManeuvers(BotComponent bot)
     {
         return bot.Medical?.ProtectPosture != true
             && bot.Player.HandsController is not IMedsController
+#if SPT5
             && (GameIdentity.Cast<Weapon>(bot.Player.HandsController?.Item) is Weapon || ownThrow)
+#else
+            && (bot.Player.HandsController?.Item is Weapon || ownThrow)
+#endif
             && !bot.BotOwner.WeaponManager.Reload.Reloading
             && !bot.BotOwner.WeaponManager.Selector.IsChanging
             && (!bot.BotOwner.WeaponManager.Grenades.ThrowindNow || ownThrow);
@@ -187,7 +191,11 @@ internal sealed partial class ContactManeuvers(BotComponent bot)
         if (
             !NavMesh.SamplePosition(proposed, out var h, .55f, -1)
             || Mathf.Abs(h.position.y - from.y) > .65f
+#if SPT5
             || SAIN.Helpers.NavMeshCompat.Raycast(from, h.position, out _, -1)
+#else
+            || NavMesh.Raycast(from, h.position, out _, -1)
+#endif
             || !DoorPanelClearance.IsClear(h.position)
             || Physics.Linecast(from + Vector3.up * .6f, h.position + Vector3.up * .6f, Mask)
         )
@@ -266,6 +274,7 @@ internal sealed partial class ContactManeuvers(BotComponent bot)
             return false;
         }
 
+#if SPT5
         var w = GameIdentity.Cast<Weapon>(bot.Player.HandsController?.Item);
         if (w == null)
         {
@@ -273,12 +282,19 @@ internal sealed partial class ContactManeuvers(BotComponent bot)
             return false;
         }
 
+#else
+        var w = (Weapon)bot.Player.HandsController.Item;
+#endif
         if (
             _step.Trace.MovementObserved
             && _step.Trace.Episode != _observedStep
             && _closeRoute != null
             && bot.Mover.ActivePath is { Moving: true } active
+#if SPT5
             && GameIdentity.Same(active.NavMeshPath, _closeRoute)
+#else
+            && ReferenceEquals(active.NavMeshPath, _closeRoute)
+#endif
         )
         {
             _observedStep = _step.Trace.Episode;

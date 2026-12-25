@@ -1,14 +1,21 @@
 using System;
 using System.Collections.Concurrent;
+using System.Threading.Tasks;
+using SAIN.Preset.Shared.Models.WS;
+#if SPT5
 using System.IO;
 using System.Net;
 using System.Net.WebSockets;
 using System.Text;
 using System.Threading;
-using System.Threading.Tasks;
 using SAIN.Helpers;
-using SAIN.Preset.Shared.Models.WS;
 using SPTushonka.Common.Http;
+#else
+using Newtonsoft.Json;
+using Newtonsoft.Json.Converters;
+using SPT.Common.Http;
+using WebSocketSharp;
+#endif
 
 namespace SAIN.Preset.Server;
 
@@ -21,6 +28,9 @@ public sealed class PresetSyncWebSocket
 {
     private const int RECONNECT_DELAY_MS = 10_000;
 
+#if !SPT5
+    private static readonly JsonSerializerSettings _settings = new() { Converters = { new StringEnumConverter() } };
+#endif
     private static readonly ConcurrentQueue<SAINPresetSyncMessage> _pending = new();
 
     public static PresetSyncWebSocket Instance { get; private set; }
@@ -46,13 +56,23 @@ public sealed class PresetSyncWebSocket
         }
     }
 
+#if SPT5
     private readonly Uri _uri;
     private readonly CancellationTokenSource _cts = new();
     private volatile ClientWebSocket _webSocket;
+#else
+    private readonly WebSocket _webSocket;
+    private bool _reconnecting;
+    private bool _closing;
+#endif
 
     public bool Connected
     {
+#if SPT5
         get { return _webSocket?.State == WebSocketState.Open; }
+#else
+        get { return _webSocket != null && _webSocket.ReadyState == WebSocketState.Open; }
+#endif
     }
 
     public PresetSyncWebSocket()
@@ -60,17 +80,56 @@ public sealed class PresetSyncWebSocket
         Instance = this;
 
         string host = RequestHandler.Host.Replace("http", "ws");
+#if SPT5
         _uri = new Uri($"{host}/sain/websocket/");
 
         Task.Run(runLoop);
+#else
+        string url = $"{host}/sain/websocket/{RequestHandler.SessionId}";
+
+        _webSocket = new WebSocket(url) { WaitTime = TimeSpan.FromSeconds(15), EmitOnPing = true };
+
+        _webSocket.OnMessage += onMessage;
+        _webSocket.OnError += (sender, e) => Logger.LogDebug($"[SAIN] Preset sync socket error: {e.Message}");
+        _webSocket.OnOpen += (sender, e) =>
+        {
+            _resyncRequested = true;
+            Logger.LogInfo("[SAIN] Preset sync socket connected; resyncing custom presets.");
+        };
+        _webSocket.OnClose += (sender, e) =>
+        {
+            if (_closing || _reconnecting)
+            {
+                return;
+            }
+
+            Task.Run(reconnect);
+        };
+
+        try
+        {
+            _webSocket.ConnectAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning($"[SAIN] Could not open the preset sync socket, live updates disabled: {ex.Message}");
+        }
+#endif
     }
 
     public void Close()
     {
+#if !SPT5
+        _closing = true;
+#endif
         try
         {
+#if SPT5
             _cts.Cancel();
             _webSocket?.Abort();
+#else
+            _webSocket?.Close();
+#endif
         }
         catch (Exception ex)
         {
@@ -78,6 +137,7 @@ public sealed class PresetSyncWebSocket
         }
     }
 
+#if SPT5
     private async Task runLoop()
     {
         CancellationToken token = _cts.Token;
@@ -152,13 +212,22 @@ public sealed class PresetSyncWebSocket
     private static void onMessage(string data)
     {
         if (string.IsNullOrEmpty(data))
+#else
+    private void onMessage(object sender, MessageEventArgs e)
+    {
+        if (e == null || e.IsPing || string.IsNullOrEmpty(e.Data))
+#endif
         {
             return;
         }
 
         try
         {
+#if SPT5
             var message = SAINJson.Deserialize<SAINPresetSyncMessage>(data);
+#else
+            var message = JsonConvert.DeserializeObject<SAINPresetSyncMessage>(e.Data, _settings);
+#endif
             if (message == null)
             {
                 return;
@@ -220,4 +289,41 @@ public sealed class PresetSyncWebSocket
             }
         }
     }
+#if SPT5
 }
+#else
+
+    private async Task reconnect()
+    {
+        _reconnecting = true;
+        while (_reconnecting && !_closing)
+        {
+            if (_webSocket.ReadyState == WebSocketState.Open)
+            {
+                break;
+            }
+
+            if (_webSocket.ReadyState != WebSocketState.Connecting)
+            {
+                try
+                {
+                    _webSocket.Connect();
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogDebug($"[SAIN] Preset sync reconnect failed: {ex.Message}");
+                }
+            }
+
+            await Task.Delay(RECONNECT_DELAY_MS);
+
+            if (_webSocket.ReadyState == WebSocketState.Open)
+            {
+                break;
+            }
+        }
+
+        _reconnecting = false;
+    }
+}
+#endif

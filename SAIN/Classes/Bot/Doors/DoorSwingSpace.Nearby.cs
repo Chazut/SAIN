@@ -1,16 +1,26 @@
 using System;
 using System.Collections.Generic;
 using EFT.Interactive;
-using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
+#if SPT5
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+#endif
 
 namespace SAIN.SAINComponent.Classes.Mover;
 
 internal static partial class DoorSwingSpace
 {
+#if SPT5
     private static readonly Il2CppReferenceArray<Collider> _leafHits = new(32);
+#else
+    private static readonly Collider[] _leafHits = new Collider[32];
+#endif
     private static readonly List<Collider> _panels = new();
+#if SPT5
     private static readonly Il2CppSystem.Collections.Generic.List<Collider> _children = new();
+#else
+    private static readonly List<Collider> _children = new();
+#endif
     private static int? _leafMask;
 
     private static int LeafMask
@@ -61,10 +71,14 @@ internal static partial class DoorSwingSpace
         }
         finally
         {
+#if SPT5
             for (int i = 0; i < count; i++)
             {
                 _leafHits[i] = null;
             }
+#else
+            Array.Clear(_leafHits, 0, count);
+#endif
         }
     }
 

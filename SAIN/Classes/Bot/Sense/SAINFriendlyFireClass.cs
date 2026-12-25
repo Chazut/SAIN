@@ -1,8 +1,10 @@
 using EFT;
-using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using SAIN.Components;
 using SAIN.Preset.Shared.Enums;
 using UnityEngine;
+#if SPT5
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+#endif
 
 namespace SAIN.SAINComponent.Classes;
 
@@ -114,7 +116,12 @@ public partial class SAINFriendlyFireClass : BotComponentClassBase
         {
             return FriendlyFireStatus.None;
         }
+#if SPT5
         Il2CppStructArray<RaycastHit> hits = _sphereCastHits;
+#else
+
+        RaycastHit[] hits = _sphereCastHits;
+#endif
 
         for (int i = 0; i < count; i++)
         {
@@ -144,8 +151,12 @@ public partial class SAINFriendlyFireClass : BotComponentClassBase
         return FriendlyFireStatus.Clear;
     }
 
+#if SPT5
     // SPT 5.0 port: Il2Cpp array, a managed RaycastHit[] is copied on the way in and the hits are lost.
     private static readonly Il2CppStructArray<RaycastHit> _sphereCastHits = new(32);
+#else
+    private static readonly RaycastHit[] _sphereCastHits = new RaycastHit[32];
+#endif
 
     private static bool PredictFriendlyCrossing(BotComponent bot)
     {

@@ -127,7 +127,11 @@ public partial class SAINCoverClass
             || BotOwner.Medecine.Using
             || Bot.DoorOpener.ProtectEntryPath
             || Bot.Flashed.IsFlashed
+#if SPT5
             || Player.HandsController?.TryCast<Player.FirearmController>() == null
+#else
+            || Player.HandsController is not Player.FirearmController
+#endif
         )
         {
             return false;

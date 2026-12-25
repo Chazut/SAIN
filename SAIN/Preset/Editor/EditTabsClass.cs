@@ -64,7 +64,11 @@ internal class EditTabsClass
 
     public static EEditorTab TabSelectMenu(float minHeight = 30, float speed = 3, float closeSpeedMulti = 0.66f)
     {
+#if SPT5
         if (TabRects == null)
+#else
+        if (TabMenuRect == null || TabRects == null)
+#endif
         {
             TabMenuRect = new Rect(0, ExitRect.height + TabMenuVerticalMargin, MainWindow.width, TabMenuHeight);
             TabRects = BuilderClass.HorizontalGridRects(TabMenuRect, Tabs.Length, minHeight);

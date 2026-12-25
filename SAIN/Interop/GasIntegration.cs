@@ -92,7 +92,11 @@ internal static class GasIntegration
 
     internal static void EndRaid(GameWorldComponent world)
     {
+#if SPT5
         if (!GameIdentity.Same(world, _owner))
+#else
+        if (!ReferenceEquals(world, _owner))
+#endif
         {
             return;
         }

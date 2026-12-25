@@ -6,8 +6,12 @@ using SAIN.Preset;
 using SAIN.Preset.Shared.GlobalSettings;
 using SAIN.SAINComponent.Classes.EnemyClasses;
 using SAIN.Types.Jobs;
-using SAIN.ManagedJobs;
 using UnityEngine;
+#if SPT5
+using SAIN.ManagedJobs;
+#else
+using Unity.Collections;
+#endif
 
 namespace SAIN.Components;
 
@@ -65,7 +69,11 @@ public class EnemyPathVisibilityRaycastJob : SainJobTemplate, IDisposable
         for (int i = 0; i < jobs.Count; i++)
         {
             PathVisionJob job = jobs[i];
+#if SPT5
             job.Handle = ManagedRaycast.ScheduleBatch(job.Commands, job.Hits, minCommandsPerJob);
+#else
+            job.Handle = RaycastCommand.ScheduleBatch(job.Commands, job.Hits, minCommandsPerJob);
+#endif
             jobs[i] = job;
         }
     }

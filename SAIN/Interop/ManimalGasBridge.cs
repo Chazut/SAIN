@@ -2,9 +2,15 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+#if SPT5
 using BepInEx.Unity.IL2CPP;
+#else
+using BepInEx.Bootstrap;
+#endif
 using BepInEx.Configuration;
+#if SPT5
 using BepInEx.Unity.IL2CPP.Configuration;
+#endif
 using EFT;
 using HarmonyLib;
 using UnityEngine;
@@ -174,7 +180,11 @@ internal sealed class ManimalGasBridge
     {
         try
         {
+#if SPT5
             if (!IL2CPPChainloader.Instance.Plugins.TryGetValue(Guid, out var p))
+#else
+            if (!Chainloader.PluginInfos.TryGetValue(Guid, out var p))
+#endif
             {
                 Ready = false;
                 Clear();
@@ -189,12 +199,16 @@ internal sealed class ManimalGasBridge
                 return false;
             }
 
+#if SPT5
             if (!System.Version.TryParse(p.Metadata.Version.ToString(), out var version))
             {
                 Status = "Unsupported Manimal-CSGas version " + p.Metadata.Version;
                 return false;
             }
             return Bind(p.Instance.GetType().Assembly, version);
+#else
+            return Bind(p.Instance.GetType().Assembly, p.Metadata.Version);
+#endif
         }
         catch (Exception e)
         {
@@ -411,7 +425,11 @@ internal sealed class ManimalGasBridge
 
         foreach (var w in _clouds)
         {
+#if SPT5
             if (w.TryGetTarget(out var c) && c != null && GameIdentity.Same(_smoke.GetValue(c), grenade))
+#else
+            if (w.TryGetTarget(out var c) && c != null && ReferenceEquals(_smoke.GetValue(c), grenade))
+#endif
             {
                 return true;
             }

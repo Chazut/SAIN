@@ -49,7 +49,11 @@ public class PlayerMovementController
 
     private void UpdateRandomSway(float deltaTime, Player player, BotOwner botOwner, BotComponent botComponent, bool randomSwayEnabled)
     {
+#if SPT5
         if (GameIdentity.Cast<Player.FirearmController>(player.HandsController) is Player.FirearmController firearmController && firearmController.IsAiming)
+#else
+        if (player.HandsController is Player.FirearmController firearmController && firearmController.IsAiming)
+#endif
         {
             RandomSwayOffset = Vector3.zero; // Disable random sway while aiming
             return;
@@ -291,7 +295,11 @@ public class PlayerMovementController
 
         bool moving = botComponent?.Mover?.Moving == true || botOwner.Mover?.IsMoving == true;
         bool aiming = botOwner.AimingManager.CurrentAiming is BotAimingData aimClass && aimClass._status != AimStatus.NoTarget;
+#if SPT5
         bool aimingDownSights = GameIdentity.Cast<Player.FirearmController>(player.HandsController) is Player.FirearmController firearmController && firearmController.IsAiming;
+#else
+        bool aimingDownSights = player.HandsController is Player.FirearmController firearmController && firearmController.IsAiming;
+#endif
 
         if (aimingDownSights && aiming)
         {

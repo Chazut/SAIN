@@ -7,23 +7,31 @@ using EFT.Game.Spawning;
 using EFT.InventoryLogic;
 using SAIN.Components.PlayerComponentSpace;
 using SAIN.Helpers;
-using SAIN.SAINComponent.Classes.Tactics;
 using SAIN.SAINComponent.Classes.EnemyClasses;
 using UnityEngine;
+#if SPT5
+using SAIN.SAINComponent.Classes.Tactics;
+#endif
 
 namespace SAIN.Components;
 
 public class GameWorldComponent : MonoBehaviour
 {
+#if SPT5
     // SPT 5.0: injected IL2CPP type; Il2CppInterop builds the managed side through this constructor.
     public GameWorldComponent(System.IntPtr pointer)
         : base(pointer) { }
+#endif
     private readonly RaidCpuCapture _cpuCapture = new();
 
     public TacticalRaidJournal TacticalJournal { get; } = new();
+#if SPT5
     internal DoorReservationGroups DoorBoards { get; } = new();
     internal Dictionary<string, DoorMedicalReceipt> MedicalReceipts { get; } = new();
     internal DoorSupportOperation.Positions DoorSupportPositions { get; } = new();
+#else
+    internal SAINComponent.Classes.Tactics.DoorSupportOperation.Positions DoorSupportPositions { get; } = new();
+#endif
 
     public static bool TryGetPlayerComponent(IPlayer Player, out PlayerComponent PlayerComponent)
     {

@@ -175,22 +175,38 @@ internal class SearchAction(BotOwner bot) : BotAction(bot, "Search"), IBotAction
 
     private void checkWeapon()
     {
+#if SPT5
         // SPT 5.0: a check started in patrol stance never completes (see SAINMoverClass.ReadyForWeaponCheck).
         if (_nextCheckWeaponTime < Time.time && _searchTarget.TimeSinceLastKnownUpdated > 30f && Bot.Mover.ReadyForWeaponCheck())
+#else
+        if (_nextCheckWeaponTime < Time.time)
+#endif
         {
             _nextCheckWeaponTime = Time.time + 180f * Random.Range(0.5f, 1.5f);
+#if SPT5
             {
                 // SPT 5.0: real hands operations, not bare animator triggers (see Firemode.TryCheckWeapon).
                 if (Bot.Player.HandsController?.TryCast<Player.FirearmController>() is { } firearm)
+#else
+            if (_searchTarget.TimeSinceLastKnownUpdated > 30f)
+#endif
                 {
                     if (EFTMath.RandomBool())
                     {
+#if SPT5
                         firearm.CheckAmmo();
                     }
                     else
                     {
                         firearm.CheckChamber();
                     }
+#else
+                    Bot.Player.HandsController.FirearmsAnimator.CheckAmmo();
+                }
+                else
+                {
+                    Bot.Player.HandsController.FirearmsAnimator.CheckChamber();
+#endif
                 }
             }
         }

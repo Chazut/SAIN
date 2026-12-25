@@ -1,11 +1,15 @@
 using System;
 using System.Reflection;
-using Comfort.Common;
 using EFT;
 using HarmonyLib;
 using SAIN.Components;
-using SPTushonka.Reflection.Patching;
 using UnityEngine;
+#if SPT5
+using Comfort.Common;
+using SPTushonka.Reflection.Patching;
+#else
+using SPT.Reflection.Patching;
+#endif
 
 namespace SAIN.Patches.GameWorld;
 
@@ -15,8 +19,10 @@ namespace SAIN.Patches.GameWorld;
 /// so this patch may never fire. <see cref="Poll"/> (called every frame) does the same init once per new GameWorld;
 /// <see cref="TryInit"/> runs once per GameWorld whichever path gets there first.
 /// </summary>
+#if SPT5
 // SPT 5.0: not auto-patched. Its target is inlined (never fires); Poll() does the work from SAINPlugin's per-frame update.
 [IgnoreAutoPatch]
+#endif
 public class AddGameWorldPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
@@ -27,6 +33,7 @@ public class AddGameWorldPatch : ModulePatch
     [PatchPostfix]
     public static void PatchPostfix(GameObject gameObject, EFT.GameWorld gameWorld)
     {
+#if SPT5
         TryInit(gameWorld);
     }
 
@@ -52,6 +59,9 @@ public class AddGameWorldPatch : ModulePatch
         _lastWorld = gameWorld;
 
         if (GameIdentity.Cast<HideoutGameWorld>(gameWorld) != null)
+#else
+        if (gameWorld is HideoutGameWorld)
+#endif
         {
             return;
         }

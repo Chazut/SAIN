@@ -90,7 +90,11 @@ public partial class AimDownSightsController
             && !Bot.Player.IsSprintEnabled
             && !Bot.Mover.Running
             && Bot.Cover.CoverInUse == null
+#if SPT5
             && Bot.Player.HandsController?.TryCast<Player.FirearmController>() != null
+#else
+            && Bot.Player.HandsController is Player.FirearmController
+#endif
             && BotOwner.WeaponManager?.HaveBullets == true
             && !BotOwner.ShootData.Shooting
             && !Bot.ManualShoot.Shooting

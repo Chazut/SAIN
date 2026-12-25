@@ -25,7 +25,11 @@ public class AimClass : BotComponentClassBase, IBotClass
         get
         {
             IBotAiming aim = BotOwner.AimingManager.CurrentAiming;
+#if SPT5
             if (aim?.TryCast<BotAimingData>() is { } aimClass)
+#else
+            if (aim is BotAimingData aimClass)
+#endif
             {
                 return aimClass._status;
             }
@@ -39,7 +43,11 @@ public class AimClass : BotComponentClassBase, IBotClass
         }
         set
         {
+#if SPT5
             if (BotOwner?.AimingManager?.CurrentAiming?.TryCast<BotAimingData>() is { } aimClass)
+#else
+            if (BotOwner?.AimingManager?.CurrentAiming is BotAimingData aimClass)
+#endif
             {
                 aimClass._status = value;
             }
@@ -100,6 +108,7 @@ public class AimClass : BotComponentClassBase, IBotClass
         smoother.Update(aimPoint, enemy.EnemyPlayer.Velocity, Time.deltaTime);
 
         // Input the final aim point to EFT's bot aim system.
+#if SPT5
         // SPT 5.0: SetTarget takes a BotAimTarget (point + "attacking an enemy" + obstacle type). Fields set directly, no bridge call.
         BotAimTarget aimTarget = default;
         aimTarget.Point = preparedOpening ? aimPoint : smoother.Position;
@@ -107,6 +116,10 @@ public class AimClass : BotComponentClassBase, IBotClass
         aimTarget.BotToTargetObstacleType = ELookObstacleType.None;
         currentAiming.SetTarget(aimTarget);
         if (preparedOpening && currentAiming.TryCast<BotAimingData>() is { } aim)
+#else
+        currentAiming.SetTarget(preparedOpening ? aimPoint : smoother.Position);
+        if (preparedOpening && currentAiming is BotAimingData aim)
+#endif
         {
             // Derive this frame's correction from SAIN's original sample, never
             // from a previously scaled endpoint. Keep native timing and safety checks.
@@ -170,7 +183,11 @@ public class AimClass : BotComponentClassBase, IBotClass
 
     public void LoseAimTarget()
     {
+#if SPT5
         if (BotOwner.AimingManager?.CurrentAiming?.TryCast<BotAimingData>() is { } aimClass && aimClass._status != AimStatus.NoTarget)
+#else
+        if (BotOwner.AimingManager?.CurrentAiming is BotAimingData aimClass && aimClass._status != AimStatus.NoTarget)
+#endif
         {
             aimClass._status = AimStatus.NoTarget;
         }

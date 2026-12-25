@@ -198,7 +198,11 @@ internal sealed partial class ContactManeuvers
                 null,
                 running ? P(active.Destination) : null,
                 requested?.Status == EBotMoveStatus.ReadyToMove ? P(requested.Destination) : null,
+#if SPT5
                 running && GameIdentity.Same(active.NavMeshPath, _relocationRoute)
+#else
+                running && ReferenceEquals(active.NavMeshPath, _relocationRoute)
+#endif
             );
             _relocationMoveStarted |= r.Route == RelocationRoute.ToSelectedCover;
         }
@@ -393,7 +397,11 @@ internal sealed partial class ContactManeuvers
 
         if (_feint.Trace.State == "mag-pending" && !_feint.Trace.MagazineRequested)
         {
+#if SPT5
             if (GameIdentity.Cast<Player.FirearmController>(bot.Player.HandsController) is Player.FirearmController gun)
+#else
+            if (bot.Player.HandsController is Player.FirearmController gun)
+#endif
             {
                 _feint.RequestMagazineCheck(e.VisiblePathPoint is Vector3 visiblePoint ? P(visiblePoint) : null);
                 bool accepted = gun.CheckAmmo();
@@ -409,7 +417,11 @@ internal sealed partial class ContactManeuvers
             }
         }
 
+#if SPT5
         if (magazine && GameIdentity.Cast<Player.FirearmController>(bot.Player.HandsController) is Player.FirearmController fc)
+#else
+        if (magazine && bot.Player.HandsController is Player.FirearmController fc)
+#endif
         {
             _feint.MagazineObserved(IsChecking(fc), HandsFree, Now);
         }
@@ -490,7 +502,11 @@ internal sealed partial class ContactManeuvers
 
     private static bool IsChecking(Player.FirearmController gun)
     {
+#if SPT5
         return GameIdentity.Cast<Player.FirearmController.UtilityOperation>(gun.CurrentHandsOperation) is Player.FirearmController.UtilityOperation op
+#else
+        return gun.CurrentHandsOperation is Player.FirearmController.UtilityOperation op
+#endif
             && op._utilityOperationType == Player.FirearmController.UtilityOperation.EUtilityType.CheckMagazine;
     }
 
@@ -513,7 +529,11 @@ internal sealed partial class ContactManeuvers
         if (
             !NavMesh.SamplePosition(home + side * lateral + forward * advance, out var spot, .6f, NavMesh.AllAreas)
             || !DoorPanelClearance.IsClear(spot.position)
+#if SPT5
             || SAIN.Helpers.NavMeshCompat.Raycast(bot.Transform.NavData.Position, spot.position, out _, NavMesh.AllAreas)
+#else
+            || NavMesh.Raycast(bot.Transform.NavData.Position, spot.position, out _, NavMesh.AllAreas)
+#endif
         )
         {
             return false;

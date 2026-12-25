@@ -4,9 +4,13 @@ using EFT;
 using HarmonyLib;
 using SAIN.Components;
 using SAIN.Plugin;
+using UnityEngine;
+#if SPT5
 using SAIN.Patches.Shoot.Aim;
 using SPTushonka.Reflection.Patching;
-using UnityEngine;
+#else
+using SPT.Reflection.Patching;
+#endif
 
 namespace SAIN.Patches.Movement;
 
@@ -24,7 +28,11 @@ public class SprintLookDirPatch : ModulePatch
     public static bool Patch(BotMover __instance, bool val)
     {
         BotOwner botOwner = __instance._owner;
+#if SPT5
         if (!SAINEnableClass.GetSAIN(botOwner, out BotComponent bot))
+#else
+        if (!SAINEnableClass.GetSAIN(botOwner.ProfileId, out BotComponent bot))
+#endif
         {
             return true;
         }
@@ -70,6 +78,13 @@ public class SprintLookDirPatch : ModulePatch
 /// </summary>
 public class PlayerSetPosePatch : ModulePatch
 {
+#if !SPT5
+    private static readonly AccessTools.FieldRef<MovementContext, Player> _playerField = AccessTools.FieldRefAccess<
+        MovementContext,
+        Player
+    >("_player");
+
+#endif
     protected override MethodBase GetTargetMethod()
     {
         return AccessTools.Method(typeof(MovePlayerState), nameof(MovePlayerState.ChangePose));
@@ -78,10 +93,16 @@ public class PlayerSetPosePatch : ModulePatch
     [PatchPrefix]
     public static bool Patch(MovePlayerState __instance)
     {
+#if SPT5
         // SPT 5.0: interop fields are properties, so read _player directly (FieldRefAccess finds no field).
         if (__instance.MovementContext?._player is Player player)
         {
             if (player.IsAI && __instance.MovementContext.IsSprintEnabled && SAINEnableClass.GetSAIN(player, out _))
+#else
+        if (_playerField(__instance.MovementContext) is Player player)
+        {
+            if (player.IsAI && __instance.MovementContext.IsSprintEnabled && SAINEnableClass.GetSAIN(player.ProfileId, out _))
+#endif
             {
                 __instance.MovementContext.SetPoseLevel(1f, true);
                 return false;
@@ -111,9 +132,15 @@ public class MovementContextIsAIPatch : ModulePatch
     }
 
     [PatchPrefix]
+#if SPT5
     public static bool Patch(MovementContext __instance, ref bool __result)
     {
         if (!SAINEnableClass.GetSAIN(__instance._player, out _))
+#else
+    public static bool Patch(Player ____player, ref bool __result)
+    {
+        if (____player == null || !SAINEnableClass.GetSAIN(____player.ProfileId, out _))
+#endif
         {
             return true;
         }
@@ -126,9 +153,31 @@ public class MovementContextIsAIPatch : ModulePatch
 /// <summary>
 /// Disables can be snapped for all players, its only used for door opening and ai
 /// </summary>
+#if SPT5
 // SPT 5.0: CanBeSnappedPatch removed. Player.get_CanBeSnapped (return true) shares its native code with ~700 other
 // constant getters on 1.3.5, so patching it would change all of them. Its one reader (MovementContext's door
 // interaction: approached = !Snap || !CanBeSnapped) computes inline, so there is no other hook.
+#else
+public class CanBeSnappedPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.PropertyGetter(typeof(Player), nameof(Player.CanBeSnapped));
+    }
+
+    [PatchPrefix]
+    public static bool Patch(Player __instance, ref bool __result)
+    {
+        if (__instance.IsAI && !SAINEnableClass.GetSAIN(__instance.ProfileId, out _))
+        {
+            return true;
+        }
+
+        __result = false;
+        return false;
+    }
+}
+#endif
 
 public class GlobalShootSettingsPatch : ModulePatch
 {
@@ -136,10 +185,15 @@ public class GlobalShootSettingsPatch : ModulePatch
     // BotSettingsComponents.Create (CallerCount 1), which runs it on every new settings object; patch that.
     protected override MethodBase GetTargetMethod()
     {
+#if SPT5
         return AccessTools.Method(typeof(BotSettingsComponents), nameof(BotSettingsComponents.Create));
+#else
+        return AccessTools.Method(typeof(BotGlobalShootData), nameof(BotGlobalShootData.Update));
+#endif
     }
 
     [PatchPostfix]
+#if SPT5
     public static void PatchPrefix(BotSettingsComponents __result)
     {
         if (__result?.Shoot == null)
@@ -148,6 +202,11 @@ public class GlobalShootSettingsPatch : ModulePatch
         }
         //__instance.CAN_STOP_SHOOT_CAUSE_ANIMATOR = true;
         __result.Shoot.MAX_DIST_COEF = 100f;
+#else
+    public static void PatchPrefix(BotGlobalShootData __instance)
+    {
+        __instance.MAX_DIST_COEF = 100f;
+#endif
     }
 }
 
@@ -161,7 +220,11 @@ public class StopShootCauseAnimatorPatch : ModulePatch
     [PatchPrefix]
     public static bool PatchPostfix(ShootData __instance)
     {
+#if SPT5
         if (!SAINEnableClass.GetSAIN(__instance._owner, out _))
+#else
+        if (!SAINEnableClass.GetSAIN(__instance._owner.ProfileId, out _))
+#endif
         {
             return true;
         }
@@ -181,7 +244,11 @@ public class PoseStaminaPatch : ModulePatch
     [PatchPrefix]
     public static bool PatchPrefix(Physical __instance)
     {
+#if SPT5
         return !SAINEnableClass.GetSAIN(__instance._player, out _);
+#else
+        return !__instance._player.IsAI || !SAINEnableClass.GetSAIN(__instance._player.ProfileId, out _);
+#endif
     }
 }
 
@@ -196,27 +263,39 @@ public class BotMoverManualUpdatePatch : ModulePatch
     }
 
     [PatchPrefix]
+#if SPT5
     public static bool PatchPrefix(BotMover __instance, out float? __state)
     {
         __state = null;
+#else
+    public static bool PatchPrefix(BotMover __instance)
+    {
+#endif
         if (!SAINEnableClass.IsBotInCombat(__instance._owner))
         {
+#if SPT5
             // ChangePose is fully inlined into ManualUpdate on SPT 5. Restore the original
             // coefficient after the native tick so scaling never accumulates across frames.
             float coefficient = __instance._poseSpeedChangeFactor;
             __state = coefficient;
             __instance._poseSpeedChangeFactor = BotPoseTimingPatch.ScalePoseStep(coefficient);
+#endif
             return true;
         }
 
         __instance.LocalAvoidance.DropOffset();
         __instance.PositionOnWayInner = __instance._owner.Position;
 
+#if SPT5
         //__instance.method_16();
         //__instance.method_15();
         __instance.CheckPause(); // SPT 5.0: 4.1 method_14
         //__instance.LocalAvoidance.ManualUpdate();
+#else
+        __instance.method_14();
+#endif
         return false;
+#if SPT5
     }
 
     [PatchFinalizer]
@@ -226,6 +305,7 @@ public class BotMoverManualUpdatePatch : ModulePatch
         {
             __instance._poseSpeedChangeFactor = __state.Value;
         }
+#endif
     }
 }
 
@@ -239,7 +319,11 @@ public class BotMoverManualFixedUpdatePatch : ModulePatch
     // snap-back's SetPosition calls are already handled by StopSetToNavMeshPatch.
     protected override MethodBase GetTargetMethod()
     {
+#if SPT5
         return AccessTools.Method(typeof(BotMover), nameof(BotMover.MovePlayer));
+#else
+        return AccessTools.Method(typeof(BotMover), nameof(BotMover.ManualFixedUpdate));
+#endif
     }
 
     [PatchPrefix]
@@ -259,7 +343,11 @@ public class AimStaminaPatch : ModulePatch
     [PatchPrefix]
     public static bool PatchPrefix(Physical __instance)
     {
+#if SPT5
         return !SAINEnableClass.GetSAIN(__instance._player, out _);
+#else
+        return !__instance._player.IsAI || !SAINEnableClass.GetSAIN(__instance._player.ProfileId, out _);
+#endif
     }
 }
 

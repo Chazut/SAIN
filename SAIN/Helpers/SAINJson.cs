@@ -1,3 +1,4 @@
+#if SPT5
 #nullable enable
 using System.Linq;
 using System.Reflection;
@@ -64,3 +65,4 @@ public static class SAINJson
         return JsonSerializer.Deserialize<T>(json, Options);
     }
 }
+#endif

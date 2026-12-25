@@ -36,10 +36,19 @@ internal sealed class ObservedSquadAssault
         role = default;
         return bot?.Squad.SquadInfo != null
             && bot.Squad.SquadInfo.Members.TryGetValue(bot.ProfileId, out var current)
+#if SPT5
             && GameIdentity.Same(current, bot)
+#else
+            && ReferenceEquals(current, bot)
+#endif
             && _participants.TryGetValue(bot.ProfileId, out role)
+#if SPT5
             && GameIdentity.Same(role.Actor, bot)
             && GameIdentity.Same(role.Group, bot.BotOwner.BotsGroup)
+#else
+            && ReferenceEquals(role.Actor, bot)
+            && ReferenceEquals(role.Group, bot.BotOwner.BotsGroup)
+#endif
             && Available(bot, _target);
     }
 

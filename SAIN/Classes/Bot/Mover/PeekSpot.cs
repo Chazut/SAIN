@@ -136,7 +136,11 @@ public sealed class PeekSpot(BotComponent bot)
             }
 
             Vector3 spot = hit.position;
+#if SPT5
             if (SAIN.Helpers.NavMeshCompat.Raycast(from, spot, out _, -1))
+#else
+            if (NavMesh.Raycast(from, spot, out _, -1))
+#endif
             {
                 return;
             }
@@ -148,7 +152,11 @@ public sealed class PeekSpot(BotComponent bot)
 
             // Off the knife edge: a little further out if that is walkable and still sees the angle.
             Vector3 past = spot + dir * EDGE_MARGIN;
+#if SPT5
             if (!SAIN.Helpers.NavMeshCompat.Raycast(spot, past, out NavMeshHit pastHit, -1) && Sees(pastHit.position, gunUp, aim, mask))
+#else
+            if (!NavMesh.Raycast(spot, past, out NavMeshHit pastHit, -1) && Sees(pastHit.position, gunUp, aim, mask))
+#endif
             {
                 spot = pastHit.position;
             }

@@ -154,7 +154,11 @@ public partial class DoorOpener
             && door.Operatable
             && door.enabled
             && door.gameObject.activeInHierarchy
+#if SPT5
             && GameIdentity.Cast<SlidingDoor>(door) == null
+#else
+            && door is not SlidingDoor
+#endif
             && !door.IsBroken
             && door.CanBeBreached
             && door.CanInteractWithBreach
@@ -200,7 +204,12 @@ public partial class DoorOpener
             var source = door.GetBreakInParameters(Bot.Position).InteractionPosition;
             float stamina = Player.Physical.Stamina.NormalValue * 100f;
             if (
+#if SPT5
                 !CanKick(door, source)
+#else
+                ModDetection.ProjectFikaLoaded && door.ForceLocalInteraction
+                || !CanKick(door, source)
+#endif
                 || !float.IsFinite(stamina)
                 || stamina < EntrySettings.EntryMinimumStamina
                 || Bot.DoorTactic.DoorReservedByAnother(data.Id)
@@ -520,7 +529,11 @@ public partial class DoorOpener
                 state is not (EPlayerState.BreachDoor or EPlayerState.Approach or EPlayerState.DoorInteraction or EPlayerState.Open)
                 && !Interacting
                 && !BotOwner.DoorOpener.Interacting
+#if SPT5
                 && GameIdentity.Cast<Weapon>(Player.HandsController?.Item) != null
+#else
+                && Player.HandsController?.Item is Weapon
+#endif
                 && Player.HandsController is not IGrenadeController
                 && BotOwner.WeaponManager?.HaveBullets == true;
             var previous = attempt.Phase;
@@ -567,7 +580,11 @@ public partial class DoorOpener
         var entry = _entry;
         if (
             entry == null
+#if SPT5
             || door != entry.Data.Door
+#else
+            || !ReferenceEquals(door, entry.Data.Door)
+#endif
             || entry.Attempt.Phase != DoorEntryAttempt.Stage.Interacting
             || entry.Attempt.OwnBreach
         )

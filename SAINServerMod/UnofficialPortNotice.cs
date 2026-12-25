@@ -1,3 +1,4 @@
+#if SPT5
 using SAIN.Preset.Shared;
 using SPTarkov.Common.Models.Logging;
 using SPTarkov.DI.Annotations;
@@ -14,3 +15,4 @@ public sealed class UnofficialPortNotice(ISptLogger<UnofficialPortNotice> logger
         return Task.CompletedTask;
     }
 }
+#endif

@@ -64,7 +64,11 @@ public partial class DoorTacticClass
 
     private bool StillLeading(object owner)
     {
+#if SPT5
         return ReferenceEquals(_session, owner) || GameIdentity.Same(Bot.DoorOpener.TacticalEntryOwner, owner);
+#else
+        return ReferenceEquals(_session, owner) || ReferenceEquals(Bot.DoorOpener.TacticalEntryOwner, owner);
+#endif
     }
 
     /// <summary>

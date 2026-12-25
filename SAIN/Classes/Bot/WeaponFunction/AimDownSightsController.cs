@@ -135,7 +135,11 @@ public partial class AimDownSightsController : BotComponentClassBase
             return; // Avoid rapid toggling of ADS
         }
 
+#if SPT5
         if (BotOwner.AimingManager.CurrentAiming?.TryCast<BotAimingData>() is { } aimingClass)
+#else
+        if (BotOwner.AimingManager.CurrentAiming is BotAimingData aimingClass)
+#endif
         {
             aimingClass.HardAim = value;
         }

@@ -1,5 +1,4 @@
 using System;
-using SAIN.Helpers;
 using SAIN.Extensions;
 using SAIN.Plugin;
 using SAIN.Preset.BotSettings;
@@ -11,6 +10,11 @@ using SAIN.Preset.Shared.Enums;
 using SAIN.Preset.Shared.GlobalSettings;
 using SAIN.Preset.Shared.Preset;
 using SAIN.Preset.Shared.Tactics;
+#if SPT5
+using SAIN.Helpers;
+#else
+using Newtonsoft.Json;
+#endif
 
 namespace SAIN.Preset;
 
@@ -61,7 +65,17 @@ public class SAINPresetClass
 
     private static GlobalSettingsClass CopyGlobals(GlobalSettingsClass source)
     {
+#if SPT5
         return SAINJson.Deserialize<GlobalSettingsClass>(SAINJson.Serialize(source));
+#else
+        var copy = GlobalSettingsClass.CreateDetached();
+        JsonConvert.PopulateObject(
+            JsonConvert.SerializeObject(source),
+            copy,
+            new JsonSerializerSettings { ObjectCreationHandling = ObjectCreationHandling.Replace }
+        );
+        return copy;
+#endif
     }
 
     internal void ApplyTactics()
@@ -102,7 +116,9 @@ public class SAINPresetClass
         GlobalSettings.Init();
         BotSettings.Init();
         PersonalityManager.Init();
+#if SPT5
         ClaimGlobalInstance();
+#endif
     }
 
     public void UpdateDefaults(SAINPresetClass preset = null)
@@ -110,6 +126,7 @@ public class SAINPresetClass
         GlobalSettings.UpdateDefaults(preset?.GlobalSettings);
         BotSettings.UpdateDefaults(preset?.BotSettings);
         PersonalityManager.UpdateDefaults(preset?.PersonalityManager);
+#if SPT5
         ClaimGlobalInstance();
     }
 
@@ -118,6 +135,7 @@ public class SAINPresetClass
     {
         if (GlobalSettings != null)
             GlobalSettingsClass.Instance = GlobalSettings;
+#endif
     }
 
     public static void ExportAll(SAINPresetClass preset)

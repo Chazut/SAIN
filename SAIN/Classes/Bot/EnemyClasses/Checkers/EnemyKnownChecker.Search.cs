@@ -118,7 +118,11 @@ public partial class EnemyKnownChecker
                     || b.Search.SearchActive
                     || b.BotOwner.Medecine.Using
                     || b.BotOwner.WeaponManager is not { HaveBullets: false, Reload.Reloading: false, Selector.IsChanging: false }
+#if SPT5
                     || b.Player.HandsController?.TryCast<Player.FirearmController>() is not { } gun
+#else
+                    || b.Player.HandsController is not Player.FirearmController gun
+#endif
                     || gun.IsInReloadOperation()
                     || gun.IsHandsProcessing()
                     || gun.IsInInteractionStrictCheck()

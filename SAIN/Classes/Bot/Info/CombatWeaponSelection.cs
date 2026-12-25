@@ -58,8 +58,13 @@ internal sealed class CombatWeaponSelection
             return;
         }
 
+#if SPT5
         var firearm = bot.Player.HandsController?.TryCast<Player.FirearmController>();
         var held = firearm?.Item?.TryCast<Weapon>();
+#else
+        var firearm = bot.Player.HandsController as Player.FirearmController;
+        var held = firearm?.Item as Weapon;
+#endif
         if (held != null && selector?.IsWeaponReady == true)
         {
             bool pistolNow = held == bot.Player.Inventory?.Equipment?.GetSlot(EquipmentSlot.Holster)?.ContainedItem;
@@ -195,7 +200,11 @@ internal sealed class CombatWeaponSelection
 
         Weapon Slot(EquipmentSlot slot)
         {
+#if SPT5
             return equipment.GetSlot(slot)?.ContainedItem?.TryCast<Weapon>();
+#else
+            return equipment.GetSlot(slot)?.ContainedItem as Weapon;
+#endif
         }
 
         var mainSlot =
@@ -384,7 +393,11 @@ internal sealed class CombatWeaponSelection
         var owner = bot.BotOwner;
         return !RifleReloadCheck.CareHasPriority(bot) && !owner.ShootData.Shooting && owner.DoorOpener?.Interacting != true
             && bot.DoorTactic?.OwnsIdleSelection != true && owner.WeaponManager.CurrentWeapon == gun.Item
+#if SPT5
             && GameIdentity.Same(owner.WeaponManager.ShootController, gun) && gun.CurrentOperation?.TryCast<Player.FirearmController.Idling>() != null
+#else
+            && ReferenceEquals(owner.WeaponManager.ShootController, gun) && gun.CurrentOperation is Player.FirearmController.Idling
+#endif
             && !gun.IsHandsProcessing() && !gun.IsInInteractionStrictCheck() && !gun.IsInLauncherMode();
     }
 
@@ -400,7 +413,11 @@ internal sealed class CombatWeaponSelection
             _expected != null
             || now < _retryAt
             || now < _pistolBlockedUntil
+#if SPT5
             || bot.Player.HandsController?.TryCast<Player.FirearmController>() is not { } gun
+#else
+            || bot.Player.HandsController is not Player.FirearmController gun
+#endif
             || gun.IsInReloadOperation()
             || gun.IsInInteraction()
             || bot.BotOwner.WeaponManager.Selector?.IsWeaponReady != true
@@ -423,7 +440,11 @@ internal sealed class CombatWeaponSelection
             return false;
         }
 
+#if SPT5
         var pistol = equipment.GetSlot(EquipmentSlot.Holster)?.ContainedItem?.TryCast<Weapon>();
+#else
+        var pistol = equipment.GetSlot(EquipmentSlot.Holster)?.ContainedItem as Weapon;
+#endif
         return Usable(pistol) && ReloadMagazineGain.Loaded(pistol) > 0 && Draw(bot, pistol, EquipmentSlot.Holster, "W02", now);
     }
 
@@ -437,7 +458,11 @@ internal sealed class CombatWeaponSelection
         }
 
         _feature = key;
+#if SPT5
         var source = bot.Player.HandsController?.Item?.TryCast<Weapon>();
+#else
+        var source = bot.Player.HandsController?.Item as Weapon;
+#endif
         _readyReceipt = key switch
         {
             "W02" when source != null && ReloadMagazineGain.Loaded(source) == 0 => "sidearm ready empty",
@@ -463,7 +488,11 @@ internal sealed class CombatWeaponSelection
         bool accepted;
         if (key == "W03")
         {
+#if SPT5
             _returnSource = bot.Player.HandsController?.Item?.TryCast<Weapon>();
+#else
+            _returnSource = bot.Player.HandsController?.Item as Weapon;
+#endif
             _returnSlot = slot;
             accepted = selector.TryChangeToSlot(
                 slot,

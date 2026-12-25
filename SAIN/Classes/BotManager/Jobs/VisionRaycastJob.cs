@@ -5,8 +5,13 @@ using SAIN.Helpers;
 using SAIN.Models.Enums;
 using SAIN.Models.Structs;
 using SAIN.SAINComponent.Classes.EnemyClasses;
-using SAIN.ManagedJobs;
 using UnityEngine;
+#if SPT5
+using SAIN.ManagedJobs;
+#else
+using Unity.Collections;
+using Unity.Jobs;
+#endif
 
 namespace SAIN.Components;
 
@@ -95,9 +100,17 @@ public class VisionRaycastJob : BotManagerBase
         ReserveBatch(totalParts);
         // Only submit the live prefix. A single-hit command writes a zero collider ID on a miss.
         _raycastCount = totalParts * RAYCAST_CHECKS;
+#if SPT5
         var commands = _commands.Prefix(_raycastCount);
+#else
+        var commands = _commands.GetSubArray(0, _raycastCount);
+#endif
         CreateCommands(commands, _enemies.Count);
+#if SPT5
         _handle = ManagedRaycast.ScheduleBatch(commands, _hits.Prefix(_raycastCount), 32);
+#else
+        _handle = RaycastCommand.ScheduleBatch(commands, _hits.GetSubArray(0, _raycastCount), 32);
+#endif
         _batchPending = true;
         return true;
     }
@@ -105,7 +118,11 @@ public class VisionRaycastJob : BotManagerBase
     private void ReadBatch()
     {
         CompleteBatch();
+#if SPT5
         AnalyzeHits(_hits.Prefix(_raycastCount), _commands.Prefix(_raycastCount), _enemies.Count);
+#else
+        AnalyzeHits(_hits.GetSubArray(0, _raycastCount), _commands.GetSubArray(0, _raycastCount), _enemies.Count);
+#endif
     }
 
     private void ReportFault(string stage, Exception ex)

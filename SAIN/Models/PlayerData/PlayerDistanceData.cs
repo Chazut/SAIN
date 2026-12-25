@@ -1,8 +1,13 @@
 ﻿using UnityEngine;
+#if !SPT5
+using SAIN.Burst;
+#endif
 
 namespace SAIN.Models.PlayerData;
+#if SPT5
 
 public readonly record struct PlayerPairDirection(Vector3 Direction, Vector3 DirectionNormal, float Distance);
+#endif
 
 public sealed class PlayerDistanceData
 {

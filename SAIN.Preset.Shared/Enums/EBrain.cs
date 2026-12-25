@@ -49,6 +49,7 @@ public enum EBrain
     PmcBear,
     PmcUsec,
     InfectedSlow,
+#if SPT5
 
     // SPT 5.0 (game 1.3.5): free-roaming Rogues (role exUsecFree) run their own brain. Appended to keep the
     // values of the names above.
@@ -67,4 +68,5 @@ public enum EBrain
     VSRFSnipe, // vsRFSniper
     Wedge, // bossWedge
     WedgeLab, // bossWedgeLab, followerWedgeLab
+#endif
 }

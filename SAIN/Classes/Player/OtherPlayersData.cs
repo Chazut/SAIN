@@ -122,7 +122,11 @@ public class OtherPlayersData : PlayerComponentBase
         if (
             !string.IsNullOrEmpty(profileId)
             && DataDictionary.TryGetValue(profileId, out OtherPlayerData data)
+#if SPT5
             && GameIdentity.Same(data.OtherPlayerComponent, playerComp)
+#else
+            && ReferenceEquals(data.OtherPlayerComponent, playerComp)
+#endif
         )
         {
             RemoveData(profileId, data);

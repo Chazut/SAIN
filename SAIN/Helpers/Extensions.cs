@@ -3,12 +3,19 @@ using EFT;
 using SAIN.Preset.Shared.Enums;
 using SAIN.SAINComponent.Classes.Mover;
 using UnityEngine;
+#if !SPT5
+using JetBrains.Annotations;
+#endif
 
 namespace SAIN.Helpers;
 
 public static class Extensions
 {
+#if SPT5
     public static float CalcPathLength(this List<BotPathCorner> path)
+#else
+    public static float CalcPathLength([NotNull] this List<BotPathCorner> path)
+#endif
     {
         float result = 0;
         for (int i = 0; i < path.Count; i++)

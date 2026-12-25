@@ -134,7 +134,11 @@ public static class DebugOverlay
 
             if (debug.OverLay_AimInfo)
             {
+#if SPT5
                 if (bot.BotOwner.AimingManager.CurrentAiming?.TryCast<BotAimingData>() is { } aimClass)
+#else
+                if (bot.BotOwner.AimingManager.CurrentAiming is BotAimingData aimClass)
+#endif
                 {
                     stringBuilder.AppendLine($"AimData: Status [{bot.Aim.AimStatus}] " + $"Last Aim Time: [{bot.Aim.LastAimTime}]");
                     stringBuilder.AppendLine(

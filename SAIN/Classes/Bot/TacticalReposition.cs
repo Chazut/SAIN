@@ -12,7 +12,11 @@ namespace SAIN.SAINComponent.Classes;
 internal static class TacticalReposition
 {
     // All reads occur synchronously on the Unity game thread.
+#if SPT5
     private static readonly Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<Collider> _recoveryVolumes = new(32);
+#else
+    private static readonly Collider[] _recoveryVolumes = new Collider[32];
+#endif
 
     private static bool RecoveryActorsClear(BotComponent b, Vector3 start, Vector3 end, float radius)
     {
@@ -71,7 +75,11 @@ internal static class TacticalReposition
         }
         finally
         {
+#if SPT5
             for (int i = 0; i < _recoveryVolumes.Length; i++) _recoveryVolumes[i] = null;
+#else
+            Array.Clear(_recoveryVolumes, 0, _recoveryVolumes.Length);
+#endif
         }
     }
 
@@ -99,7 +107,11 @@ internal static class TacticalReposition
             || !NavMesh.SamplePosition(target, out var end, .2f, NavMesh.AllAreas)
             || Vector3.Distance(start, end.position) > c.TeleportDistance
             || Math.Abs(start.y - end.position.y) > .3f
+#if SPT5
             || SAIN.Helpers.NavMeshCompat.Raycast(origin.position, end.position, out _, NavMesh.AllAreas)
+#else
+            || NavMesh.Raycast(origin.position, end.position, out _, NavMesh.AllAreas)
+#endif
         )
         {
             return false;
@@ -198,7 +210,11 @@ internal static class TacticalReposition
         var material = collider.GetComponent<BaseBallistic>() ?? collider.transform.parent?.GetComponent<BaseBallistic>();
         // Glass and unknown surfaces cannot prove invisibility. Doors may have windows, so remain conservative.
         return collider.GetComponentInParent<Door>() == null
+#if SPT5
             && material?.TryCast<BallisticCollider>() is { } surface
+#else
+            && material is BallisticCollider surface
+#endif
             && surface.TypeOfMaterial is not (MaterialType.Glass or MaterialType.GlassShattered);
     }
 }

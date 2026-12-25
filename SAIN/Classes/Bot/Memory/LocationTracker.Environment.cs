@@ -9,7 +9,11 @@ namespace SAIN.SAINComponent.Classes.Memory;
 public partial class LocationTracker
 {
     private static readonly EnvironmentProbeBudget _environmentBudget = new();
+#if SPT5
     private static readonly Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<RaycastHit> _environmentHits = new(16);
+#else
+    private static readonly RaycastHit[] _environmentHits = new RaycastHit[16];
+#endif
     private static readonly Stopwatch _environmentClock = new();
     private readonly EnvironmentContext _environment = new();
     private bool _environmentSampled;
@@ -148,6 +152,9 @@ public partial class LocationTracker
             }
             finally
             {
+#if !SPT5
+                Array.Clear(_environmentHits, 0, _environmentHits.Length);
+#endif
                 _environmentClock.Stop();
                 _environmentBudget.Charge(_environmentClock.Elapsed.TotalMilliseconds);
             }

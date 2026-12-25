@@ -251,7 +251,11 @@ internal sealed partial class ContactManeuvers
             var point = _chaseCorner - forward * 1.2f + lateral * side;
             if (
                 NavMesh.SamplePosition(point, out var hit, .8f, NavMesh.AllAreas)
+#if SPT5
                 && !SAIN.Helpers.NavMeshCompat.Raycast(bot.Position, hit.position, out _, NavMesh.AllAreas)
+#else
+                && !NavMesh.Raycast(bot.Position, hit.position, out _, NavMesh.AllAreas)
+#endif
                 && RequestChaseLeg(hit.position)
             )
             {
@@ -273,7 +277,11 @@ internal sealed partial class ContactManeuvers
         if (
             points.Length < 2
             || (points[points.Length - 1] - goal).sqrMagnitude > .8f * .8f
+#if SPT5
             || !CornerChase.Route(P(bot.Position), P(goal), PathCorners.Map(points, P), true, _chaseConfig.PathLimit, out _)
+#else
+            || !CornerChase.Route(P(bot.Position), P(goal), Array.ConvertAll(points, P), true, _chaseConfig.PathLimit, out _)
+#endif
         )
         {
             return false;
@@ -308,12 +316,16 @@ internal sealed partial class ContactManeuvers
 
     private void PrefireCorner(Enemy e, CornerChaseFrame cf, Vector3 corner)
     {
+#if SPT5
         var w = GameIdentity.Cast<Weapon>(bot.Player.HandsController?.Item);
         if (w == null)
         {
             return;
         }
 
+#else
+        var w = (Weapon)bot.Player.HandsController.Item;
+#endif
         SAINBotSuppressClass.CalcAmmoRatio(bot.BotOwner, out int loaded, out int capacity);
         var muzzle = bot.Transform.WeaponData.FirePort;
         var f = _prefireFrame ??= new();

@@ -1,7 +1,13 @@
 using System.Reflection;
 using EFT;
 using HarmonyLib;
+#if SPT5
 using SPTushonka.Reflection.Patching;
+#else
+using System.Collections.Generic;
+using System.Reflection.Emit;
+using SPT.Reflection.Patching;
+#endif
 
 namespace SAIN.Patches.Fixes;
 
@@ -15,6 +21,7 @@ public class RemoveSkillIssueController : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
     {
+#if SPT5
         // SPT 5.0: BotOwner.ShouldApplyDamage (CallerCount 0) is inlined into Player.ApplyShot on 1.3.5. Its 4.1 body was
         // EnemiesController.MissController.ShouldApplyDamage(..), which is still called (CallerCount 2); patch that.
         return AccessTools.Method(typeof(BotEnemiesMissController), nameof(BotEnemiesMissController.ShouldApplyDamage));
@@ -25,5 +32,14 @@ public class RemoveSkillIssueController : ModulePatch
     {
         __result = true;
         return false;
+#else
+        return AccessTools.Method(typeof(BotOwner), nameof(BotOwner.ShouldApplyDamage));
+    }
+
+    [PatchTranspiler]
+    public static IEnumerable<CodeInstruction> Transpile()
+    {
+        return [new CodeInstruction(OpCodes.Ldc_I4_1), new CodeInstruction(OpCodes.Ret)];
+#endif
     }
 }

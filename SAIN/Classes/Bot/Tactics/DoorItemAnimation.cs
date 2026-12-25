@@ -13,17 +13,29 @@ internal sealed class DoorItemAnimation(object item, object originalHands, float
 
     internal bool InHands(object current)
     {
+#if SPT5
         return GameIdentity.Same(item, current);
+#else
+        return ReferenceEquals(item, current);
+#endif
     }
 
     internal bool BlocksUse(float now, object current, bool alreadyUsing)
     {
+#if SPT5
         return !alreadyUsing && (InHands(current) || Pending(now) && (current == null || GameIdentity.Same(current, originalHands)));
+#else
+        return !alreadyUsing && (InHands(current) || Pending(now) && (current == null || ReferenceEquals(current, originalHands)));
+#endif
     }
 
     internal bool Returned(float now, object current, bool ready)
     {
+#if SPT5
         return ready && current != null && !InHands(current) && (!Pending(now) || !GameIdentity.Same(current, originalHands));
+#else
+        return ready && current != null && !InHands(current) && (!Pending(now) || !ReferenceEquals(current, originalHands));
+#endif
     }
 
     internal void RecordPutAway(object observedHands, bool accepted)
@@ -38,7 +50,11 @@ internal sealed class DoorItemAnimation(object item, object originalHands, float
     // firearm has returned to the hands. Interrupted actions retain the full selector guard.
     internal bool FeintWeaponRestored(object current, bool armed, bool interrupted)
     {
+#if SPT5
         return !interrupted && _ownedPutAway && armed && originalHands != null && GameIdentity.Same(current, originalHands);
+#else
+        return !interrupted && _ownedPutAway && armed && originalHands != null && ReferenceEquals(current, originalHands);
+#endif
     }
 
     internal static bool FeintRestoreExpired(float elapsed, bool interrupted)

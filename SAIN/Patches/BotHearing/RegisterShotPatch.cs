@@ -1,11 +1,15 @@
 using System.Reflection;
-using Comfort.Common;
 using EFT;
 using EFT.Ballistics;
 using EFT.InventoryLogic;
 using HarmonyLib;
 using SAIN.Components;
+#if SPT5
+using Comfort.Common;
 using SPTushonka.Reflection.Patching;
+#else
+using SPT.Reflection.Patching;
+#endif
 
 namespace SAIN.Patches.BotHearing;
 
@@ -20,6 +24,7 @@ public class RegisterShotPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
     {
+#if SPT5
         return AccessTools.Method(typeof(BallisticsCalculator), nameof(BallisticsCalculator.CreateShot));
     }
 
@@ -38,3 +43,14 @@ public class RegisterShotPatch : ModulePatch
         }
     }
 }
+#else
+        return AccessTools.Method(typeof(Player.FirearmController), nameof(Player.FirearmController.RegisterShot));
+    }
+
+    [PatchPrefix]
+    public static void PatchPrefix(Player ____player, Item weapon, Shot shot)
+    {
+        GameWorldComponent.Instance?.RegisterShot(____player, shot, weapon);
+    }
+}
+#endif

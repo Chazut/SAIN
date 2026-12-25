@@ -1,13 +1,26 @@
-<Project>
+<Project InitialTargets="ValidateSPTVersion">
     <PropertyGroup>
+        <!-- SPTVersion selects the platform. SPTTargetVersion is the exact version used by packages and mod metadata. -->
+        <SPTVersion Condition="'$(SPTVersion)' == ''">4.1</SPTVersion>
         <VersionPrefix>5.0.0</VersionPrefix>
-        <VersionSuffix>rc3.spt5</VersionSuffix>
-        <!-- SPT 5.0 builds are pre-releases (5.0.0-BLEEDINGEDGEMODS); the server metadata appends "-0" so the range accepts them. -->
-        <SptVersion>5.0.0</SptVersion>
 
         <!-- Don't put this PC's folder paths into the built DLLs, and ship no PDBs. -->
         <DebugType>none</DebugType>
         <PathMap>$(MSBuildProjectDirectory)=/_/</PathMap>
+    </PropertyGroup>
+
+    <!-- Prefix the comparison so MSBuild cannot treat version strings such as 4.10 and 4.1 as equal numbers. -->
+    <PropertyGroup Condition="'SPT$(SPTVersion)' == 'SPT4.1'">
+        <SPTTargetVersion>4.1.3</SPTTargetVersion>
+        <VersionSuffix>rc3</VersionSuffix>
+        <SPTClientFramework>netstandard2.1</SPTClientFramework>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'SPT$(SPTVersion)' == 'SPT5.0'">
+        <SPTTargetVersion>5.0.0</SPTTargetVersion>
+        <VersionSuffix>rc3.spt5</VersionSuffix>
+        <SPTClientFramework>net10.0</SPTClientFramework>
+        <DefineConstants>$(DefineConstants);SPT5</DefineConstants>
 
         <!-- The SPT 5.0 folder comes from spt-path.txt next to this file (gitignored), or pass -p:SPTPath=...
              The game must have been started once, so BepInEx has made BepInEx\interop. -->
@@ -15,4 +28,18 @@
         <BepInEx>$(SPTPath)\BepInEx</BepInEx>
         <SPTRuntime>$(SPTPath)\SPT_Runtime</SPTRuntime>
     </PropertyGroup>
+
+    <!-- Keep restores, generated sources and packages separate. Standalone test runners use their own paths. -->
+    <PropertyGroup Condition="'$(SPTTargetVersion)' != '' And (
+                              '$(MSBuildProjectName)' == 'SAIN' Or '$(MSBuildProjectName)' == 'SAIN.Preset.Shared'
+                           Or '$(MSBuildProjectName)' == 'SAIN.ServerInterop' Or '$(MSBuildProjectName)' == 'SAINServerMod')">
+        <BaseOutputPath>bin/$(SPTVersion)/</BaseOutputPath>
+        <BaseIntermediateOutputPath>obj/$(SPTVersion)/</BaseIntermediateOutputPath>
+        <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
+        <SPTPackageDir>$(MSBuildThisFileDirectory)Build/$(SPTVersion)/</SPTPackageDir>
+    </PropertyGroup>
+
+    <Target Name="ValidateSPTVersion">
+        <Error Condition="'$(SPTTargetVersion)' == ''" Text="Unsupported SPTVersion '$(SPTVersion)'. Use -p:SPTVersion=4.1 or -p:SPTVersion=5.0." />
+    </Target>
 </Project>

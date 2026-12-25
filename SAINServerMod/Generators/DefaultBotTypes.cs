@@ -90,6 +90,7 @@ public static class DefaultBotTypes
             new("Partisan", ESainWildSpawnType.bossPartisan, 0.75f, "Bosses", "A scav legend.. who scavs hate"),
             new("BTR", ESainWildSpawnType.shooterBTR, 0.5f, "Other", "Zoom. Zoom. Bang. Bang."),
             new("Santa Claus", ESainWildSpawnType.gifter, 1f, "Bosses", "Event boss, he will jingle your bells if you try to kill him"),
+#if SPT5
 
             // SPT 5.0 (Tarkov 1.3.5): roles added since 4.1. Values are the game's WildSpawnType numbers.
             new("RUAF Sentry", ESainWildSpawnType.sentry, 0.66f, "Other", "Russian Armed Forces soldiers on guard posts, alone in the Shoreline gate towers (role sentry)"),
@@ -132,6 +133,7 @@ public static class DefaultBotTypes
                 "Followers",
                 "Scourge's guards on Labs (role followerScourgeEventLab)"
             ),
+#endif
         ];
     }
 
@@ -148,10 +150,12 @@ public static class DefaultBotTypes
         ESainWildSpawnType.infectedLaborant,
         ESainWildSpawnType.infectedPmc,
         ESainWildSpawnType.infectedTagilla,
+#if SPT5
         // SPT 5.0 (Tarkov 1.3.5): non-combat or unused roles.
         ESainWildSpawnType.infectedScreamer,
         ESainWildSpawnType.civilian,
         ESainWildSpawnType.assaultTutorial,
         ESainWildSpawnType.vsRFFight,
+#endif
     ];
 }

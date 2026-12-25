@@ -5,8 +5,12 @@ using SAIN.Components.PlayerComponentSpace;
 using SAIN.SAINComponent.Classes;
 using SAIN.SAINComponent.Classes.EnemyClasses;
 using SAIN.Types.Jobs;
-using SAIN.ManagedJobs;
 using UnityEngine;
+#if SPT5
+using SAIN.ManagedJobs;
+#else
+using Unity.Collections;
+#endif
 
 namespace SAIN.Components;
 

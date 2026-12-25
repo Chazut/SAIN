@@ -1,3 +1,4 @@
+#if SPT5
 using System.Collections.Generic;
 using EFT;
 using SAIN.Helpers;
@@ -98,3 +99,4 @@ public sealed class VoiceFallback
         return result;
     }
 }
+#endif

@@ -47,13 +47,18 @@ public class GrenadeController(BotManagerComponent controller) : BotManagerBase(
 
     private void GrenadeExplosion(
         Vector3 explosionPosition,
+#if SPT5
         int playerRaidId, // SPT 5.0: the event now passes the thrower's raid id, not the profile id
+#else
+        string playerProfileID,
+#endif
         bool isSmoke,
         float smokeRadius,
         float smokeLifeTime,
         int throwableId
     )
     {
+#if SPT5
         if (!Singleton<GlobalEventDispatcher>.Instantiated)
         {
             return;
@@ -61,7 +66,17 @@ public class GrenadeController(BotManagerComponent controller) : BotManagerBase(
 
         Player player = GameWorld.GetAlivePlayerByRaidID(playerRaidId);
         string playerProfileID = player?.ProfileId;
+#else
+        if (!Singleton<GlobalEventDispatcher>.Instantiated || playerProfileID == null)
+        {
+            return;
+        }
+
+#endif
         OnProjectileExploded?.Invoke(playerProfileID, throwableId);
+#if !SPT5
+        Player player = GameWorld.GetAlivePlayerByProfileID(playerProfileID);
+#endif
         if (player != null)
         {
             if (!isSmoke)
@@ -118,16 +133,24 @@ public class GrenadeController(BotManagerComponent controller) : BotManagerBase(
                         && TacticalRoleScope.Supports(bot)
                         && TacticalIntegration.Allows(bot)
                         && bot.BotOwner.BotsGroup is { } group
+#if SPT5
                         && !group.IsAlly(player)
                         && group.BotGroupHostility is { } hostility
                         && !hostility.Neutrals.ContainsKey(player)
                         && !hostility.Allies.ContainsKey(player)
+#else
+                        && group.IsPlayerEnemy(player)
+#endif
                     )
                     {
                         enemy = bot.EnemyController.CheckAddEnemy(player);
                         if (enemy == null && !group.Enemies.ContainsKey(player))
                         {
+#if SPT5
                             group.ReportAboutEnemy(player, EEnemyPartVisibleType.Sence, bot.BotOwner);
+#else
+                            group.AddEnemy(player, EBotEnemyCause.checkAddTODO);
+#endif
                             enemy = bot.EnemyController.CheckAddEnemy(player);
                         }
                     }
@@ -175,8 +198,12 @@ public class GrenadeController(BotManagerComponent controller) : BotManagerBase(
             return;
         }
 
+#if SPT5
         // SPT 5.0: grenades carry the thrower's raid id (Grenade.PlayerRaidId), not a profile id.
         Player player = GameWorld.GetAlivePlayerByRaidID(grenade.PlayerRaidId);
+#else
+        Player player = GameWorld.GetAlivePlayerByProfileID(grenade.ProfileId);
+#endif
         // Delayed world events can outlive their owner, for example after Partisan dies.
         if (player?.HealthController?.IsAlive != true)
         {
@@ -186,8 +213,13 @@ public class GrenadeController(BotManagerComponent controller) : BotManagerBase(
         Vector3 dangerPoint = Vector.DangerPoints(position, force, mass, out var forwardPoint);
         grenade.DestroyEvent += grenadeDestroyed;
         Singleton<GlobalEventDispatcher>.Instance?.PlaySound(player, grenade.transform.position, 20f, AISoundType.gun);
+#if SPT5
         OnGrenadeThrown?.Invoke(grenade, dangerPoint, player.ProfileId);
         OnBotGrenadeThrown?.Invoke(grenade, dangerPoint, forwardPoint, player.ProfileId);
+#else
+        OnGrenadeThrown?.Invoke(grenade, dangerPoint, grenade.ProfileId);
+        OnBotGrenadeThrown?.Invoke(grenade, dangerPoint, forwardPoint, grenade.ProfileId);
+#endif
         if (GameWorldComponent.TryGetPlayerComponent(player, out PlayerComponent playerComponent))
         {
             List<PlayerComponent> RelevantPlayers = [];
@@ -213,7 +245,11 @@ public class GrenadeController(BotManagerComponent controller) : BotManagerBase(
 
     private IEnumerator GrenadeTracker(Grenade Grenade, PlayerComponent Thrower, List<PlayerComponent> RelevantPlayers, Vector3 DangerPoint)
     {
+#if SPT5
         Rigidbody Rigidbody = Grenade.Rigidbody; // SPT 5.0: interop fields are properties
+#else
+        Rigidbody Rigidbody = (Rigidbody)_rigidBodyField.GetValue(Grenade);
+#endif
 
         if (Rigidbody == null)
         {
@@ -225,7 +261,11 @@ public class GrenadeController(BotManagerComponent controller) : BotManagerBase(
 
         while (Grenade != null && BotController != null && Rigidbody != null)
         {
+#if SPT5
             Vector3 Velocity = Rigidbody.linearVelocity; // SPT 5.0: velocity is a dead icall here; Unity 6 linearVelocity is real
+#else
+            Vector3 Velocity = Rigidbody.velocity;
+#endif
             if (Velocity.magnitude < 0.1f)
             {
                 OnGrenadeDangerUpdated?.Invoke(Grenade, Grenade.transform.position);
@@ -252,5 +292,15 @@ public class GrenadeController(BotManagerComponent controller) : BotManagerBase(
         }
     }
 
+#if SPT5
 
 }
+#else
+    static GrenadeController()
+    {
+        _rigidBodyField = AccessTools.Field(typeof(Throwable), "Rigidbody");
+    }
+
+    private static FieldInfo _rigidBodyField;
+}
+#endif

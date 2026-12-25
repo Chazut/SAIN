@@ -1,11 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using SAIN.Preset.Shared.GlobalSettings.Categories.General;
+using UnityEngine;
+#if SPT5
 using SAIN.Helpers;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using SAIN.Preset.Shared.GlobalSettings.Categories.General;
-using UnityEngine;
+#else
+using Newtonsoft.Json;
+#endif
 
 namespace SAIN.Components;
 
@@ -43,7 +47,11 @@ public sealed class TacticalRaidJournal : IDisposable
         )
             : this(raid, sequence, time, actor, target, kind, stage, detail, value, feature, action, null) { }
 
+#if SPT5
         [JsonIgnore]
+#else
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+#endif
         public object Data { get; } = data;
 
         // Keep the native payload for in-process observers. On disk, use the
@@ -58,10 +66,14 @@ public sealed class TacticalRaidJournal : IDisposable
             return !IsChoiceDraw;
         }
 
+#if SPT5
         [JsonInclude, JsonPropertyName("Data"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         private object SerializedData => ShouldSerializeData() ? Data : null;
 
         [JsonInclude, JsonPropertyName("mixing"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+#else
+        [JsonProperty("mixing", NullValueHandling = NullValueHandling.Ignore)]
+#endif
         private object ChoiceDraw
         {
             get
@@ -227,7 +239,11 @@ public sealed class TacticalRaidJournal : IDisposable
     private void WriteBoundary(string stage, int number)
     {
         _output.WriteLine(
+#if SPT5
             SAINJson.Serialize(
+#else
+            JsonConvert.SerializeObject(
+#endif
                 new
                 {
                     schema = 1,
@@ -260,7 +276,11 @@ public sealed class TacticalRaidJournal : IDisposable
         }
 
         _output.WriteLine(
+#if SPT5
             SAINJson.Serialize(
+#else
+            JsonConvert.SerializeObject(
+#endif
                 new
                 {
                     schema = 1,
@@ -384,7 +404,11 @@ public sealed class TacticalRaidJournal : IDisposable
             string line;
             try
             {
+#if SPT5
                 line = SAINJson.Serialize(entry);
+#else
+                line = JsonConvert.SerializeObject(entry);
+#endif
             }
             catch (JsonException ex)
             {
@@ -426,7 +450,11 @@ public sealed class TacticalRaidJournal : IDisposable
             if (_output != null && !_failed)
             {
                 _output.WriteLine(
+#if SPT5
                     SAINJson.Serialize(
+#else
+                    JsonConvert.SerializeObject(
+#endif
                         new
                         {
                             schema = 1,

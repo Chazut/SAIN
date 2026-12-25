@@ -197,7 +197,11 @@ public class Enemy : BotBase, ISPlayer
     /// <returns></returns>
     public bool IsShooter()
     {
+#if SPT5
         return !IsZombie && EnemyPlayer.HandsController?.TryCast<Player.FirearmController>() != null;
+#else
+        return !IsZombie && EnemyPlayer.HandsController is Player.FirearmController;
+#endif
     }
 
     public bool IsSamePlayer(string profileId)

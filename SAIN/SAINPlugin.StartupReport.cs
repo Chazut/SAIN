@@ -1,9 +1,15 @@
 using System;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using SAIN.Preset.Shared;
 using SAIN.Preset.Shared.Models;
+#if SPT5
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using SPTushonka.Common.Http;
+#else
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using SPT.Common.Http;
+#endif
 
 namespace SAIN;
 
@@ -34,9 +40,15 @@ public partial class SAINPlugin
                 Step = _startupStep,
                 Error = error,
             };
+#if SPT5
             string response = await RequestHandler.PostJsonAsync("/sain/diagnostics/startup", JsonSerializer.Serialize(report));
             var receipt = JsonNode.Parse(response);
             if (receipt?["ok"]?.GetValue<bool>() != true || receipt?["launch"]?.GetValue<string>() != report.Launch.ToString("N"))
+#else
+            string response = await RequestHandler.PostJsonAsync("/sain/diagnostics/startup", JsonConvert.SerializeObject(report));
+            var receipt = JObject.Parse(response);
+            if (receipt.Value<bool?>("ok") != true || receipt.Value<string>("launch") != report.Launch.ToString("N"))
+#endif
             {
                 Logger.LogWarning("[SAIN] Server declined the client startup report.");
             }

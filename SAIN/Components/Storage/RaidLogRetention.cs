@@ -8,7 +8,11 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+#if SPT5
 using SAIN.Helpers;
+#else
+using Newtonsoft.Json;
+#endif
 
 namespace RaidDiagnostics;
 
@@ -241,7 +245,11 @@ internal sealed class RaidLogRetention
         }
 
         using var reader = new StreamReader(entry.Open());
+#if SPT5
         var record = SAINJson.Deserialize<Manifest>(reader.ReadToEnd());
+#else
+        var record = JsonConvert.DeserializeObject<Manifest>(reader.ReadToEnd());
+#endif
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (
             record == null
@@ -372,7 +380,11 @@ internal sealed class RaidLogRetention
                     }
 
                     using var writer = new StreamWriter(zip.CreateEntry("retention.json").Open(), new UTF8Encoding(false));
+#if SPT5
                     writer.Write(SAINJson.Serialize(record));
+#else
+                    writer.Write(JsonConvert.SerializeObject(record));
+#endif
                 }
 
                 Verify(temporary, cancel);

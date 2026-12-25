@@ -14,10 +14,12 @@ namespace SAIN.SAINComponent.Classes.WeaponFunction;
 
 public class GrenadeVelocityTracker : MonoBehaviour
 {
+#if SPT5
     // SPT 5.0: injected IL2CPP type; Il2CppInterop builds the managed side through this constructor.
     public GrenadeVelocityTracker(System.IntPtr pointer)
         : base(pointer) { }
 
+#endif
     public Vector3 Velocity { get; private set; }
     public float VelocityMagnitude { get; private set; }
 
@@ -27,7 +29,11 @@ public class GrenadeVelocityTracker : MonoBehaviour
     {
         _grenade = this.GetComponent<Grenade>();
         _grenade.DestroyEvent += GrenadeDestroyed;
+#if SPT5
         _rigidBody = _grenade.Rigidbody; // SPT 5.0: interop fields are properties, so read it directly (reflection finds no field)
+#else
+        _rigidBody = (Rigidbody)_rigidBodyField.GetValue(_grenade);
+#endif
     }
 
     public void Update()
@@ -46,7 +52,11 @@ public class GrenadeVelocityTracker : MonoBehaviour
         if (_nextUpdateTime < Time.time)
         {
             _nextUpdateTime = Time.time + GRENADE_UPDATE_FREQUENCY;
+#if SPT5
             Velocity = _rigidBody.linearVelocity; // SPT 5.0: velocity is a dead icall here; Unity 6 linearVelocity is real
+#else
+            Velocity = _rigidBody.velocity;
+#endif
             VelocityMagnitude = Velocity.magnitude;
             //Logger.LogInfo($"Grenade {_grenade.Id} Velocity [{Velocity}] Magnitude: [{VelocityMagnitude}]");
         }
@@ -55,6 +65,12 @@ public class GrenadeVelocityTracker : MonoBehaviour
     private Rigidbody _rigidBody;
     private Grenade _grenade;
 
+#if !SPT5
+    static GrenadeVelocityTracker()
+    {
+        _rigidBodyField = AccessTools.Field(typeof(Throwable), "Rigidbody");
+    }
+#endif
 
     private void GrenadeDestroyed(Throwable grenade)
     {
@@ -66,6 +82,9 @@ public class GrenadeVelocityTracker : MonoBehaviour
         Destroy(this);
     }
 
+#if !SPT5
+    private static FieldInfo _rigidBodyField;
+#endif
     private float _nextUpdateTime;
 }
 
@@ -81,6 +100,7 @@ public partial class GrenadeReactionClass : BotSubClass<BotGrenadeManager>, IBot
     /// Distance at which a tracked grenade is worth reacting to.
     /// </summary>
     private const float GRENADE_REACT_DISTANCE = 18f;
+#if SPT5
 
     /// <summary>
     /// SPT 5.0 port: a grenade already being avoided stays the danger until the bot is this far out. With one ring a
@@ -88,6 +108,7 @@ public partial class GrenadeReactionClass : BotSubClass<BotGrenadeManager>, IBot
     /// until the blast (AvoidGrenade/MoveToEngage was the commonest decision flip on Customs).
     /// </summary>
     private const float GRENADE_RELEASE_DISTANCE = 23f;
+#endif
 
     /// <summary>
     /// Beyond this range, cover between the bot and the blast is enough to justify holding position.
@@ -133,7 +154,11 @@ public partial class GrenadeReactionClass : BotSubClass<BotGrenadeManager>, IBot
 
     private void BindGrenadeController(GrenadeController current)
     {
+#if SPT5
         if (GameIdentity.Same(grenadeController, current))
+#else
+        if (ReferenceEquals(grenadeController, current))
+#endif
         {
             return;
         }
@@ -175,7 +200,11 @@ public partial class GrenadeReactionClass : BotSubClass<BotGrenadeManager>, IBot
     private void UpdateDangerGrenade()
     {
         GrenadeTrackerClass closest = null;
+#if SPT5
         float closestSqrDist = float.MaxValue;
+#else
+        float closestSqrDist = GRENADE_REACT_DISTANCE * GRENADE_REACT_DISTANCE;
+#endif
         Vector3 botPosition = Bot.Position;
 
         foreach (var tracker in EnemyGrenadesList.Values)
@@ -191,9 +220,13 @@ public partial class GrenadeReactionClass : BotSubClass<BotGrenadeManager>, IBot
             }
 
             float sqrDist = (tracker.DangerPoint - botPosition).sqrMagnitude;
+#if SPT5
             // SPT 5.0 port: the grenade being avoided is let go only past GRENADE_RELEASE_DISTANCE
             float range = tracker == DangerGrenade && Reaction != EGrenadeReaction.None ? GRENADE_RELEASE_DISTANCE : GRENADE_REACT_DISTANCE;
             if (sqrDist < range * range && sqrDist < closestSqrDist)
+#else
+            if (sqrDist < closestSqrDist)
+#endif
             {
                 closestSqrDist = sqrDist;
                 closest = tracker;

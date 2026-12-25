@@ -15,6 +15,7 @@ public class GlobalSettingsClass : SettingsGroupBase<GlobalSettingsClass>
     // until then, the last constructed object stands in, as before.
     [Hidden]
     [IgnoreDataMember]
+#if SPT5
     public static GlobalSettingsClass Instance
     {
         get { return _owner ?? _lastConstructed; }
@@ -23,6 +24,9 @@ public class GlobalSettingsClass : SettingsGroupBase<GlobalSettingsClass>
 
     private static GlobalSettingsClass _owner;
     private static GlobalSettingsClass _lastConstructed;
+#else
+    public static GlobalSettingsClass Instance;
+#endif
 
     [IgnoreDataMember]
     public bool CombatTacticsEnabled { get; internal set; } = true;
@@ -39,7 +43,11 @@ public class GlobalSettingsClass : SettingsGroupBase<GlobalSettingsClass>
     {
         if (makeCurrent)
         {
+#if SPT5
             _lastConstructed = this;
+#else
+            Instance = this;
+#endif
         }
     }
 

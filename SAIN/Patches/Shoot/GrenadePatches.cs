@@ -3,8 +3,12 @@ using EFT.InventoryLogic;
 using HarmonyLib;
 using SAIN.Components;
 using SAIN.Preset.Shared.GlobalSettings;
+#if SPT5
 using SPTushonka.Reflection.Patching;
 using UnityEngine;
+#else
+using SPT.Reflection.Patching;
+#endif
 
 namespace SAIN.Patches.Shoot.Grenades;
 
@@ -22,10 +26,12 @@ public class SetGrenadePatch : ModulePatch
         {
             return;
         }
+#if SPT5
         if (DisableGrenadesPatch.DropSecuredPick(__instance))
         {
             return;
         }
+#endif
         if (!BotManagerComponent.Instance.GetSAIN(__instance._owner, out var botComponent))
         {
             return;
@@ -46,7 +52,9 @@ public class ResetGrenadePatch : ModulePatch
     [PatchPostfix]
     public static void Patch(BotGrenadeController __instance)
     {
+#if SPT5
         DisableGrenadesPatch.DropSecuredPick(__instance);
+#endif
         if (!BotManagerComponent.Instance.GetSAIN(__instance._owner, out var botComponent))
         {
             return;
@@ -63,6 +71,7 @@ public class DisableGrenadesPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
     {
+#if SPT5
         return AccessTools.Method(typeof(BotGrenadeController), nameof(BotGrenadeController.DoThrow));
     }
 
@@ -79,9 +88,23 @@ public class DisableGrenadesPatch : ModulePatch
 
     public static bool GrenadeAllowed(BotGrenadeController grenades)
     {
+#else
+        return AccessTools.PropertyGetter(typeof(BotGrenadeController), nameof(BotGrenadeController.HaveGrenade));
+    }
+
+    [PatchPostfix]
+    public static void Patch(BotGrenadeController __instance, ref bool __result)
+    {
+        if (!__result)
+        {
+            return;
+        }
+
+#endif
         var settings = GlobalSettingsClass.Instance.General;
         if (!settings.BotsUseGrenades)
         {
+#if SPT5
             return false;
         }
 
@@ -91,20 +114,38 @@ public class DisableGrenadesPatch : ModulePatch
         }
 
         if (SAINEnableClass.GetSAIN(grenades._owner, out BotComponent bot))
+#else
+            __result = false;
+            return;
+        }
+
+        if (SAINEnableClass.GetSAIN(__instance._owner.ProfileId, out BotComponent bot))
+#endif
         {
             if (!bot.Info.FileSettings.Core.CanGrenade)
             {
+#if SPT5
                 return false;
+#else
+                __result = false;
+                return;
+#endif
             }
 
             var goalEnemy = bot.EnemyController.GoalEnemy;
             if (goalEnemy == null)
             {
+#if SPT5
                 return false;
+#else
+                __result = false;
+                return;
+#endif
             }
 
             if (!settings.BotVsBotGrenade && goalEnemy.IsAI)
             {
+#if SPT5
                 return false;
             }
         }
@@ -183,3 +224,10 @@ public class DisableGrenadesPatch2 : ModulePatch
         return false;
     }
 }
+#else
+                __result = false;
+            }
+        }
+    }
+}
+#endif

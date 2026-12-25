@@ -98,7 +98,9 @@ public class SteeringSettings : SAINSettingsBase<SteeringSettings>, ISAINSetting
     // so the batch size does nothing.
     [DataMember]
     [Advanced]
+#if SPT5
     [Hidden]
+#endif
     [MinMax(16, 2048, 1f)]
     public float PathVisionMinCommandsPerJob = 256f; // Minimum commands per job for path vision jobs
 

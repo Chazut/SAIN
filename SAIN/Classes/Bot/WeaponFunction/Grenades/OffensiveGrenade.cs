@@ -12,7 +12,11 @@ public partial class GrenadeThrowDecider
 
     internal void ProjectileLeftHand(Grenade projectile)
     {
+#if SPT5
         if (_pendingRelease == null || projectile?.WeaponSource?.TryCast<ThrowWeap>() is not { } item || item.Id != _pendingRelease.Id)
+#else
+        if (_pendingRelease == null || projectile?.WeaponSource is not ThrowWeap item || item.Id != _pendingRelease.Id)
+#endif
         {
             return;
         }
@@ -72,7 +76,11 @@ public partial class GrenadeThrowDecider
                 return null;
             }
 
+#if SPT5
             if (carried?.TryCast<ThrowWeap>() is not { } item)
+#else
+            if (carried is not ThrowWeap item)
+#endif
             {
                 continue;
             }
@@ -89,7 +97,11 @@ public partial class GrenadeThrowDecider
                 continue;
             }
 
+#if SPT5
             if (GameIdentity.Same(item, current))
+#else
+            if (ReferenceEquals(item, current))
+#endif
             {
                 rank = 3;
             }
@@ -119,7 +131,11 @@ public partial class GrenadeThrowDecider
         // A multi-frame arc is already bound to this item. Ownership is checked again at release.
         if (
             _throwEnemy != null
+#if SPT5
             && GameIdentity.Same(_throwItem, controller.grenade)
+#else
+            && ReferenceEquals(_throwItem, controller.grenade)
+#endif
             && Rank(controller.grenade, GlobalSettings.General.AllowOffensiveFlash) > 0
         )
         {
@@ -132,7 +148,11 @@ public partial class GrenadeThrowDecider
             return false;
         }
 
+#if SPT5
         if (!GameIdentity.Same(best, controller.grenade))
+#else
+        if (!ReferenceEquals(best, controller.grenade))
+#endif
         {
             ResetTacticalThrow();
             if (controller.AIGreanageThrowData != null)
@@ -143,7 +163,11 @@ public partial class GrenadeThrowDecider
             controller.SetThrowParams(best);
         }
 
+#if SPT5
         return GameIdentity.Same(best, controller.grenade);
+#else
+        return ReferenceEquals(best, controller.grenade);
+#endif
     }
 
     // COMET G03 applied to the exact EFT item and its already prepared destination.
@@ -156,7 +180,11 @@ public partial class GrenadeThrowDecider
         foreach (var carried in Player.Inventory.GetPlayerItems(EPlayerItems.Equipment))
         {
             if (
+#if SPT5
                 carried?.TryCast<ThrowWeap>() is not { } item
+#else
+                carried is not ThrowWeap item
+#endif
                 || Rank(item, false) != 2
                 || !float.IsFinite(item.MinTimeToContactExplode)
                 || item.MinTimeToContactExplode >= 0
@@ -189,8 +217,13 @@ public partial class GrenadeThrowDecider
             places?.LastKnownPlace == null
             || contact.TimeSinceLastKnownUpdated is < 0 or > 20
             || !(
+#if SPT5
                 GameIdentity.Same(places.LastKnownPlace, places.LastSeenPlace)
                 || GameIdentity.Same(places.LastKnownPlace, places.LastHeardPlace)
+#else
+                ReferenceEquals(places.LastKnownPlace, places.LastSeenPlace)
+                || ReferenceEquals(places.LastKnownPlace, places.LastHeardPlace)
+#endif
             )
         )
         {
@@ -198,21 +231,37 @@ public partial class GrenadeThrowDecider
         }
 
         bool indoors = Bot.Memory.Location.IsIndoors || Player.Environment == EnvironmentType.Indoor;
+#if SPT5
         var best = PreferredTimedGrenade(UnityEngine.Vector3.Distance(arc.ThrowPositions.ThrowFromPosition, arc.Target), indoors);
+#else
+        var best = PreferredTimedGrenade(UnityEngine.Vector3.Distance(arc.Position, arc.Target), indoors);
+#endif
         if (best == null)
         {
             return true;
         }
 
+#if SPT5
         if (!GameIdentity.Same(controller.grenade, best))
+#else
+        if (!ReferenceEquals(controller.grenade, best))
+#endif
         {
             float previousPower = controller.MaxPower;
             controller.SetThrowParams(best);
             if (
+#if SPT5
                 !GameIdentity.Same(controller.grenade, best)
+#else
+                !ReferenceEquals(controller.grenade, best)
+#endif
                 || !float.IsFinite(controller.MaxPower)
                 || UnityEngine.Mathf.Abs(controller.MaxPower - previousPower) > .001f
+#if SPT5
                 || !GameIdentity.Same(controller.AIGreanageThrowData, arc)
+#else
+                || !ReferenceEquals(controller.AIGreanageThrowData, arc)
+#endif
             )
             {
                 arc.ThrowComplete = true;
@@ -226,7 +275,11 @@ public partial class GrenadeThrowDecider
             }
         }
 
+#if SPT5
         arc.GrenadeType = new Il2CppSystem.Nullable<EFT.InventoryLogic.ThrowWeapType>();
+#else
+        arc.GrenadeType = null;
+#endif
         return true;
     }
 }

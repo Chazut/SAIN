@@ -26,10 +26,12 @@ namespace SAIN.Components;
 
 public partial class BotComponent : BotComponentBase, ISPlayer
 {
+#if SPT5
     // SPT 5.0: injected IL2CPP type; Il2CppInterop builds the managed side through this constructor.
     public BotComponent(System.IntPtr pointer)
         : base(pointer) { }
 
+#endif
     public Vector3 NavMeshPosition
     {
         get { return Transform.NavData.Position; }
@@ -230,9 +232,11 @@ public partial class BotComponent : BotComponentBase, ISPlayer
         set { BotActivation.SetActiveLayer(value); }
     }
 
+#if SPT5
     // SPT 5.0: next time VanillaLayerPruner re-applies BigBrain's excluded layers to this bot
     private float _nextLayerPrune;
 
+#endif
     public void ManualUpdate(float currentTime, float deltaTime)
     {
         BotOwner botOwner = BotOwner;
@@ -261,7 +265,9 @@ public partial class BotComponent : BotComponentBase, ISPlayer
                     }
 
                     TickClassGroup(_tickWhenActiveClasses, currentTime);
+#if SPT5
                     SAIN.Plugin.VanillaLayerPruner.Tick(botOwner, ref _nextLayerPrune);
+#endif
                 }
 
                 bool inStandBy = !active || BotInStandBy;

@@ -20,6 +20,9 @@ namespace SAIN.SAINComponent.Classes.Tactics;
 
 public partial class DoorTacticClass
 {
+#if !SPT5
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameWorld, DoorReservationGroups> _boards = new();
+#endif
     private DoorReservations _board;
     private DoorReservations.Lease _lease;
     private DoorReservations _busyBoard;
@@ -36,7 +39,14 @@ public partial class DoorTacticClass
 
     private DoorReservations CurrentBoard()
     {
+#if SPT5
         return GameWorldComponent.Instance?.DoorBoards.For((object)Bot.Squad?.SquadInfo ?? Bot);
+#else
+        var world = Singleton<GameWorld>.Instance;
+        return world == null
+            ? null
+            : _boards.GetValue(world, static _ => new DoorReservationGroups()).For((object)Bot.Squad?.SquadInfo ?? Bot);
+#endif
     }
 
     internal bool RenewReservation(DoorReservations board, DoorReservations.Lease lease, float now)

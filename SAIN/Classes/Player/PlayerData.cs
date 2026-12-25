@@ -1,9 +1,14 @@
 ﻿using System.Collections.Generic;
 using EFT;
 using SAIN.Models.PlayerData;
-using SAIN.ManagedJobs;
 using SAIN.Types.Jobs;
 using UnityEngine;
+#if SPT5
+using SAIN.ManagedJobs;
+#else
+using Unity.Collections;
+using Unity.Jobs;
+#endif
 
 namespace SAIN.Components.PlayerComponentSpace;
 
@@ -115,7 +120,11 @@ public class OtherPlayerLoSData
 
         RaycastCommands = commands;
         RaycastHits = hits;
+#if SPT5
         _pendingRaycasts = ManagedRaycast.ScheduleBatch(commands, hits, count);
+#else
+        _pendingRaycasts = RaycastCommand.ScheduleBatch(commands, hits, count);
+#endif
         return _pendingRaycasts;
     }
 

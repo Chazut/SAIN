@@ -132,7 +132,9 @@ public class DebugLogSettings : SAINSettingsBase<DebugLogSettings>
 
     // SPT 5.0: does nothing (the debug layer's grenade test action is commented out upstream), so hidden in the editor.
     [DataMember]
+#if SPT5
     [Hidden]
+#endif
     [Name("Test Grenade Throw")]
     public bool TestGrenadeThrow;
 
@@ -183,7 +185,9 @@ public class DebugSettings : SAINSettingsBase<DebugSettings>, ISAINSettings
     // SPT 5.0: hidden from the preset editor. Gizmo drawing is a no-op on the IL2CPP build (IMGUI labels and
     // per-gizmo primitives are missing or too costly through the bridge), so these switches do nothing.
     [DataMember]
+#if SPT5
     [Hidden]
+#endif
     public DebugGizmoSettings Gizmos = new();
 
     [DataMember]

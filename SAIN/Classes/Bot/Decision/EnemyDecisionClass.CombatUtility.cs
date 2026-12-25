@@ -821,7 +821,11 @@ public partial class EnemyDecisionClass
             _carriedGrenades = 0;
             foreach (var item in Bot.Player.Inventory.GetPlayerItems(EPlayerItems.Equipment))
             {
+#if SPT5
                 if (item?.TryCast<ThrowWeap>() != null)
+#else
+                if (item is ThrowWeap)
+#endif
                 {
                     _carriedGrenades++;
                 }
@@ -883,7 +887,11 @@ public partial class EnemyDecisionClass
 
     private void CaptureWeapon(ref CombatContact c)
     {
+#if SPT5
         if (Bot.Info.WeaponInfo.CurrentWeapon?.TryCast<Weapon>() is not { } weapon)
+#else
+        if (Bot.Info.WeaponInfo.CurrentWeapon is not Weapon weapon)
+#endif
         {
             c.Cqb = .5;
             c.IdealRange = 30;

@@ -1,3 +1,4 @@
+#if SPT5
 using System;
 using System.Runtime.CompilerServices;
 using Il2CppInterop.Runtime;
@@ -37,3 +38,4 @@ internal static class NativeClass
         return klass == target || IL2CPP.il2cpp_class_is_subclass_of(klass, target, false);
     }
 }
+#endif

@@ -18,14 +18,22 @@ internal static class CombatReload
         {
             if (TryFinish(firearm))
             {
+#if SPT5
                 _weapon = firearm.Item?.TryCast<Weapon>();
+#else
+                _weapon = (Weapon)firearm.Item;
+#endif
                 _until = float.PositiveInfinity;
             }
         }
 
         internal void Observe(Weapon held, bool reloading, float now)
         {
+#if SPT5
             if (!GameIdentity.Same(held, _weapon) || now >= _until)
+#else
+            if (held != _weapon || now >= _until)
+#endif
             {
                 this = default;
             }
@@ -37,7 +45,11 @@ internal static class CombatReload
 
         internal bool Hold(Weapon held, bool recentContact)
         {
+#if SPT5
             return recentContact && GameIdentity.Same(_weapon, held) && Usable(held) && HasLiveRound(held);
+#else
+            return recentContact && _weapon == held && Usable(held) && HasLiveRound(held);
+#endif
         }
     }
 
@@ -65,20 +77,35 @@ internal static class CombatReload
 
     internal static bool LoadsOneAtATime(Player.FirearmController firearm)
     {
+#if SPT5
         var current = firearm.CurrentHandsOperation;
         return current?.TryCast<Player.FirearmController.ReloadInternalMagOperation>() != null
             || current?.TryCast<Player.FirearmController.ReloadInternalMagWithOpenBoltOperation>() != null;
+#else
+        return firearm.CurrentHandsOperation
+            is Player.FirearmController.ReloadInternalMagOperation
+                or Player.FirearmController.ReloadInternalMagWithOpenBoltOperation;
+#endif
     }
 
     private static bool TryFinish(Player.FirearmController firearm)
     {
         if (
             !LoadsOneAtATime(firearm)
+#if SPT5
             || firearm.CurrentHandsOperation?.TryCast<Player.FirearmController.ReloadInternalMagBase>() is not { CanAbort: true, ReloadAborted: false } operation
             || firearm.Item?.TryCast<Weapon>() is not { } weapon
+#else
+            || firearm.CurrentHandsOperation is not Player.FirearmController.ReloadInternalMagBase { CanAbort: true, ReloadAborted: false } operation
+            || firearm.Item is not Weapon weapon
+#endif
             || !Usable(weapon)
             || operation._magazine == null
+#if SPT5
             || !GameIdentity.Same(operation._magazine, weapon.GetCurrentMagazine())
+#else
+            || operation._magazine != weapon.GetCurrentMagazine()
+#endif
         )
         {
             return false;
@@ -90,7 +117,11 @@ internal static class CombatReload
         {
             int inserted = operation.AmmoToLoadIntoMag;
             if (
+#if SPT5
                 operation.TryCast<Player.FirearmController.ReloadInternalMagWithOpenBoltOperation>() == null
+#else
+                operation is not Player.FirearmController.ReloadInternalMagWithOpenBoltOperation
+#endif
                 || inserted <= 0
                 || inserted + operation._magazine.Count > operation._magazine.MaxCount
                 || weapon.Chambers.Length == 0
@@ -118,7 +149,11 @@ internal static class CombatReload
     {
         foreach (var chamber in weapon.Chambers)
         {
+#if SPT5
             if (chamber.ContainedItem?.TryCast<Ammo>() is { IsUsed: false } round && chamber.CanAccept(round))
+#else
+            if (chamber.ContainedItem is Ammo { IsUsed: false } round && chamber.CanAccept(round))
+#endif
             {
                 return true;
             }

@@ -1,3 +1,4 @@
+#if SPT5
 using System;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
@@ -16,3 +17,4 @@ internal static class PathCorners
         return mapped;
     }
 }
+#endif

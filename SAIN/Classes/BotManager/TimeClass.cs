@@ -1,9 +1,11 @@
-using SPTushonka.Reflection.Il2Cpp;
 using System;
 using SAIN.Helpers;
 using SAIN.Models.Enums;
 using SAIN.Preset.Shared.GlobalSettings;
 using UnityEngine;
+#if SPT5
+using SPTushonka.Reflection.Il2Cpp;
+#endif
 
 namespace SAIN.Components.BotController;
 
@@ -40,7 +42,11 @@ public class TimeClass : BotManagerBase
 
             _visUpdateTime = currentTime + TIME_CALC_FREQ;
 
+#if SPT5
             DateTime = gameDateTime.Calculate().ToManaged(); // SPT 5.0: Il2CppSystem.DateTime
+#else
+            DateTime = gameDateTime.Calculate();
+#endif
             float time = calcTime(DateTime.Value);
             TimeOfDay = getTimeEnum(time);
             TimeVisionDistanceModifier = getModifier(time, TimeOfDay, out float visibilityRatio);

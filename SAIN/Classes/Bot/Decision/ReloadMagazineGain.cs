@@ -11,7 +11,11 @@ internal static class ReloadMagazineGain
         Weapon weapon,
         InventoryController inventory,
         ref Magazine candidate,
+#if SPT5
         ref Il2CppSystem.Collections.Generic.List<Ammo> loose,
+#else
+        ref List<Ammo> loose,
+#endif
         List<Magazine> spareBuffer,
         List<Ammo> ammoBuffer,
         out int loaded,
@@ -60,17 +64,25 @@ internal static class ReloadMagazineGain
         {
             try
             {
+#if SPT5
                 NativeInventoryRead.Copy(
                     inventory,
+#else
+                inventory.GetAcceptableItemsNonAlloc(
+#endif
                     BotReload._availableEquipmentSlots,
                     ammoBuffer,
                     a => a.StackObjectsCount > 0 && weapon.Chambers[0].CanAccept(a) && a.CheckAction(null).Succeeded
                 );
                 if (ammoBuffer.Count > 0)
                 {
+#if SPT5
                     // EFT owns this list until animation completion.
                     loose = new Il2CppSystem.Collections.Generic.List<Ammo>(ammoBuffer.Count);
                     foreach (var round in ammoBuffer) loose.Add(round);
+#else
+                    loose = new List<Ammo>(ammoBuffer); // EFT owns the list through animation completion.
+#endif
                     candidate = null!;
                     return false;
                 }
@@ -103,7 +115,11 @@ internal static class ReloadMagazineGain
             Magazine? best = null;
             foreach (var mag in buffer)
             {
+#if SPT5
                 if (GameIdentity.Same(mag, current) || mag.Count <= loaded)
+#else
+                if (ReferenceEquals(mag, current) || mag.Count <= loaded)
+#endif
                 {
                     continue;
                 }
@@ -137,7 +153,11 @@ internal static class ReloadMagazineGain
         int rounds = weapon.GetCurrentMagazine() is { } mag ? Feedable(weapon, mag) : 0;
         foreach (var chamber in weapon.Chambers)
         {
+#if SPT5
             if (chamber.ContainedItem?.TryCast<Ammo>() is { IsUsed: false } round && chamber.CanAccept(round))
+#else
+            if (chamber.ContainedItem is Ammo { IsUsed: false } round && chamber.CanAccept(round))
+#endif
             {
                 rounds++;
             }
@@ -193,13 +213,21 @@ internal static class ReloadMagazineGain
 
     internal static bool ReadMagazines(InventoryController controller, IList<Magazine> items)
     {
+#if SPT5
         NativeInventoryRead.Copy(controller, null, items);
+#else
+        controller.GetReachableItemsOfTypeNonAlloc(items);
+#endif
         return AppendBeltMagazines(controller, items);
     }
 
     internal static ContainerCollection? WornBelt(InventoryController controller)
     {
+#if SPT5
         return controller.Inventory.Equipment.GetSlot(EquipmentSlot.ArmBand)?.ContainedItem?.TryCast<ContainerCollection>();
+#else
+        return controller.Inventory.Equipment.GetSlot(EquipmentSlot.ArmBand)?.ContainedItem as ContainerCollection;
+#endif
     }
 
     internal static bool AppendBeltMagazines(InventoryController controller, IList<Magazine> items)
@@ -218,16 +246,26 @@ internal static class ReloadMagazineGain
         int visited = 0;
         // Direct contents only, just like the native pocket/vest query. No nested
         // container, backpack, secure container or loose weapon is made reachable.
+#if SPT5
         foreach (var container in NativeInventoryRead.Enumerate(belt.Containers))
         {
             foreach (var item in NativeInventoryRead.Enumerate(container.Items))
+#else
+        foreach (var container in belt.Containers)
+        {
+            foreach (var item in container.Items)
+#endif
             {
                 if (++visited > Limit)
                 {
                     return false;
                 }
 
+#if SPT5
                 if (item?.TryCast<Magazine>() is not { } magazine || items.Contains(magazine))
+#else
+                if (item is not Magazine magazine || items.Contains(magazine))
+#endif
                 {
                     continue;
                 }

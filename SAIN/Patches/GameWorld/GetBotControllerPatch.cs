@@ -2,7 +2,11 @@
 using EFT;
 using HarmonyLib;
 using SAIN.Components;
+#if SPT5
 using SPTushonka.Reflection.Patching;
+#else
+using SPT.Reflection.Patching;
+#endif
 
 namespace SAIN.Patches.GameWorld;
 
@@ -19,6 +23,7 @@ public class GetBotControllerPatch : ModulePatch
     [PatchPostfix]
     public static void Patch(BotsController __instance)
     {
+#if SPT5
         // SPT 5.0: SAIN's world init may not have run yet (its GameWorld hook is inlined; see AddGameWorldPatch).
         AddGameWorldPatch.Poll();
         if (ModDetection.ProjectFikaLoaded && ModDetection.FikaInterop.IsClient())
@@ -26,6 +31,7 @@ public class GetBotControllerPatch : ModulePatch
             return;
         }
 
+#endif
         GameWorldComponent gameWorld = GameWorldComponent.Instance;
         if (gameWorld == null)
         {

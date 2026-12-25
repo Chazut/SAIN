@@ -90,9 +90,13 @@ public class SAINMemoryClass : BotComponentClassBase
         if (BotOwner.Memory.IsUnderFire && (LastUnderFireSource == null || LastUnderFireSource.HealthController.IsAlive == false))
         {
             //Reset the UnderFireTime
+#if SPT5
             // SPT 5.0: 4.1's float_4 was the under-fire end time (IsUnderFire => float_4 > Time.time). On 1.3.5 the
             // matching field looks like _lastUnderFireTimeEnd. Unproven: check IsUnderFire drops after this in game.
             BotOwner.Memory._lastUnderFireTimeEnd = Time.time;
+#else
+            BotOwner.Memory.float_4 = Time.time;
+#endif
         }
     }
 

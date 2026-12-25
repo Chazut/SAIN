@@ -75,7 +75,9 @@ public static class PresetSelection
         if (selectedPreset.IsCustom && sainPresetV != SAINVersionInfo.SAINPresetVersion)
         {
             GUI.Box(rect, content, GetStyle(Style.alert));
+#if SPT5
             Tooltips.Check(rect, content);
+#endif
         }
         else
         {

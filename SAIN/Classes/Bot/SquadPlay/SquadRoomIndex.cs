@@ -11,7 +11,11 @@ internal sealed class SquadRoomIndex
     private readonly SiegeRoomCatalog _rooms = new();
     private readonly LocalDoorLookup _doors = new();
     private readonly Dictionary<SpatialAudioRoom, SiegeBuilding> _buildings = new();
+#if SPT5
     private Il2CppSystem.Collections.Generic.List<NavMeshDoorLink> _links;
+#else
+    private List<NavMeshDoorLink> _links;
+#endif
     private readonly Dictionary<(int, int), List<NavMeshDoorLink>> _byCell = new();
     private const float CellSize = 12f;
 
@@ -62,7 +66,11 @@ internal sealed class SquadRoomIndex
     internal void Refresh(BotDoorsController controller)
     {
         var current = controller?._navMeshDoorLinks;
+#if SPT5
         if (!GameIdentity.Same(current, _links) || _cursor > (current?.Count ?? 0))
+#else
+        if (!ReferenceEquals(current, _links) || _cursor > (current?.Count ?? 0))
+#endif
         {
             _links = current;
             _cursor = 0;

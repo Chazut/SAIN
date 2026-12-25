@@ -112,6 +112,7 @@ internal sealed class SiegeBuilding
         return false;
     }
 
+#if SPT5
     private static bool WindowsOnly(Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<BaseSpatialAudioPortal>? portals)
     {
         if (portals == null || portals.Length == 0) return false;
@@ -122,6 +123,7 @@ internal sealed class SiegeBuilding
         return true;
     }
 
+#endif
     private static bool IsWindow(BaseSpatialAudioPortal? portal)
     {
         // EFT also represents banks of windows with a dedicated component.
@@ -167,7 +169,11 @@ internal sealed class SiegeBuilding
             {
                 // Windows are acoustic links. They neither connect siege rooms nor
                 // require a watcher, even when a window has no reciprocal volume.
+#if SPT5
                 if (WindowsOnly(connection?.connectingPortals))
+#else
+                if (SiegePortalShape.WindowsOnly(connection?.connectingPortals, IsWindow))
+#endif
                 {
                     continue;
                 }
@@ -282,10 +288,16 @@ internal sealed class SiegeBuilding
 
         foreach (var link in source.roomConnections)
         {
+#if SPT5
             if (link?.connectedRoom != destination || link?.connectingPortals is not { } links) continue;
             foreach (var candidate in links)
             {
                 if (GameIdentity.Same(candidate, portal)) return true;
+#else
+            if (link?.connectedRoom == destination && link.connectingPortals != null && Array.IndexOf(link.connectingPortals, portal) >= 0)
+            {
+                return true;
+#endif
             }
         }
 
@@ -347,7 +359,11 @@ internal sealed class SiegeBuilding
             || extra > 0 && !SiegePortalShape.SameThreshold(front.position.y - bottom.y, back.position.y - bottom.y)
             || Vector3.Dot(front.position - center, normal) <= 0
             || Vector3.Dot(back.position - center, normal) >= 0
+#if SPT5
             || SAIN.Helpers.NavMeshCompat.Raycast(front.position, back.position, out _, NavMesh.AllAreas)
+#else
+            || NavMesh.Raycast(front.position, back.position, out _, NavMesh.AllAreas)
+#endif
         )
         {
             return false;

@@ -377,15 +377,25 @@ public partial class GrenadeThrowDecider : BotSubClass<BotGrenadeManager>, IBotD
             if (
                 actual == null
                 || grenades.ThrowindNow
+#if SPT5
                 || !GameIdentity.Same(actual, ChooseCarriedGrenade(actual))
                 || (_throwItem != null && !GameIdentity.Same(actual, _throwItem))
                 || (arc.GrenadeType is { HasValue: true } type && type.Value != actual.ThrowType)
+#else
+                || !ReferenceEquals(actual, ChooseCarriedGrenade(actual))
+                || (_throwItem != null && !ReferenceEquals(actual, _throwItem))
+                || (arc.GrenadeType.HasValue && arc.GrenadeType.Value != actual.ThrowType)
+#endif
             )
             {
                 return false;
             }
 
+#if SPT5
             arc.GrenadeType = new Il2CppSystem.Nullable<EFT.InventoryLogic.ThrowWeapType>(); // EFT would otherwise reselect an item by type after validation.
+#else
+            arc.GrenadeType = null; // EFT would otherwise reselect an item by type after validation.
+#endif
         }
 
         bool useJudgment =

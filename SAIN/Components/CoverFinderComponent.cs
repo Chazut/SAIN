@@ -15,10 +15,12 @@ namespace SAIN.Components.CoverFinder;
 
 public class CoverFinderComponent : BotComponentBase
 {
+#if SPT5
     // SPT 5.0: injected IL2CPP type; Il2CppInterop builds the managed side through this constructor.
     public CoverFinderComponent(System.IntPtr pointer)
         : base(pointer) { }
 
+#endif
     private const float FIND_COVER_INTERVAL = 1f / 10f;
 
     public ECoverFinderStatus CurrentStatus { get; private set; }

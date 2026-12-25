@@ -33,12 +33,14 @@ internal static class Logger
     public static void LogDebug(object data)
     {
         Log(LogLevel.Debug, data);
+#if SPT5
     }
 
     /// <summary>Info line kept in Release builds (one-off startup facts only).</summary>
     public static void LogAlways(object data)
     {
         Log(LogLevel.Info, data);
+#endif
     }
 
     public static void LogWarning(object data)
@@ -117,7 +119,11 @@ internal static class Logger
     private static string CreateErrorMessage(object data)
     {
         StackTrace stackTrace = new();
+#if SPT5
         int max = Math.Clamp(stackTrace.FrameCount, 0, 10);
+#else
+        int max = Mathf.Clamp(stackTrace.FrameCount, 0, 10);
+#endif
         for (int i = 0; i < max; i++)
         {
             MethodBase method = stackTrace.GetFrame(i)?.GetMethod();
@@ -146,8 +152,12 @@ internal static class Logger
         {
             int max = GetMaxFrames(level);
             StackTrace stackTrace = new(2);
+#if SPT5
             // SPT 5.0: plain C# maths, so logging stays safe from worker threads (Mathf is an IL2CPP call).
             max = Math.Clamp(max, 0, stackTrace.FrameCount);
+#else
+            max = Mathf.Clamp(max, 0, stackTrace.FrameCount);
+#endif
             for (int i = 0; i < max; i++)
             {
                 var method = stackTrace.GetFrame(i).GetMethod();
@@ -179,6 +189,18 @@ internal static class Logger
         {
             SAINLogger = BepInEx.Logging.Logger.CreateLogSource("SAIN");
         }
+#if !SPT5
+
+        if (level == LogLevel.Error || level == LogLevel.Fatal)
+        {
+            //NotifyError(data);
+            if (MonoBehaviourSingleton<PreloaderUI>.Instance?.Console != null)
+            {
+                //ConsoleScreen.LogError(data.ToString());
+            }
+        }
+
+#endif
         SAINLogger.Log(level, result);
     }
 

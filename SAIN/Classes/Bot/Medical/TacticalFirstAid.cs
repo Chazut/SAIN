@@ -10,7 +10,11 @@ namespace SAIN.SAINComponent.Classes;
 
 internal sealed class TacticalFirstAid
 {
+#if SPT5
     private static readonly Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<EquipmentSlot> _carried = new EquipmentSlot[]
+#else
+    private static readonly EquipmentSlot[] _carried =
+#endif
     {
         EquipmentSlot.Pockets,
         EquipmentSlot.TacticalVest,
@@ -18,14 +22,22 @@ internal sealed class TacticalFirstAid
         EquipmentSlot.SecuredContainer,
         EquipmentSlot.ArmBand,
     };
+#if SPT5
     private static readonly Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<EquipmentSlot> _secure = new EquipmentSlot[] { EquipmentSlot.SecuredContainer };
+#else
+    private static readonly EquipmentSlot[] _secure = { EquipmentSlot.SecuredContainer };
+#endif
     private readonly List<Meds> _items = new();
 
     internal int CountCarried(BotComponent bot)
     {
         try
         {
+#if SPT5
             NativeInventoryRead.Copy(bot.Player.InventoryController, _carried, _items);
+#else
+            bot.Player.InventoryController.GetAcceptableItemsNonAlloc<Meds>(_carried, _items);
+#endif
             return _items.Count;
         }
         finally
@@ -98,8 +110,13 @@ internal sealed class TacticalFirstAid
             med?.FirstAid?.Using != true
             || med.SurgicalKit?.Using == true
             || med.Stimulators?.Using == true
+#if SPT5
             || bot.Player.HandsController?.TryCast<Player.MedsController>() is not { } hands
             || !GameIdentity.Same(hands.Item, _attempted)
+#else
+            || bot.Player.HandsController is not Player.MedsController hands
+            || !ReferenceEquals(hands.Item, _attempted)
+#endif
             || hands.CurrentOperation is not { _finished: false }
             || !Scoped(bot)
             || ImmediateThreat(bot) is not { } threat
@@ -167,7 +184,11 @@ internal sealed class TacticalFirstAid
 
     internal bool Blocked(BotComponent bot, Meds med, EBodyPart part, float now)
     {
+#if SPT5
         if (Pending || now >= _retryAfter || part != _limb || !GameIdentity.Same(med, _attempted))
+#else
+        if (Pending || now >= _retryAfter || part != _limb || !ReferenceEquals(med, _attempted))
+#endif
         {
             return false;
         }
@@ -202,12 +223,20 @@ internal sealed class TacticalFirstAid
         try
         {
             var allowed = bot.BotOwner.Settings.FileSettings.Mind.MEDS_ONLY_SAFE_CONTAINER ? _secure : _carried;
+#if SPT5
             NativeInventoryRead.Copy(bot.Player.InventoryController, allowed, _items);
+#else
+            bot.Player.InventoryController.GetAcceptableItemsNonAlloc<Meds>(allowed, _items);
+#endif
             foreach (var part in _parts)
             {
                 foreach (var med in _items)
                 {
+#if SPT5
                     if (med?.TryCast<Stimulator>() == null && !Blocked(bot, med, part, now) && Useful(bot, med, part) && health.CanApplyItem(med, part))
+#else
+                    if (med is not Stimulator && !Blocked(bot, med, part, now) && Useful(bot, med, part) && health.CanApplyItem(med, part))
+#endif
                     {
                         return true;
                     }
@@ -241,7 +270,11 @@ internal sealed class TacticalFirstAid
             return TryFracture(bot, true, now);
         }
 
+#if SPT5
         if (first._bodyPartToHeal is not { HasValue: true, Value: var part } || first.CurUsingMeds is not Meds selected)
+#else
+        if (first._bodyPartToHeal is not EBodyPart part || first.CurUsingMeds is not Meds selected)
+#endif
         {
             return native;
         }
@@ -271,7 +304,11 @@ internal sealed class TacticalFirstAid
         int Rank(Meds med)
         {
             if (
+#if SPT5
                 med?.TryCast<Stimulator>() != null
+#else
+                med is Stimulator
+#endif
                 || med.HealthEffectsComponent?.DamageEffects.TryGetValue(effect, out var spec) != true
                 || !health.CanApplyItem(med, part)
             )
@@ -302,7 +339,11 @@ internal sealed class TacticalFirstAid
         try
         {
             var allowed = bot.BotOwner.Settings.FileSettings.Mind.MEDS_ONLY_SAFE_CONTAINER ? _secure : _carried;
+#if SPT5
             NativeInventoryRead.Copy(bot.Player.InventoryController, allowed, _items);
+#else
+            bot.Player.InventoryController.GetAcceptableItemsNonAlloc<Meds>(allowed, _items);
+#endif
             foreach (var med in _items)
             {
                 int rank = Rank(med);
@@ -336,7 +377,11 @@ internal sealed class TacticalFirstAid
         try
         {
             var allowed = bot.BotOwner.Settings.FileSettings.Mind.MEDS_ONLY_SAFE_CONTAINER ? _secure : _carried;
+#if SPT5
             NativeInventoryRead.Copy(bot.Player.InventoryController, allowed, _items);
+#else
+            bot.Player.InventoryController.GetAcceptableItemsNonAlloc<Meds>(allowed, _items);
+#endif
             int best = 0;
             foreach (var part in _parts)
             {
@@ -344,7 +389,11 @@ internal sealed class TacticalFirstAid
                 bool light = health.FindActiveEffect<ILightBleeding>(part) != null;
                 foreach (var med in _items)
                 {
+#if SPT5
                     if (med?.TryCast<Stimulator>() != null || Blocked(bot, med, part, now) || !Useful(bot, med, part) || !health.CanApplyItem(med, part))
+#else
+                    if (med is Stimulator || Blocked(bot, med, part, now) || !Useful(bot, med, part) || !health.CanApplyItem(med, part))
+#endif
                     {
                         continue;
                     }
@@ -428,7 +477,11 @@ internal sealed class TacticalFirstAid
         try
         {
             var allowed = bot.BotOwner.Settings.FileSettings.Mind.MEDS_ONLY_SAFE_CONTAINER ? _secure : _carried;
+#if SPT5
             NativeInventoryRead.Copy(bot.Player.InventoryController, allowed, _items);
+#else
+            bot.Player.InventoryController.GetAcceptableItemsNonAlloc<Meds>(allowed, _items);
+#endif
             foreach (var injury in health.FindActiveEffects<IFracture>())
             {
                 var part = injury.BodyPart;
@@ -442,7 +495,11 @@ internal sealed class TacticalFirstAid
                 foreach (var med in _items)
                 {
                     if (
+#if SPT5
                         med?.TryCast<Stimulator>() != null
+#else
+                        med is Stimulator
+#endif
                         || med.HealthEffectsComponent?.DamageEffects.TryGetValue(EDamageEffectType.Fracture, out var treatment) != true
                         || med.MedKitComponent is { } kit
                             && kit.HpResource - Math.Min(missing, Math.Max(0, kit.HpResourceRate)) < treatment.Cost

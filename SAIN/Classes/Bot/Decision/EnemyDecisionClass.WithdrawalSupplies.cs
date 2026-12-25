@@ -20,7 +20,11 @@ public partial class EnemyDecisionClass
         EBodyPart.RightLeg,
     };
 
+#if SPT5
     private static readonly Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<EquipmentSlot> _carried = new EquipmentSlot[]
+#else
+    private static readonly EquipmentSlot[] _carried =
+#endif
     {
         EquipmentSlot.Pockets,
         EquipmentSlot.TacticalVest,
@@ -54,7 +58,11 @@ public partial class EnemyDecisionClass
         foreach (var slot in _fightingSlots)
         {
             if (
+#if SPT5
                 b.Player.Inventory.Equipment.GetSlot(slot)?.ContainedItem?.TryCast<Weapon>() is { } gun
+#else
+                b.Player.Inventory.Equipment.GetSlot(slot)?.ContainedItem is Weapon gun
+#endif
                 && Enough(gun, b.Player.InventoryController, resources, threshold + 1, includePacking: true)
             )
             {
@@ -75,7 +83,11 @@ public partial class EnemyDecisionClass
         var health = b.Player.HealthController;
         try
         {
+#if SPT5
             NativeInventoryRead.Copy(b.Player.InventoryController, _carried, _withdrawalMeds);
+#else
+            b.Player.InventoryController.GetAcceptableItemsNonAlloc<Meds>(_carried, _withdrawalMeds);
+#endif
             foreach (var part in _medicalParts)
             {
                 bool destroyed = health.IsBodyPartDestroyed(part);
@@ -94,7 +106,11 @@ public partial class EnemyDecisionClass
                 bool treatable = false;
                 foreach (var item in _withdrawalMeds)
                 {
+#if SPT5
                     if (item?.TryCast<Stimulator>() != null || !MedicalUsable(b, item, part))
+#else
+                    if (item is Stimulator || !MedicalUsable(b, item, part))
+#endif
                     {
                         continue;
                     }
@@ -190,7 +206,11 @@ public partial class EnemyDecisionClass
         {
             foreach (var slot in _carried)
             {
+#if SPT5
                 if (GameIdentity.Same(current, equipment.GetSlot(slot)?.ContainedItem))
+#else
+                if (ReferenceEquals(current, equipment.GetSlot(slot)?.ContainedItem))
+#endif
                 {
                     return slot;
                 }
@@ -234,7 +254,11 @@ public partial class EnemyDecisionClass
         int rounds = 0;
         foreach (var chamber in rifle.Chambers)
         {
+#if SPT5
             if (chamber.ContainedItem?.TryCast<Ammo>() is { IsUsed: false } round && chamber.CanAccept(round))
+#else
+            if (chamber.ContainedItem is Ammo { IsUsed: false } round && chamber.CanAccept(round))
+#endif
             {
                 rounds++;
             }
@@ -283,7 +307,11 @@ public partial class EnemyDecisionClass
         bool canPack = false;
         foreach (var mag in spares)
         {
+#if SPT5
             if (GameIdentity.Same(mag, current) || !slot.CanAccept(mag))
+#else
+            if (ReferenceEquals(mag, current) || !slot.CanAccept(mag))
+#endif
             {
                 continue;
             }
@@ -319,7 +347,11 @@ public partial class EnemyDecisionClass
                 foreach (var mag in spares)
                 {
                     if (
+#if SPT5
                         !GameIdentity.Same(mag, current)
+#else
+                        !ReferenceEquals(mag, current)
+#endif
                         && mag.Count < mag.MaxCount
                         && slot.CanAccept(mag)
                         && mag.CheckCompatibility(stack)
@@ -394,7 +426,11 @@ public partial class EnemyDecisionClass
             return false;
         }
 
+#if SPT5
         var belt = controller.Inventory.Equipment.GetSlot(EquipmentSlot.ArmBand)?.ContainedItem?.TryCast<ContainerCollection>();
+#else
+        var belt = controller.Inventory.Equipment.GetSlot(EquipmentSlot.ArmBand)?.ContainedItem as ContainerCollection;
+#endif
         if (belt == null)
         {
             return true;
@@ -403,16 +439,26 @@ public partial class EnemyDecisionClass
         int visited = 0;
         // Direct contents only, just like the native pocket/vest query. No nested
         // container, backpack, secure container or loose weapon is made reachable.
+#if SPT5
         foreach (var container in NativeInventoryRead.Enumerate(belt.Containers))
         {
             foreach (var item in NativeInventoryRead.Enumerate(container.Items))
+#else
+        foreach (var container in belt.Containers)
+        {
+            foreach (var item in container.Items)
+#endif
             {
                 if (++visited > Limit)
                 {
                     return false;
                 }
 
+#if SPT5
                 if (item?.TryCast<Magazine>() is not { } magazine || items.Contains(magazine))
+#else
+                if (item is not Magazine magazine || items.Contains(magazine))
+#endif
                 {
                     continue;
                 }
@@ -449,7 +495,11 @@ public partial class EnemyDecisionClass
         {
             if (!_readMagazines)
             {
+#if SPT5
                 NativeInventoryRead.Copy(inventory, null, _magazines);
+#else
+                inventory.GetReachableItemsOfTypeNonAlloc(_magazines);
+#endif
                 _readMagazines = true;
             }
 
@@ -460,7 +510,11 @@ public partial class EnemyDecisionClass
         {
             if (!_readAmmo)
             {
+#if SPT5
                 NativeInventoryRead.Copy(inventory, BotReload._availableEquipmentSlots, _ammo);
+#else
+                inventory.GetAcceptableItemsNonAlloc(BotReload._availableEquipmentSlots, _ammo);
+#endif
                 _readAmmo = true;
             }
 

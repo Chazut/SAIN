@@ -11,6 +11,7 @@ public static class SainEnumMirrorExtensions
 
     public static ESainWildSpawnType ToESain(this WildSpawnType type)
     {
+#if SPT5
         return (ESainWildSpawnType)(int)type.PresetType();
     }
 
@@ -37,6 +38,10 @@ public static class SainEnumMirrorExtensions
 
     // Rogues: exUsec, and exUsecFree (new in game 1.3.5, the free-roaming Rogues on Lighthouse).
     public static bool IsRogue(this WildSpawnType type) => type == WildSpawnType.exUsec || type == WildSpawnType.exUsecFree;
+#else
+        return (ESainWildSpawnType)(int)type;
+    }
+#endif
 
     public static ESainBotDifficulty ToESain(this BotDifficulty difficulty)
     {

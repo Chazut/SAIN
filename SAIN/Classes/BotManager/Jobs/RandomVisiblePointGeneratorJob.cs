@@ -4,9 +4,13 @@ using System.Collections.Generic;
 using SAIN.Components.PlayerComponentSpace;
 using SAIN.Helpers;
 using SAIN.Types.Jobs;
-using SAIN.ManagedJobs;
 using UnityEngine;
 using UnityEngine.AI;
+#if SPT5
+using SAIN.ManagedJobs;
+#else
+using Unity.Collections;
+#endif
 
 namespace SAIN.Components;
 

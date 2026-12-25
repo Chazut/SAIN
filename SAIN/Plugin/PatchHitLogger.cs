@@ -1,3 +1,4 @@
+#if SPT5
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -89,3 +90,4 @@ internal static class PatchHitLogger
         _log.LogInfo($"[SAIN] patch hits so far: {_hit.Count}/{_names.Count}; not yet hit: {string.Join("; ", missing)}");
     }
 }
+#endif

@@ -46,6 +46,7 @@ public class VanillaBotSettings : SAINSettingsBase<VanillaBotSettings>, ISAINSet
     public bool VanillaRaiders = false;
 
     [DataMember]
+#if SPT5
     [Name("Vanilla Sentries")]
     [Description("REQUIRES RESTART OF GAME. The posted guards (role sentry) added in Tarkov 1.3, found on Shoreline.")]
     public bool VanillaSentries = false;
@@ -68,6 +69,7 @@ public class VanillaBotSettings : SAINSettingsBase<VanillaBotSettings>, ISAINSet
     public bool VanillaWedge = false;
 
     [DataMember]
+#endif
     [Name("Vanilla Cultists")]
     [Description("REQUIRES RESTART OF GAME")]
     public bool VanillaCultists = false;

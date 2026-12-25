@@ -69,15 +69,28 @@ public class BotSurgery : BotBase
             if (
                 kit._lastIsCanceled
                 && kit._using
+#if SPT5
                 && kit._bodyPartToHeal is { HasValue: true, Value: var part }
+#else
+                && kit._bodyPartToHeal is { } part
+#endif
                 && kit.CurUsingMeds is { } item
+#if SPT5
                 && Bot.Player.HandsController?.TryCast<EFT.Player.MedsController>() is { } hands
                 && GameIdentity.Same(hands.Item, item)
+#else
+                && Bot.Player.HandsController is EFT.Player.MedsController hands
+                && ReferenceEquals(hands.Item, item)
+#endif
                 && hands.CurrentOperation is { _finished: false, _onHiddenCallback: null, _onUsedCallback: not null } active
                 && active._bodyPartQueue is { Count: 1 } queue
                 && queue.Peek() == part
                 && Bot.Player.HealthController.IsBodyPartDestroyed(part)
+#if SPT5
                 && GameIdentity.Same(Bot.Player.HealthController.FindActiveEffect<EFT.HealthSystem.IMedEffect>()?.MedItem, item)
+#else
+                && ReferenceEquals(Bot.Player.HealthController.FindActiveEffect<EFT.HealthSystem.IMedEffect>()?.MedItem, item)
+#endif
                 && TacticalIntegration.HasNativeAuthority(Bot)
             )
             {
@@ -98,14 +111,22 @@ public class BotSurgery : BotBase
         // can still be applying the kit, or can finish without returning the hands.
         if (
             kit?._lastIsCanceled == true
+#if SPT5
             && Bot.Player.HandsController?.TryCast<EFT.Player.MedsController>() is { } meds
+#else
+            && Bot.Player.HandsController is EFT.Player.MedsController meds
+#endif
             && meds.CurrentOperation is { } operation
             && Tactical
         )
         {
             bool finished =
                 operation._finished
+#if SPT5
                 || (kit._bodyPartToHeal is { HasValue: true } healed && !Bot.Player.HealthController.IsBodyPartDestroyed(healed.Value));
+#else
+                || (kit._bodyPartToHeal.HasValue && !Bot.Player.HealthController.IsBodyPartDestroyed(kit._bodyPartToHeal.Value));
+#endif
             bool idle =
                 finished && !BotOwner.Medecine.Using && Bot.Player.HealthController.FindActiveEffect<EFT.HealthSystem.IMedEffect>() == null;
             if (_cancelledReturn.ShouldRetry(UnityEngine.Time.time, operation, meds.Item, kit.CurUsingMeds ?? _operationItem, idle))
@@ -131,13 +152,21 @@ public class BotSurgery : BotBase
             return;
         }
 
+#if SPT5
         EBodyPart? operationPart = kit._bodyPartToHeal is { HasValue: true } nativePart ? nativePart.Value : null;
         if (_operationPart != operationPart || !GameIdentity.Same(_operationItem, kit.CurUsingMeds))
+#else
+        if (_operationPart != kit._bodyPartToHeal || !ReferenceEquals(_operationItem, kit.CurUsingMeds))
+#endif
         {
             _interrupted = false;
             _handsWatch = default;
             _operationItem = kit.CurUsingMeds;
+#if SPT5
             _operationPart = operationPart;
+#else
+            _operationPart = kit._bodyPartToHeal;
+#endif
         }
 
         if (
@@ -156,8 +185,13 @@ public class BotSurgery : BotBase
         if (
             _handsWatch.Lost(
                 UnityEngine.Time.time,
+#if SPT5
                 hands?.TryCast<EFT.IMedsController>() != null,
                 hands?.TryCast<EFT.Player.FirearmController>() != null
+#else
+                hands is EFT.IMedsController,
+                hands is EFT.Player.FirearmController
+#endif
                     && BotOwner.WeaponManager.Selector.IsWeaponReady
                     && !BotOwner.Medecine.FirstAid.Using
                     && !BotOwner.Medecine.Stimulators.Using

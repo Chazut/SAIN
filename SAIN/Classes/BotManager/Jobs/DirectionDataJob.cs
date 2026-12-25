@@ -1,9 +1,15 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
-using SAIN.ManagedJobs;
-using SAIN.Models.PlayerData;
 using SAIN.Components.PlayerComponentSpace;
 using UnityEngine;
+#if SPT5
+using SAIN.ManagedJobs;
+using SAIN.Models.PlayerData;
+#else
+using SAIN.Burst;
+using Unity.Collections;
+using Unity.Jobs;
+#endif
 
 namespace SAIN.Components.BotControllerSpace.Classes.Raycasts;
 
@@ -12,6 +18,9 @@ public class DirectionDataJob : BotManagerBase
     private readonly List<PlayerComponent> _players = [];
     private NativeArray<Vector3> _positions;
     private NativeArray<PlayerPairDirection> _results;
+#if !SPT5
+    private JobHandle _handle;
+#endif
 
     public DirectionDataJob(BotManagerComponent botController)
         : base(botController)
@@ -34,6 +43,7 @@ public class DirectionDataJob : BotManagerBase
             int count = GatherPositions(players);
             if (count > 0)
             {
+#if SPT5
                 // IL2CPP cannot schedule a plugin-defined IJob. Compute each unordered pair once.
                 for (int i = 0; i < count; i++)
                 {
@@ -47,8 +57,24 @@ public class DirectionDataJob : BotManagerBase
                         _results[j * count + i] = new(-direction, -normal, distance);
                     }
                 }
+#else
+                _handle = new PlayerDirectionMatrixJob
+                {
+                    Positions = _positions,
+                    Count = count,
+                    Results = _results,
+                }.Schedule(count, 1);
+                JobHandle.ScheduleBatchedJobs();
+
+                // schedule job and wait for next frame to read data
+#endif
                 yield return null;
+#if SPT5
                 if (!_results.IsCreated) yield break;
+#else
+
+                _handle.Complete();
+#endif
                 ApplyResults(count);
             }
 
@@ -143,6 +169,9 @@ public class DirectionDataJob : BotManagerBase
 
     public void Dispose()
     {
+#if !SPT5
+        _handle.Complete();
+#endif
         DisposeArrays();
     }
 }

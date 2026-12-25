@@ -96,6 +96,7 @@ public static class SainReflection
             .ToList();
     }
 
+#if SPT5
     /// <summary>
     /// Whether the member shows anything: a visible value, or a nested settings class with at least one visible value
     /// somewhere inside it. Several bot setting categories (Patrol, Lay, Hearing, Change) have no SAIN options at all,
@@ -119,6 +120,7 @@ public static class SainReflection
         return Members(value).Any(m => HasVisibleContent(m, showAdvanced, showDeveloper, depth + 1));
     }
 
+#endif
     public static bool IsVisible(SainMeta meta, bool showAdvanced, bool showDeveloper)
     {
         if (meta.Hidden)

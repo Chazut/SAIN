@@ -51,7 +51,11 @@ internal sealed class OpenLeafCarver
     private readonly float _started;
     private float _nextCheck;
     private BotDoorsController? _controller;
+#if SPT5
     private Il2CppSystem.Collections.Generic.List<NavMeshDoorLink>? _source;
+#else
+    private List<NavMeshDoorLink>? _source;
+#endif
     private readonly HashSet<NavMeshDoorLink> _registered = new();
     private readonly List<int> _unresolved = new();
     private int _sourceCount;
@@ -166,7 +170,11 @@ internal sealed class OpenLeafCarver
 
             if (_controller != null && _controller._navMeshDoorLinks is { } links)
             {
+#if SPT5
                 if (!GameIdentity.Same(_source, links) || links.Count < _sourceCount)
+#else
+                if (!ReferenceEquals(_source, links) || links.Count < _sourceCount)
+#endif
                 {
                     _source = links;
                     _sourceCount = 0;
@@ -345,7 +353,11 @@ internal sealed class OpenLeafCarver
 
     private void DoorChanged(WorldInteractiveObject obj, EDoorState previous, EDoorState next)
     {
+#if SPT5
         if (GameIdentity.Cast<Door>(obj) is not { } door || !_linksByDoor.TryGetValue(door, out var links))
+#else
+        if (obj is not Door door || !_linksByDoor.TryGetValue(door, out var links))
+#endif
         {
             return;
         }

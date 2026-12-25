@@ -1,3 +1,4 @@
+#if SPT5
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
@@ -222,3 +223,4 @@ internal sealed unsafe class NativeRaycastBatch
 
     private static T[] ArrayOf<T>(NativeArray<T> array) => array.Backing;
 }
+#endif

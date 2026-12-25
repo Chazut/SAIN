@@ -1,9 +1,13 @@
-using SAIN.Components;
 using EFT;
 using EFT.HealthSystem;
 using EFT.InventoryLogic;
 using SAIN.Preset.Shared.Enums;
 using UnityEngine;
+#if SPT5
+using SAIN.Components;
+#else
+using System.Runtime.CompilerServices;
+#endif
 
 namespace SAIN.SAINComponent.Classes.Tactics;
 
@@ -25,6 +29,9 @@ public partial class DoorTacticClass
     }
 
     private MedicalUse _medicalUse;
+#if !SPT5
+    private static readonly ConditionalWeakTable<Item, DoorMedicalReceipt> _receipts = new();
+#endif
 
     private bool HasMedicalPriority()
     {
@@ -38,7 +45,11 @@ public partial class DoorTacticClass
 
     internal static void ObserveConsumedMedical(Item item)
     {
+#if SPT5
         if (item != null && GameWorldComponent.Instance?.MedicalReceipts.TryGetValue(item.Id.ToString(), out var receipt) == true)
+#else
+        if (item != null && _receipts.TryGetValue(item, out var receipt))
+#endif
         {
             receipt.Observe(null, true);
         }
@@ -62,7 +73,11 @@ public partial class DoorTacticClass
         if (
             first?.ShallStartUse() == true
             && !first.IsBleeding
+#if SPT5
             && first._bodyPartToHeal is { HasValue: true, Value: var injured }
+#else
+            && first._bodyPartToHeal is EBodyPart injured
+#endif
             && first.CurUsingMeds is Meds kit
             && Player.HealthController.CanApplyItem(kit, injured)
         )
@@ -87,9 +102,18 @@ public partial class DoorTacticClass
             return false;
         }
 
+#if SPT5
         var use = new MedicalUse(item, GameIdentity.Cast<Stimulator>(item) != null, _session.Door.Id);
+#else
+        var use = new MedicalUse(item, item is Stimulator, _session.Door.Id);
+#endif
         _medicalUse = use;
+#if SPT5
         GameWorldComponent.Instance.MedicalReceipts[item.Id.ToString()] = use.Receipt;
+#else
+        _receipts.Remove(item);
+        _receipts.Add(item, use.Receipt);
+#endif
         if (use.Stim)
         {
             Player.SetInHands(
@@ -147,7 +171,11 @@ public partial class DoorTacticClass
                         }
 
                         use.Receipt.Observe(item.MedKitComponent?.HpResource, false);
+#if SPT5
                         bool owned = !first.Using && GameIdentity.Same(first.CurUsingMeds, item) && first.LastEndTime == finishedAt;
+#else
+                        bool owned = !first.Using && ReferenceEquals(first.CurUsingMeds, item) && first.LastEndTime == finishedAt;
+#endif
                         var restored = use.Receipt.RestoreDelay(
                             use.OriginalDelay,
                             first._nextPosibleUseTime,
@@ -195,7 +223,11 @@ public partial class DoorTacticClass
 
         if (use.Stim)
         {
+#if SPT5
             if (use.DrawFailed || !use.Drawn || !GameIdentity.Same(Player.HandsController?.Item, use.Item) || Time.time < use.NextReturn)
+#else
+            if (use.DrawFailed || !use.Drawn || !ReferenceEquals(Player.HandsController?.Item, use.Item) || Time.time < use.NextReturn)
+#endif
             {
                 return;
             }
@@ -213,7 +245,11 @@ public partial class DoorTacticClass
             return;
         }
 
+#if SPT5
         if (!GameIdentity.Same(first.CurUsingMeds, use.Item) || first.LastEndTime != use.PreviousEnd)
+#else
+        if (!ReferenceEquals(first.CurUsingMeds, use.Item) || first.LastEndTime != use.PreviousEnd)
+#endif
         {
             use.Receipt.HandedOff = true;
             Record("fakeMedical.yield", doorId: use.Door);
@@ -225,7 +261,11 @@ public partial class DoorTacticClass
         use.Receipt.StopRequested = true;
         first.StopUse();
         use.Receipt.Observe(use.Item.MedKitComponent?.HpResource, false);
+#if SPT5
         bool sameUse = !first.Using && GameIdentity.Same(first.CurUsingMeds, use.Item);
+#else
+        bool sameUse = !first.Using && ReferenceEquals(first.CurUsingMeds, use.Item);
+#endif
         var delay = use.Receipt.RestoreDelay(
             before,
             first._nextPosibleUseTime,

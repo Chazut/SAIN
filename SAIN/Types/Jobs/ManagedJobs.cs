@@ -1,3 +1,4 @@
+#if SPT5
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -241,3 +242,4 @@ public static class ManagedRaycast
         return default;
     }
 }
+#endif

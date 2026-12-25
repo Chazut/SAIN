@@ -38,7 +38,11 @@ internal sealed class CombatEscortMemory
         }
 
         EnemyIdentity identity = default;
+#if SPT5
         if ((enemy.IsVisible || enemy.Seen || seen != null) && enemy.IsAI && GameIdentity.Cast<Player>(enemy.EnemyPlayer) is { } player)
+#else
+        if ((enemy.IsVisible || enemy.Seen || seen != null) && enemy.IsAI && enemy.EnemyPlayer is Player player)
+#endif
         {
             identity = CombatEscortIdentities.IdentityOf(player);
             if (identity.ExpectsGroup && (enemy.IsVisible || seen != null))
@@ -56,7 +60,11 @@ internal sealed class CombatEscortMemory
         }
 
         var timer = Singleton<AbstractGame>.Instance?.GameTimer;
+#if SPT5
         double? elapsed = timer?.SessionTime is { HasValue: true, Value: var t } && t.TotalSeconds > 0 ? timer.PastTime.TotalSeconds / t.TotalSeconds : null;
+#else
+        double? elapsed = timer?.SessionTime is TimeSpan t && t.TotalSeconds > 0 ? timer.PastTime.TotalSeconds / t.TotalSeconds : null;
+#endif
         return new EnemyRoleAssessment(identity, cue, elapsed, groupContacts, allies).Caution(aggression);
     }
 }

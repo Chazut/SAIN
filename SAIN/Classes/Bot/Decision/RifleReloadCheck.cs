@@ -33,7 +33,11 @@ internal readonly struct RifleReloadCheck : IDisposable
     internal static bool CareHasPriority(BotComponent bot)
     {
         return bot.BotOwner.Medecine.Using
+#if SPT5
             || bot.BotOwner.GetPlayer.HandsController?.TryCast<IMedsController>() != null
+#else
+            || bot.BotOwner.GetPlayer.HandsController is IMedsController
+#endif
             || bot.Decision.CurrentSelfDecision is ESelfActionType.FirstAid or ESelfActionType.Surgery or ESelfActionType.Stims;
     }
 
@@ -58,7 +62,11 @@ internal readonly struct RifleReloadCheck : IDisposable
             return true;
         }
 
+#if SPT5
         bool inQuery = _checking != null && GameIdentity.Same(_checking.BotOwner.WeaponManager.Selector, selector);
+#else
+        bool inQuery = _checking != null && ReferenceEquals(_checking.BotOwner.WeaponManager.Selector, selector);
+#endif
         var bot =
             inQuery ? _checking
             : slot == EquipmentSlot.Holster ? ActiveBot(selector)
@@ -84,9 +92,15 @@ internal readonly struct RifleReloadCheck : IDisposable
             return true;
         }
 
+#if SPT5
         var first = equipment.GetSlot(EquipmentSlot.FirstPrimaryWeapon)?.ContainedItem?.TryCast<Weapon>();
         var second = equipment.GetSlot(EquipmentSlot.SecondPrimaryWeapon)?.ContainedItem?.TryCast<Weapon>();
         var pistol = equipment.GetSlot(EquipmentSlot.Holster)?.ContainedItem?.TryCast<Weapon>();
+#else
+        var first = equipment.GetSlot(EquipmentSlot.FirstPrimaryWeapon)?.ContainedItem as Weapon;
+        var second = equipment.GetSlot(EquipmentSlot.SecondPrimaryWeapon)?.ContainedItem as Weapon;
+        var pistol = equipment.GetSlot(EquipmentSlot.Holster)?.ContainedItem as Weapon;
+#endif
         int equipped = (first != null ? 1 : 0) + (second != null ? 1 : 0) + (pistol != null ? 1 : 0);
         if (equipped < 2)
         {
@@ -111,8 +125,13 @@ internal readonly struct RifleReloadCheck : IDisposable
         }
 
         if (
+#if SPT5
             player.HandsController?.TryCast<Player.FirearmController>() is not { } gun
             || gun.Item?.TryCast<Weapon>() is not { } held
+#else
+            player.HandsController is not Player.FirearmController gun
+            || gun.Item is not Weapon held
+#endif
             || held != first && held != second && held != pistol
         )
         {
@@ -172,7 +191,11 @@ internal readonly struct RifleReloadCheck : IDisposable
         var owner = selector._owner;
         if (
             owner == null
+#if SPT5
             || (owner.Medecine?.Using != true && owner.GetPlayer?.HandsController?.TryCast<IMedsController>() == null)
+#else
+            || (owner.Medecine?.Using != true && owner.GetPlayer?.HandsController is not IMedsController)
+#endif
             || !selector.IsWeaponReady
             || ActiveBot(selector, requireLayer: false) == null
         )
@@ -185,7 +208,11 @@ internal readonly struct RifleReloadCheck : IDisposable
             selector.EquipmentSlot == EquipmentSlot.SecondPrimaryWeapon ? EquipmentSlot.SecondPrimaryWeapon : selector._mainWeapon;
         if (
             previous is not (EquipmentSlot.FirstPrimaryWeapon or EquipmentSlot.SecondPrimaryWeapon)
+#if SPT5
             || equipment?.GetSlot(previous)?.ContainedItem?.TryCast<Weapon>() is not { } last
+#else
+            || equipment?.GetSlot(previous)?.ContainedItem is not Weapon last
+#endif
             || CanFire(last)
         )
         {
@@ -193,7 +220,11 @@ internal readonly struct RifleReloadCheck : IDisposable
         }
 
         var other = previous == EquipmentSlot.FirstPrimaryWeapon ? EquipmentSlot.SecondPrimaryWeapon : EquipmentSlot.FirstPrimaryWeapon;
+#if SPT5
         if (equipment.GetSlot(other)?.ContainedItem?.TryCast<Weapon>() is not { } usable || !CanFire(usable))
+#else
+        if (equipment.GetSlot(other)?.ContainedItem is not Weapon usable || !CanFire(usable))
+#endif
         {
             return false;
         }
@@ -214,7 +245,11 @@ internal readonly struct RifleReloadCheck : IDisposable
                 is not (EquipmentSlot.FirstPrimaryWeapon or EquipmentSlot.SecondPrimaryWeapon or EquipmentSlot.Holster)
             || selector.EquipmentSlot == selector._mainWeapon
             || !selector.IsWeaponReady
+#if SPT5
             || owner?.GetPlayer?.HandsController?.TryCast<Player.FirearmController>() is not { } gun
+#else
+            || owner?.GetPlayer?.HandsController is not Player.FirearmController gun
+#endif
             || ActiveBot(selector, requireLayer: false) is not { } bot
         )
         {
@@ -223,9 +258,17 @@ internal readonly struct RifleReloadCheck : IDisposable
 
         var equipment = owner.GetPlayer.Inventory?.Equipment;
         if (
+#if SPT5
             equipment?.GetSlot(selector.EquipmentSlot)?.ContainedItem?.TryCast<Weapon>() is not { } secondary
+#else
+            equipment?.GetSlot(selector.EquipmentSlot)?.ContainedItem is not Weapon secondary
+#endif
             || gun.Item != secondary
+#if SPT5
             || equipment.GetSlot(selector._mainWeapon)?.ContainedItem?.TryCast<Weapon>() is not { } main
+#else
+            || equipment.GetSlot(selector._mainWeapon)?.ContainedItem is not Weapon main
+#endif
         )
         {
             return true;

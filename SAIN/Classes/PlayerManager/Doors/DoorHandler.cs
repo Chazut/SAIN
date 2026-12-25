@@ -92,7 +92,11 @@ public class DoorHandler : GameWorldBase, IGameWorldClass
             settings?.Doors.CarveOpenDoorLeaves == true
             && !settings.Doors.DisableAllDoors
             && world != null
+#if SPT5
             && !BepInEx.Unity.IL2CPP.IL2CPPChainloader.Instance.Plugins.ContainsKey("com.chazut.comet")
+#else
+            && !BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey("com.chazut.comet")
+#endif
             && (!ModDetection.ProjectFikaLoaded || ModDetection.FikaInterop.IsServer())
         )
         {

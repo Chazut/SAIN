@@ -1,7 +1,11 @@
 using System.Reflection;
 using HarmonyLib;
 using SAIN.SAINComponent.Classes.Decision;
+#if SPT5
 using SPTushonka.Reflection.Patching;
+#else
+using SPT.Reflection.Patching;
+#endif
 
 namespace SAIN.Patches;
 
@@ -43,8 +47,12 @@ internal sealed class DefaultPrimaryReturnPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
     {
+#if SPT5
         // ChangeToMain is inlined on SPT 5. Intercept the request before the native slot change.
         return AccessTools.Method(typeof(BotWeaponSelector), nameof(BotWeaponSelector.TryChangeToMain));
+#else
+        return AccessTools.Method(typeof(BotWeaponSelector), nameof(BotWeaponSelector.ChangeToMain));
+#endif
     }
 
     [PatchPrefix]

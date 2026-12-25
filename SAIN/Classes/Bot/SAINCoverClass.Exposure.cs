@@ -29,7 +29,11 @@ public partial class SAINCoverClass
 
         internal bool AtOrigin(CoverPoint p)
         {
+#if SPT5
             return GameIdentity.Same(p.Collider, OriginCollider) && (p.Position - CoverPosition).sqrMagnitude < 1f;
+#else
+            return ReferenceEquals(p.Collider, OriginCollider) && (p.Position - CoverPosition).sqrMagnitude < 1f;
+#endif
         }
 
         internal bool Rejects(CoverPoint p)
@@ -55,7 +59,11 @@ public partial class SAINCoverClass
         }
 
         if (
+#if SPT5
             GameIdentity.Same(e.Contact, b.GoalEnemy)
+#else
+            ReferenceEquals(e.Contact, b.GoalEnemy)
+#endif
             && Time.time <= e.Until
             && (e.Running || (b.Position - e.Anchor).sqrMagnitude <= 4f)
             && !e.IsOtherCover(b.Cover.CoverInUse)

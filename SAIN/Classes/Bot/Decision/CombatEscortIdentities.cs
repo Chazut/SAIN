@@ -1,14 +1,21 @@
 using System;
 using System.Collections.Generic;
-using BepInEx.Unity.IL2CPP;
 using EFT;
 using SAIN.Components;
 using SAIN.Preset;
+#if SPT5
+using BepInEx.Unity.IL2CPP;
+#else
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using BepInEx.Bootstrap;
+#endif
 
 namespace SAIN.SAINComponent.Classes.Decision;
 
 internal static class CombatEscortIdentities
 {
+#if SPT5
     // SPT 5 assigns native roles to RUAF and Black Division. Cache the role,
     // not the IL2CPP player wrapper, which can change during a raid.
     private static readonly Dictionary<WildSpawnType, EnemyIdentity> _identifications = new();
@@ -48,21 +55,82 @@ internal static class CombatEscortIdentities
         catch (Exception ex)
         {
             Logger.LogWarning("SAIN could not read MoreBotsAPI's optional faction registry: " + ex.Message);
+#else
+    private sealed class Identification
+    {
+        internal readonly EnemyIdentity Identity;
+
+        internal Identification(Player player)
+        {
+            var settings = player.Profile?.Info?.Settings;
+            if (settings == null)
+            {
+                return;
+            }
+
+            var role = settings.Role;
+            BotTypeDefinitions.BotTypes.TryGetValue(role, out var definition);
+            Identity = EnemyIdentity.Identify(role.ToString(), definition?.Section, FactionsFor(role));
+        }
+    }
+
+    private static ConditionalWeakTable<Player, Identification> _identifications = new();
+    private static FieldInfo _factionIndex;
+    private static Type _managerType;
+    private static BepInEx.BaseUnityPlugin _provider;
+    private static GameWorldComponent _world;
+
+    // MoreBotsAPI attaches the manager to its plugin. Read its already-loaded raid index,
+    // never its server endpoint or another bot's live group. No hard dependency for solo installs.
+    private static IReadOnlyList<string> FactionsFor(WildSpawnType role)
+    {
+        if (_factionIndex == null || _managerType == null || _provider == null)
+        {
+#endif
             return null;
         }
+#if !SPT5
+
+        var manager = _provider.GetComponent(_managerType);
+        return
+            manager != null
+            && _factionIndex.GetValue(manager) is IDictionary<WildSpawnType, List<string>> byRole
+            && byRole.TryGetValue(role, out var factions)
+            ? factions
+            : null;
+#endif
     }
 
     internal static void ClearWorld(GameWorldComponent ended)
     {
+#if SPT5
         if (!GameIdentity.Same(_world, ended)) return;
         _identifications.Clear();
         _world = null;
         _provider = null;
         _factions = null;
+#else
+        if (!ReferenceEquals(_world, ended))
+        {
+            return;
+        }
+
+        Bind(null, null);
+    }
+
+    private static void Bind(GameWorldComponent current, BepInEx.BaseUnityPlugin plugin)
+    {
+        _world = current;
+        _provider = plugin;
+        _identifications = new ConditionalWeakTable<Player, Identification>();
+        _managerType = plugin?.GetType().Assembly.GetType("MoreBotsAPI.Components.FactionManager");
+        _factionIndex = _managerType?.GetField("WildSpawnTypeFactionDict");
+#endif
     }
 
     internal static EnemyIdentity IdentityOf(Player player)
     {
+#if SPT5
         IL2CPPChainloader.Instance.Plugins.TryGetValue("com.morebotsapi.tacticaltoaster", out var info);
         var provider = info?.Instance;
         if (!GameIdentity.Same(_world, GameWorldComponent.Instance) || !ReferenceEquals(_provider, provider))
@@ -83,5 +151,15 @@ internal static class CombatEscortIdentities
         identity = EnemyIdentity.Identify(role.ToString(), definition?.Section, memberships);
         _identifications.Add(role, identity);
         return identity;
+#else
+        Chainloader.PluginInfos.TryGetValue("com.morebotsapi.tacticaltoaster", out var info);
+        var instance = info?.Instance;
+        if (!ReferenceEquals(_world, GameWorldComponent.Instance) || !ReferenceEquals(instance, _provider))
+        {
+            Bind(GameWorldComponent.Instance, instance);
+        }
+
+        return _identifications.GetValue(player, p => new Identification(p)).Identity;
+#endif
     }
 }

@@ -384,10 +384,14 @@ public class AttributesGUI
     {
         CreateLabelStyle();
         _tempBossPersDict.Clear();
+#if SPT5
         foreach (var pair in persDictionary)
         {
             _tempBossPersDict[pair.Key] = pair.Value;
         }
+#else
+        _tempBossPersDict.AddRange(persDictionary);
+#endif
         wasEdited = false;
 
         BeginVertical(5f);

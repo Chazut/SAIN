@@ -12,7 +12,11 @@ namespace SAIN.SAINComponent.Classes.Tactics;
 
 internal static class EnemyWeakness
 {
+#if SPT5
     private static readonly Il2CppSystem.Collections.Generic.List<ArmorComponent> _armor = new();
+#else
+    private static readonly List<ArmorComponent> _armor = new();
+#endif
 
     internal static float Score(BotComponent b, Enemy e)
     {
@@ -98,7 +102,11 @@ internal static class EnemyWeakness
         }
 
         var weapon = enemy.EnemyPlayerComponent?.Equipment?.CurrentWeaponInfo;
+#if SPT5
         if (weapon == null || GameIdentity.Cast<Player.FirearmController>(p.HandsController) is not Player.FirearmController)
+#else
+        if (weapon == null || p.HandsController is not Player.FirearmController)
+#endif
         {
             score += 0.35f;
             parts?.Add("no gun out");
@@ -151,11 +159,20 @@ internal static class EnemyWeakness
         }
 
         _armor.Clear();
+#if SPT5
         item.GetItemComponentsInChildrenNonAlloc<ArmorComponent>(_armor, true);
+#else
+        item.GetItemComponentsInChildrenNonAlloc(_armor, true);
+#endif
         float best = 0f;
+#if SPT5
         for (int i = 0; i < _armor.Count; i++)
         {
             var a = _armor[i];
+#else
+        foreach (var a in _armor)
+        {
+#endif
             if (a.ArmorClass > best)
             {
                 best = a.ArmorClass;

@@ -1,14 +1,20 @@
 using System;
 using EFT.Interactive;
-using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
+#if SPT5
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+#endif
 
 namespace SAIN.SAINComponent.Classes.Mover;
 
 internal static class DoorPanelClearance
 {
     // Physics queries run on Unity's main thread. Do not retain world colliders between queries.
+#if SPT5
     private static readonly Il2CppReferenceArray<Collider> _panels = new(32);
+#else
+    private static readonly Collider[] _panels = new Collider[32];
+#endif
 
     internal static bool CanStandAt(Door door, Vector3 feet)
     {
@@ -71,12 +77,17 @@ internal static class DoorPanelClearance
 
             return true;
         }
+#if SPT5
         catch (Il2CppInterop.Runtime.Il2CppException)
+#else
+        catch (UnityException)
+#endif
         {
             return false;
         }
         finally
         {
+#if SPT5
             for (int i = 0; i < count; i++)
             {
                 _panels[i] = null;
@@ -84,3 +95,9 @@ internal static class DoorPanelClearance
         }
     }
 }
+#else
+            Array.Clear(_panels, 0, _panels.Length);
+        }
+    }
+}
+#endif

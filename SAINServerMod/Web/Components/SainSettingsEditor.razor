@@ -9,7 +9,11 @@ else
     @foreach (var category in Categories)
     {
         var leaves = category.Members.Where(m => IsLeaf(m) && Visible(m)).ToList();
+#if SPT5
         var complex = category.Members.Where(m => !IsLeaf(m) && SainReflection.HasVisibleContent(m, ShowAdvanced, ShowDeveloper)).ToList();
+#else
+        var complex = category.Members.Where(m => !IsLeaf(m) && Visible(m)).ToList();
+#endif
 
         @if (leaves.Count == 0 && complex.Count == 0)
         {

@@ -88,6 +88,7 @@ public static class AIBrains
 
     public static readonly List<EBrain> LabyrinthBots = [EBrain.TagillaAgro, EBrain.KillaAgro, EBrain.HelperAgro];
 
+#if SPT5
     // SPT 5.0 (game 1.3.5) roles.
     public static readonly List<EBrain> BlackDivision =
     [
@@ -101,6 +102,7 @@ public static class AIBrains
 
     public static readonly List<EBrain> Wedge = [EBrain.Wedge, EBrain.WedgeLab];
 
+#endif
     public static readonly List<EBrain> SpecialBots = [EBrain.Obdolbs, EBrain.Gifter];
 
     public static readonly List<EBrain> Cultists =

@@ -45,7 +45,11 @@ public partial class GrenadeReactionClass
         if (
             grenade == null
             || !CanTrackOwn
+#if SPT5
             || grenade.WeaponSource?.TryCast<ThrowWeap>() is not { } item
+#else
+            || grenade.WeaponSource is not ThrowWeap item
+#endif
             || item.IsDummy
             || grenade is SmokeGrenade
             || grenade.GrenadeSettings.CollisionSound == GrenadeSettings.CollisionSounds.smoke
@@ -57,7 +61,11 @@ public partial class GrenadeReactionClass
 
         foreach (var projectile in _ownProjectiles)
         {
+#if SPT5
             if (GameIdentity.Same(projectile.Tracker.Grenade, grenade))
+#else
+            if (ReferenceEquals(projectile.Tracker.Grenade, grenade))
+#endif
             {
                 return;
             }
@@ -96,7 +104,11 @@ public partial class GrenadeReactionClass
     {
         for (int i = _ownProjectiles.Count - 1; i >= 0; i--)
         {
+#if SPT5
             if (GameIdentity.Same(_ownProjectiles[i].Tracker.Grenade, grenade))
+#else
+            if (ReferenceEquals(_ownProjectiles[i].Tracker.Grenade, grenade))
+#endif
             {
                 ForgetOwnProjectile(i, "destroyed");
             }
@@ -113,12 +125,20 @@ public partial class GrenadeReactionClass
             RecordOwn(tracker.Grenade.Id, reason);
         }
 
+#if SPT5
         if (GameIdentity.Same(tracker, _ownDanger))
+#else
+        if (ReferenceEquals(tracker, _ownDanger))
+#endif
         {
             _ownDanger = null;
         }
 
+#if SPT5
         if (GameIdentity.Same(tracker, DangerGrenade))
+#else
+        if (ReferenceEquals(tracker, DangerGrenade))
+#endif
         {
             DangerGrenade = null;
             Reaction = EGrenadeReaction.None;

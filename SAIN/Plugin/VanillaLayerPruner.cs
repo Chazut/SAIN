@@ -1,3 +1,4 @@
+#if SPT5
 using System;
 using System.Collections.Generic;
 using DrakiaXYZ.BigBrain.Brains;
@@ -128,3 +129,4 @@ public static class VanillaLayerPruner
         }
     }
 }
+#endif

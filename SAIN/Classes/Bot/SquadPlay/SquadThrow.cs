@@ -100,7 +100,11 @@ internal sealed class SquadThrow
             && SAINPlugin.LoadedPreset.GlobalSettings.General.CoordinateSquadThrow
             && Available(_thrower, _contact)
             && Available(_holder, _contact)
+#if SPT5
             && GameIdentity.Same(_thrower.Squad.SquadInfo, _holder.Squad.SquadInfo);
+#else
+            && ReferenceEquals(_thrower.Squad.SquadInfo, _holder.Squad.SquadInfo);
+#endif
     }
 
     private bool IsActive()
@@ -139,7 +143,11 @@ internal sealed class SquadThrow
     {
         if (
             actor != _thrower
+#if SPT5
             || projectile?.Player?.iPlayer?.ProfileId != actor.ProfileId
+#else
+            || projectile?.ProfileId != actor.ProfileId
+#endif
             || projectile.WeaponSource?.Id.ToString() != _item
             || Time.time > _expires
         )

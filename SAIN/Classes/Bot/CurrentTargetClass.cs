@@ -25,7 +25,11 @@ public class CurrentTargetClass : BotComponentClassBase
             var goalTarget = BotOwner.Memory.GoalTarget;
             // SPT 5.0: Position is an Il2CppSystem.Nullable<Vector3> object, so "!= null" is always true; check HasValue.
             var Target = goalTarget?.Position;
+#if SPT5
             if (Target != null && Target.HasValue)
+#else
+            if (Target != null)
+#endif
             {
                 if ((Target.Value - Bot.Position).sqrMagnitude < 1f || Time.time - goalTarget.CreatedTime > 120f)
                 {

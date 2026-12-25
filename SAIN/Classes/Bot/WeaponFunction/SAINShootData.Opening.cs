@@ -45,7 +45,11 @@ public partial class SAINShootData
 
         var group = b.BotOwner?.BotsGroup;
         var other = enemy.EnemyPlayer?.AIData?.BotOwner;
+#if SPT5
         return group == null || other == null || !GameIdentity.Same(group, other.BotsGroup) && !group.Contains(other);
+#else
+        return group == null || other == null || !ReferenceEquals(group, other.BotsGroup) && !group.Contains(other);
+#endif
     }
 
     private bool OpeningAimPoint(Enemy enemy, ref Vector3? __result)
@@ -77,13 +81,21 @@ public partial class SAINShootData
             return false;
         }
 
+#if SPT5
         var weapon = bot.Player.HandsController?.Item?.TryCast<Weapon>();
+#else
+        var weapon = bot.Player.HandsController?.Item as Weapon;
+#endif
         bool eligible =
             __result.HasValue
             && enemy.IsVisible
             && enemy.CanShoot
             && weapon != null
+#if SPT5
             && (aim == null || GameIdentity.Same(weapon, aim.Weapon))
+#else
+            && (aim == null || ReferenceEquals(weapon, aim.Weapon))
+#endif
             && IsOpeningOpportunity(bot, enemy, weapon);
         var sightStart = enemy.Vision.VisibleStartTime;
         if (aim != null && !aim.Shot.Continue(now, sightStart, eligible))
@@ -253,7 +265,11 @@ public partial class SAINShootData
             || !target.IsAI
             || !_openingShots.TryGetValue(target, out var aim)
             || aim.Shot.Finished
+#if SPT5
             || !GameIdentity.Same(aim.Weapon, weapon)
+#else
+            || !ReferenceEquals(aim.Weapon, weapon)
+#endif
             || bot.ManualShoot.Reason != EShootReason.None
             || !bot.BotOwner.ShootData.Shooting
             || !aim.Shot.ObserveShot(bot.BotOwner.ShootData.LastTriggerPressd)

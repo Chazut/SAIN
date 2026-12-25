@@ -34,6 +34,7 @@ public static class BigBrainHandler
         "PushAndSup", // Used by Scavs and Shadow of Tagilla's followers
         "Pursuit",
         "Kill logic",
+#if SPT5
         // SPT 5.0 (game 1.3.5): these vanilla fight layers were renamed with an "Extended" suffix (names read from
         // global-metadata.dat; BigBrain matches names exactly). With only the 4.1 names above nothing was removed, and
         // in the first self-test raid scavs with an enemy sat in AssaultHaveEnemyExtended 79% of the time instead of SAIN's
@@ -42,6 +43,7 @@ public static class BigBrainHandler
         "AdvAssaultTargetExtended",
         "Simple Target Extended",
         "PursuitExtended",
+#endif
     ];
 
     private static readonly string[] _commonVanillaBossAndFollowerLayersToRemove =
@@ -95,6 +97,9 @@ public static class BigBrainHandler
     {
         BrainAssignment.Init();
         PresetHandler.OnPresetUpdated += PresetUpdated;
+#if !SPT5
+        GameWorld.OnDispose += RaidEnded;
+#endif
     }
 
     // BigBrain applies layer changes to live bots at once, and live bots keep the component they spawned with, so a raid in progress waits for its end.
@@ -109,7 +114,11 @@ public static class BigBrainHandler
         BrainAssignment.ReapplyVanillaToggles();
     }
 
+#if SPT5
     internal static void RaidEnded()
+#else
+    private static void RaidEnded()
+#endif
     {
         if (_toggleAfterRaid)
         {
@@ -171,7 +180,9 @@ public static class BigBrainHandler
             AddCustomLayersToScavs();
             AddCustomLayersToRaiders([WildSpawnType.pmcBot]);
             AddCustomLayersToRogues();
+#if SPT5
             AddCustomLayersToSentries();
+#endif
             AddCustomLayersToBloodHounds();
             AddCustomLayersToNormalBosses();
             AddCustomLayersToNormalFollowers();
@@ -179,9 +190,11 @@ public static class BigBrainHandler
             AddCustomLayersToLabyrinthBots();
             AddCustomLayersToCultists();
             AddCustomLayersToSpecialBots();
+#if SPT5
             AddCustomLayersToBrains(GetBrainList(AIBrains.BlackDivision), false);
             AddCustomLayersToBrains(GetBrainList(AIBrains.RUAF), false);
             AddCustomLayersToBrains(GetBrainList(AIBrains.Wedge), false);
+#endif
 
             ToggleVanillaLayersForPMCs(false);
             ToggleVanillaLayersForAllBots();
@@ -242,7 +255,9 @@ public static class BigBrainHandler
             VanillaBotSettings settings = VanillaBotSettings;
             ToggleVanillaLayersForScavs(settings.VanillaScavs);
             ToggleVanillaLayersForRogues(settings.VanillaRogues);
+#if SPT5
             ToggleVanillaLayersForSentries(settings.VanillaSentries);
+#endif
             ToggleVanillaLayersForRaiders([WildSpawnType.pmcBot], settings.VanillaRaiders);
             ToggleVanillaLayersForBloodHounds(settings.VanillaBloodHounds);
             ToggleVanillaLayersForNormalBosses(settings.VanillaBosses);
@@ -251,10 +266,13 @@ public static class BigBrainHandler
             ToggleVanillaLayersForLaybrinthBots(settings.VanillaLabyrinthBots);
             ToggleVanillaLayersForCultists(settings.VanillaCultists);
             ToggleVanillaLayersForSpecialBots(settings.VanillaSpecialBots);
+#if SPT5
             ToggleVanillaLayersForBlackDivision(settings.VanillaBlackDivision);
             ToggleVanillaLayersForRUAF(settings.VanillaRUAF);
             ToggleVanillaLayersForWedge(settings.VanillaWedge);
+#endif
             CloneSettingsClass.CopyFields(settings, AppliedVanillaBots);
+#if SPT5
         }
 
         // SPT 5.0 (game 1.3.5) roles. Layer names read in game (RaidTest brain probe, Customs, 2026-12-06). SAIN takes the
@@ -317,6 +335,7 @@ public static class BigBrainHandler
             ];
 
             ToggleVanillaLayers(brainList, LayersToToggle, useVanillaLayers);
+#endif
         }
 
         public static void ToggleVanillaLayersForScavs(bool useVanillaLayers)
@@ -358,9 +377,14 @@ public static class BigBrainHandler
 
         public static void ToggleVanillaLayersForRogues(bool useVanillaLayers)
         {
+#if SPT5
             List<string> brainList = [nameof(EBrain.ExUsec), nameof(EBrain.ExUsecFree)];
+#else
+            List<string> brainList = [nameof(EBrain.ExUsec)];
+#endif
 
             List<string> LayersToToggle = [.. _commonVanillaLayersToRemove];
+#if SPT5
 
             ToggleVanillaLayers(brainList, LayersToToggle, useVanillaLayers);
         }
@@ -372,6 +396,7 @@ public static class BigBrainHandler
             List<string> brainList = [nameof(EBrain.Sentry)];
 
             List<string> LayersToToggle = ["MarksmanEnemy", .. _commonVanillaLayersToRemove];
+#endif
 
             ToggleVanillaLayers(brainList, LayersToToggle, useVanillaLayers);
         }
@@ -595,6 +620,7 @@ public static class BigBrainHandler
 
         private static void AddCustomLayersToRogues()
         {
+#if SPT5
             AddCustomLayersToBrains([nameof(EBrain.ExUsec), nameof(EBrain.ExUsecFree)], true);
         }
 
@@ -608,6 +634,9 @@ public static class BigBrainHandler
             BrainManager.AddCustomLayer(typeof(SAINFlashedLayer), brainList, 85);
             BrainManager.AddCustomLayer(typeof(CombatSquadLayer), brainList, settings.SAINCombatSquadLayerPriority);
             BrainManager.AddCustomLayer(typeof(CombatSoloLayer), brainList, settings.SAINCombatSoloLayerPriority);
+#else
+            AddCustomLayersToBrains([nameof(EBrain.ExUsec)], true);
+#endif
         }
 
         private static void AddCustomLayersToBloodHounds()

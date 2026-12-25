@@ -2,8 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq.Expressions;
 using System.Reflection;
-using BepInEx.Unity.IL2CPP;
 using SAIN.Components;
+#if SPT5
+using BepInEx.Unity.IL2CPP;
+#else
+using BepInEx.Bootstrap;
+#endif
 
 namespace SAIN.SAINComponent.Classes;
 
@@ -21,7 +25,11 @@ internal static class TacticalIntegration
     }
 
     // The first bot is created after BepInEx has finished loading plugins.
+#if SPT5
     private static readonly bool _standaloneOwnsTactics = IL2CPPChainloader.Instance.Plugins.ContainsKey("com.chazut.comet");
+#else
+    private static readonly bool _standaloneOwnsTactics = Chainloader.PluginInfos.ContainsKey("com.chazut.comet");
+#endif
     private static readonly Func<bool> _isFikaServer = Bind<Func<bool>>(
         "com.fika.core",
         "Fika.Core.Main.Utils.FikaBackendUtils",
@@ -45,7 +53,11 @@ internal static class TacticalIntegration
 
     private static Func<string, string> FindOrbitExtractReason()
     {
+#if SPT5
         if (!IL2CPPChainloader.Instance.Plugins.TryGetValue("com.chazut.orbit", out var info))
+#else
+        if (!Chainloader.PluginInfos.TryGetValue("com.chazut.orbit", out var info))
+#endif
         {
             return null;
         }
@@ -243,7 +255,11 @@ internal static class TacticalIntegration
     private static T Bind<T>(string plugin, string typeName, string member, Type[] parameters)
         where T : Delegate
     {
+#if SPT5
         if (!IL2CPPChainloader.Instance.Plugins.TryGetValue(plugin, out var info))
+#else
+        if (!Chainloader.PluginInfos.TryGetValue(plugin, out var info))
+#endif
         {
             return null;
         }

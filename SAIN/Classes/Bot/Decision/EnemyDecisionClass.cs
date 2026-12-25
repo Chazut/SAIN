@@ -68,8 +68,12 @@ public partial class EnemyDecisionClass : BotBase
             weaponManager == null
             || weaponManager.Selector?.IsChanging == true
             || weaponManager.Grenades?.ThrowindNow == true
+#if SPT5
             || Bot.Player.HandsController?.TryCast<IMedsController>() != null
             || Bot.Player.HandsController?.TryCast<IGrenadeController>() != null;
+#else
+            || Bot.Player.HandsController is IMedsController or IGrenadeController;
+#endif
         ObserveOutcome(enemy, tacticsAllowed, nativeHandsBusy || !weaponManager.HaveBullets || weaponManager.Reload.Reloading);
         if (tacticsAllowed && !nativeHandsBusy && !weaponManager.HaveBullets && !weaponManager.Reload.Reloading && TryDryWithdrawal(enemy))
         {

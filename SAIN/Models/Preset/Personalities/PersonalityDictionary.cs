@@ -5,9 +5,14 @@ using SAIN.Preset.Shared.GlobalSettings;
 using SAIN.Preset.Shared.Models.Preset.Personalities;
 using SAIN.Preset.Shared.Personalities.BasePersonality;
 using SAIN.SAINComponent.Classes.Info;
+using UnityEngine;
+#if SPT5
 using SPTushonka.Common.Http;
 using SAIN.Helpers;
-using UnityEngine;
+#else
+using SPT.Common.Http;
+using SPT.Common.Utils;
+#endif
 
 namespace SAIN.Models.Preset.Personalities;
 
@@ -18,7 +23,11 @@ public sealed class PersonalityDictionary : Dictionary<EPersonality, Personality
         if (_nicknames == null)
         {
             var nicknamesJson = RequestHandler.GetJson("/sain/namepersonalities");
+#if SPT5
             _nicknames = SAINJson.Deserialize<NicknamesModel>(nicknamesJson);
+#else
+            _nicknames = Json.Deserialize<NicknamesModel>(nicknamesJson);
+#endif
         }
     }
 

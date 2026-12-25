@@ -10,8 +10,12 @@ using SAIN.Components.PlayerComponentSpace;
 using SAIN.Helpers;
 using SAIN.Preset.Shared.Enums;
 using SAIN.SAINComponent.Classes.Decision;
-using SPTushonka.Reflection.Patching;
 using UnityEngine;
+#if SPT5
+using SPTushonka.Reflection.Patching;
+#else
+using SPT.Reflection.Patching;
+#endif
 
 namespace SAIN.Patches.Generic
 {
@@ -60,18 +64,40 @@ namespace SAIN.Patches.Generic
             }
         }
 
+#if SPT5
         // SPT 5.0: SetInHands_Weapon_Stationary_Patch removed. Player.SetStationaryWeapon is inlined into
         // MovementContext.SetStationaryWeapon on 1.3.5, and its body is Proceed(weapon, .., scheduled: false), which
         // Proceed_Weapon_Patch already hooks with the same SetItemEquiped call.
 
         // SPT 5.0: the SetInHands/SetInHandsForQuickUse wrappers below are inlined on 1.3.5 (never called natively);
         // each was a one-line call to a Player.Proceed overload, so the patches target that overload instead.
+#else
+        public class SetInHands_Weapon_Stationary_Patch : ModulePatch
+        {
+            protected override MethodBase GetTargetMethod()
+            {
+                return AccessTools.Method(typeof(Player), nameof(Player.SetStationaryWeapon));
+            }
+
+            [PatchPostfix]
+            public static void Patch(Player __instance, Weapon weapon)
+            {
+                Helpers.SetItemEquiped(__instance, weapon);
+            }
+        }
+
+#endif
         public class SetInHands_Knife_Patch : ModulePatch
         {
             protected override MethodBase GetTargetMethod()
             {
+#if SPT5
                 System.Type[] Params = [typeof(KnifeComponent), typeof(Callback<IKnifeController>), typeof(bool)];
                 return AccessTools.Method(typeof(Player), nameof(Player.Proceed), Params);
+#else
+                System.Type[] Params = [typeof(KnifeComponent), typeof(Callback<IKnifeController>)];
+                return AccessTools.Method(typeof(Player), nameof(Player.SetInHands), Params);
+#endif
             }
 
             [PatchPostfix]
@@ -85,8 +111,13 @@ namespace SAIN.Patches.Generic
         {
             protected override MethodBase GetTargetMethod()
             {
+#if SPT5
                 System.Type[] Params = [typeof(ThrowWeap), typeof(Callback<IGrenadeController>), typeof(bool)];
                 return AccessTools.Method(typeof(Player), nameof(Player.Proceed), Params);
+#else
+                System.Type[] Params = [typeof(ThrowWeap), typeof(Callback<IGrenadeController>)];
+                return AccessTools.Method(typeof(Player), nameof(Player.SetInHands), Params);
+#endif
             }
 
             [PatchPrefix]
@@ -189,14 +220,25 @@ namespace SAIN.Patches.Generic
         {
             protected override MethodBase GetTargetMethod()
             {
+#if SPT5
                 System.Type[] Params = [typeof(Item), typeof(Callback<IQuickUseItem>), typeof(bool)];
                 return AccessTools.Method(typeof(Player), nameof(Player.Proceed), Params);
+#else
+                System.Type[] Params = [typeof(Item), typeof(Callback<IQuickUseItem>)];
+                return AccessTools.Method(typeof(Player), nameof(Player.SetInHandsForQuickUse), Params);
+#endif
             }
 
             [PatchPrefix]
+#if SPT5
             public static void PatchPrefix(Item item, Player __instance)
             {
                 Helpers.SetItemEquiped(__instance, item);
+#else
+            public static void PatchPrefix(Item quickUseItem, Player __instance)
+            {
+                Helpers.SetItemEquiped(__instance, quickUseItem);
+#endif
             }
         }
 
@@ -204,8 +246,13 @@ namespace SAIN.Patches.Generic
         {
             protected override MethodBase GetTargetMethod()
             {
+#if SPT5
                 System.Type[] Params = [typeof(ThrowWeap), typeof(Callback<IQuickGrenadeThrowController>), typeof(bool)];
                 return AccessTools.Method(typeof(Player), nameof(Player.Proceed), Params);
+#else
+                System.Type[] Params = [typeof(ThrowWeap), typeof(Callback<IQuickGrenadeThrowController>)];
+                return AccessTools.Method(typeof(Player), nameof(Player.SetInHandsForQuickUse), Params);
+#endif
             }
 
             [PatchPrefix]
@@ -223,7 +270,11 @@ namespace SAIN.Patches.Generic
     {
         protected override MethodBase GetTargetMethod()
         {
+#if SPT5
             return AccessTools.Method(typeof(BotOwner), nameof(BotOwner.ApplyEffects)); // SPT 5.0: 4.1 method_11 (boss painkiller/metabolism/regen effects);
+#else
+            return AccessTools.Method(typeof(BotOwner), nameof(BotOwner.method_11));
+#endif
         }
 
         [PatchPrefix]
@@ -253,9 +304,11 @@ namespace SAIN.Patches.Generic
         }
     }
 
+#if SPT5
     // SPT 5.0: HaveRequests shares its native code with FightRequestLayer.ShallUseNow (same class, same body), so this
     // also runs for ShallUseNow; returning false there for SAIN bots is what SAIN wants anyway (no vanilla fight layer).
     [SAIN.Plugin.SharedCodeSafe(1)]
+#endif
     public class StopRequestExecutePatch : ModulePatch
     {
         protected override MethodBase GetTargetMethod()
@@ -276,7 +329,11 @@ namespace SAIN.Patches.Generic
             if (
                 request.Requester != null
                 && request.Requester.IsAI
+#if SPT5
                 && SAINEnableClass.GetSAIN(__instance._owner, out var sain)
+#else
+                && SAINEnableClass.GetSAIN(__instance._owner.ProfileId, out var sain)
+#endif
                 && sain.SAINLayersActive
             )
             {
@@ -295,13 +352,18 @@ namespace SAIN.Patches.Generic
         // player.AIData.SetEnvironment; hook that and keep 4.1's scope (players whose AIData is a StubAIData).
         protected override MethodBase GetTargetMethod()
         {
+#if SPT5
             return AccessTools.Method(
                 typeof(EFT.EnvironmentEffect.EnvironmentManager),
                 nameof(EFT.EnvironmentEffect.EnvironmentManager.SetTriggerForPlayer)
             );
+#else
+            return AccessTools.Method(typeof(StubAIData), nameof(StubAIData.SetEnvironment));
+#endif
         }
 
         [PatchPostfix]
+#if SPT5
         public static void Patch(IPlayer player, IndoorTrigger trigger)
         {
             if ((player?.AIData as Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase)?.TryCast<StubAIData>() == null)
@@ -309,6 +371,11 @@ namespace SAIN.Patches.Generic
                 return;
             }
             BotManagerComponent.Instance?.PlayerEnviromentChanged(player.ProfileId, trigger);
+#else
+        public static void Patch(StubAIData __instance, IndoorTrigger trigger)
+        {
+            BotManagerComponent.Instance?.PlayerEnviromentChanged(__instance?.Player?.ProfileId, trigger);
+#endif
         }
     }
 
@@ -341,6 +408,7 @@ namespace SAIN.Patches.Generic
         [PatchPrefix]
         public static bool PatchPrefix(BotMemory __instance)
         {
+#if SPT5
             return !SAINEnableClass.GetSAIN(__instance._owner, out _);
         }
     }
@@ -348,6 +416,37 @@ namespace SAIN.Patches.Generic
     // SPT 5.0: HaveSeenEnemyPatch removed. EnemyInfo.get_HaveSeen (4.1: TimeLastSeen > 0) is inlined into every caller
     // on 1.3.5 (Il2CppInterop: "a small method the game never calls directly"), so nothing can hook it. It only made
     // vanilla code (enemy chooser, revolver reload) treat SAIN-known enemies as seen; SAIN's own layers don't read it.
+#else
+            return !SAINEnableClass.GetSAIN(__instance._owner.ProfileId, out _);
+        }
+    }
+
+    public class HaveSeenEnemyPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.PropertyGetter(typeof(EnemyInfo), nameof(EnemyInfo.HaveSeen));
+        }
+
+        [PatchPostfix]
+        public static void PatchPostfix(ref bool __result, EnemyInfo __instance)
+        {
+            if (__result == true)
+            {
+                return;
+            }
+
+            if (
+                SAINEnableClass.GetSAIN(__instance.Owner.ProfileId, out var sain)
+                //&& sain.Info.Profile.IsPMC
+                && sain.EnemyController.CheckAddEnemy(__instance.Person)?.EnemyKnown == true
+            )
+            {
+                __result = true;
+            }
+        }
+    }
+#endif
 
     public class TurnDamnLightOffPatch : ModulePatch
     {
@@ -378,7 +477,11 @@ namespace SAIN.Patches.Generic
                 && __0 is (EquipmentSlot.FirstPrimaryWeapon or EquipmentSlot.SecondPrimaryWeapon or EquipmentSlot.Holster)
                 && SAIN.Components.GameWorldComponent.Instance?.TacticalJournal.Recording == true
                 && __instance._owner != null
+#if SPT5
                 && SAINEnableClass.GetSAIN(__instance._owner, out var bot)
+#else
+                && SAINEnableClass.GetSAIN(__instance._owner.ProfileId, out var bot)
+#endif
             )
             {
                 bot.Info?.WeaponInfo?.RecordAcceptedRifleDraw(__0);
@@ -396,7 +499,11 @@ namespace SAIN.Patches.Generic
         [PatchPostfix]
         public static void PatchPostfix(EnemyInfo __instance, ref bool __result)
         {
+#if SPT5
             if (!SAINEnableClass.GetSAIN(__instance.Owner, out var botComponent))
+#else
+            if (!SAINEnableClass.GetSAIN(__instance.Owner.ProfileId, out var botComponent))
+#endif
             {
                 return;
             }
@@ -416,7 +523,11 @@ namespace SAIN.Patches.Generic
         [PatchPostfix]
         public static void PatchPostfix(EnemyInfo __instance, ref bool __result)
         {
+#if SPT5
             if (!SAINEnableClass.GetSAIN(__instance.Owner, out var botComponent))
+#else
+            if (!SAINEnableClass.GetSAIN(__instance.Owner.ProfileId, out var botComponent))
+#endif
             {
                 return;
             }
@@ -439,7 +550,11 @@ namespace SAIN.Patches.Generic
             Vector3 danger = Vector.DangerPoint(position, force, mass);
             foreach (BotOwner bot in __instance.Bots.BotOwners)
             {
+#if SPT5
                 if (!SAINEnableClass.GetSAIN(bot, out _))
+#else
+                if (!SAINEnableClass.GetSAIN(bot.ProfileId, out _))
+#endif
                 {
                     bot.BewareGrenade.AddGrenadeDanger(danger, grenade);
                 }
@@ -521,8 +636,12 @@ namespace SAIN.Patches.Generic
         [PatchPrefix]
         public static bool Patch(BotRequest request, AIDataRequestController __instance, ref bool __result)
         {
+#if SPT5
             // SPT 5.0: AIData._player is now the Player property.
             if (!SAINEnableClass.IsBotInCombat(__instance._aiData?.Player))
+#else
+            if (!SAINEnableClass.IsBotInCombat(__instance._aiData?._player))
+#endif
             {
                 return true;
             }

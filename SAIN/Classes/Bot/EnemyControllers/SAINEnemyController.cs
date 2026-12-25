@@ -140,8 +140,12 @@ public partial class SAINEnemyController : BotComponentClassBase
 
     public void UpdateEnemies(BotComponent bot, float currentTime)
     {
+#if SPT5
         // SPT 5.0: Allies is now a dictionary of player to group info.
         var Allies = bot.BotOwner?.BotsGroup?.Allies;
+#else
+        List<IPlayer> Allies = bot.BotOwner?.BotsGroup?.Allies;
+#endif
         if (Allies == null)
         {
 #if DEBUG
@@ -160,7 +164,12 @@ public partial class SAINEnemyController : BotComponentClassBase
                 _invalidIdsToRemove.Add(Enemy.EnemyProfileId);
                 continue;
             }
+#if SPT5
             if (Allies.ContainsKey(Enemy.EnemyPlayer))
+#else
+
+            if (Allies.Contains(Enemy.EnemyPlayer))
+#endif
             {
 #if DEBUG
                 if (SAINPlugin.DebugMode)

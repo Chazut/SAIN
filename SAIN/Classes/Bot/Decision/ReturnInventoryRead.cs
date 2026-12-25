@@ -25,7 +25,11 @@ internal sealed class ReturnInventoryRead : IDisposable
     {
         if (!_readMagazines)
         {
+#if SPT5
             NativeInventoryRead.Copy(inventory, null, _magazines);
+#else
+            inventory.GetReachableItemsOfTypeNonAlloc(_magazines);
+#endif
             _readMagazines = true;
         }
 
@@ -36,7 +40,11 @@ internal sealed class ReturnInventoryRead : IDisposable
     {
         if (!_readAmmo)
         {
+#if SPT5
             NativeInventoryRead.Copy(inventory, BotReload._availableEquipmentSlots, _ammo);
+#else
+            inventory.GetAcceptableItemsNonAlloc(BotReload._availableEquipmentSlots, _ammo);
+#endif
             _readAmmo = true;
         }
 

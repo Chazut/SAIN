@@ -358,11 +358,17 @@ public partial class BotComponent
             bool operating = meds?.SurgicalKit?.Using == true;
             bool dressing = meds?.FirstAid?.Using == true;
             _timeline.Activity(TacticalReplayTimeline.Stim, meds?.Stimulators?.Using == true ? "UsingStim" : null);
+#if SPT5
             var nativePart =
+#else
+            var part =
+#endif
                 operating ? meds.SurgicalKit._bodyPartToHeal
                 : dressing ? meds.FirstAid._bodyPartToHeal
                 : null;
+#if SPT5
             EBodyPart? part = nativePart != null && nativePart.HasValue ? nativePart.Value : null;
+#endif
             if (
                 part == _medicalPart
                 && (

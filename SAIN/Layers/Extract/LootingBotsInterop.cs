@@ -1,9 +1,13 @@
 ﻿using System;
 using System.Reflection;
-using BepInEx.Unity.IL2CPP;
 using EFT;
 using EFT.Interactive;
 using HarmonyLib;
+#if SPT5
+using BepInEx.Unity.IL2CPP;
+#else
+using BepInEx.Bootstrap;
+#endif
 
 namespace LootingBots;
 
@@ -30,7 +34,11 @@ internal static class LootingBotsInterop
         if (!_LootingBotsLoadedChecked)
         {
             _LootingBotsLoadedChecked = true;
+#if SPT5
             _IsLootingBotsLoaded = IL2CPPChainloader.Instance.Plugins.ContainsKey("me.skwizzy.lootingbots");
+#else
+            _IsLootingBotsLoaded = Chainloader.PluginInfos.ContainsKey("me.skwizzy.lootingbots");
+#endif
         }
 
         return _IsLootingBotsLoaded;

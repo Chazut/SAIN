@@ -1,3 +1,4 @@
+#if SPT5
 #nullable enable annotations
 using Il2CppInterop.Runtime.InteropTypes;
 
@@ -13,3 +14,4 @@ internal static class GameIdentity
     public static T? Cast<T>(object? value) where T : Il2CppObjectBase =>
         value as T ?? (value as Il2CppObjectBase)?.TryCast<T>();
 }
+#endif

@@ -26,7 +26,11 @@ public class SAINEquipmentClass : PlayerComponentBase
 
     internal void OnInventoryChanged(Item item)
     {
+#if SPT5
         if (GameIdentity.Cast<Weapon>(item) != null || GameIdentity.Cast<Mod>(item) != null || GameIdentity.Cast<Magazine>(item) != null)
+#else
+        if (item is Weapon or Mod or Magazine)
+#endif
         {
             _inventoryDirty = true;
         }
@@ -122,8 +126,13 @@ public class SAINEquipmentClass : PlayerComponentBase
             _nextSlotCheck = now + 5f;
         }
 
+#if SPT5
         var weapon = GameIdentity.Cast<Weapon>(Player.HandsController?.Item);
         if (!GameIdentity.Same(weapon, CurrentWeaponInfo?.Weapon))
+#else
+        var weapon = Player.HandsController?.Item as Weapon;
+        if (weapon != CurrentWeaponInfo?.Weapon)
+#endif
         {
             OnWeaponEquiped(weapon, CurrentWeaponInfo?.Weapon);
         }
@@ -141,7 +150,11 @@ public class SAINEquipmentClass : PlayerComponentBase
         foreach (EquipmentSlot slot in _weaponSlots)
         {
             Item item = EquipmentClass.GetSlot(slot)?.ContainedItem;
+#if SPT5
             if (WeaponInfos.TryGetValue(slot, out var previous) && !GameIdentity.Same(previous.Weapon, item))
+#else
+            if (WeaponInfos.TryGetValue(slot, out var previous) && previous.Weapon != item)
+#endif
             {
                 if (ReferenceEquals(previous, CurrentWeaponInfo))
                 {
@@ -152,13 +165,21 @@ public class SAINEquipmentClass : PlayerComponentBase
                 WeaponInfos.Remove(slot);
             }
 
+#if SPT5
             if (GameIdentity.Cast<Weapon>(item) is Weapon weapon)
+#else
+            if (item is Weapon weapon)
+#endif
             {
                 if (!WeaponInfos.ContainsKey(slot))
                 {
                     var info = new WeaponInfo(weapon);
                     WeaponInfos.Add(slot, info);
+#if SPT5
                     if (!_inventoryDirty && !GameIdentity.Same(weapon, Player.HandsController?.Item))
+#else
+                    if (!_inventoryDirty && weapon != Player.HandsController?.Item)
+#endif
                     {
                         info.WeaponModified(Player);
                     }
@@ -187,7 +208,11 @@ public class SAINEquipmentClass : PlayerComponentBase
     {
         foreach (WeaponInfo Info in WeaponInfos.Values)
         {
+#if SPT5
             if (GameIdentity.Same(weapon, Info.Weapon))
+#else
+            if (weapon == Info.Weapon)
+#endif
             {
                 SetCurrentWeaponInfo(Info);
                 return;

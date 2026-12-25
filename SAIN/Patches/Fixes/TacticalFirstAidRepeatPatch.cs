@@ -3,7 +3,11 @@ using EFT;
 using EFT.InventoryLogic;
 using HarmonyLib;
 using SAIN.SAINComponent.Classes;
+#if SPT5
 using SPTushonka.Reflection.Patching;
+#else
+using SPT.Reflection.Patching;
+#endif
 
 namespace SAIN.Patches;
 
@@ -27,10 +31,17 @@ public sealed class TacticalFirstAidRepeatPatch : ModulePatch
         if (
             player == null
             || !player.IsAI
+#if SPT5
             || !GameIdentity.Same(player.HandsController, controller)
             || GameIdentity.Cast<Meds>(controller.Item) is not { } med
             || GameIdentity.Cast<Stimulator>(med) != null
             || !SAINEnableClass.GetSAIN(player, out var bot)
+#else
+            || player.HandsController != controller
+            || controller.Item is not Meds med
+            || med is Stimulator
+            || !SAINEnableClass.GetSAIN(player.ProfileId, out var bot)
+#endif
             || !TacticalFirstAid.Scoped(bot)
             || bot.BotOwner.Medecine.FirstAid.Using != true
         )

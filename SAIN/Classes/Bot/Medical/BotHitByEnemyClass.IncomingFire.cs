@@ -134,7 +134,11 @@ public partial class BotHitByEnemyClass
         }
 
         var other = shooter.AIData?.BotOwner;
+#if SPT5
         return other == null || (!GameIdentity.Same(group, other.BotsGroup) && !group.Contains(other));
+#else
+        return other == null || (!ReferenceEquals(group, other.BotsGroup) && !group.Contains(other));
+#endif
     }
 
     internal bool TrySelectIncomingFireCover(Enemy enemy, ESquadDecision squadDecision)
@@ -217,7 +221,11 @@ public partial class BotHitByEnemyClass
             || weapon.Selector.IsChanging
             || weapon.Grenades.ThrowindNow
             || hands == null
+#if SPT5
             || hands?.TryCast<IMedsController>() != null
+#else
+            || hands is IMedsController
+#endif
             || hands.IsInInteractionStrictCheck()
             || BotOwner.Medecine?.Using == true
             || BotOwner.DoorOpener.Interacting

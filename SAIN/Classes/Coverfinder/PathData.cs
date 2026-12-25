@@ -31,6 +31,7 @@ public class PathData
         NavMesh.CalculatePath(origin, destination, NavMesh.AllAreas, Path);
         if (Path.status == NavMeshPathStatus.PathComplete)
         {
+#if SPT5
             // IL2CPP copies managed arrays passed to GetCornersNonAlloc. Read the actual native corners once.
             var route = Path.corners;
             count = route.Length;
@@ -38,6 +39,23 @@ public class PathData
             for (int i = 0; i < count; i++)
             {
                 corners[i] = route[i];
+#else
+            if (scratch != null)
+            {
+                count = Path.GetCornersNonAlloc(scratch);
+            }
+
+            if (scratch == null || count < 2 || count >= scratch.Length)
+            {
+                // Unity may have truncated a long route. Keep every corner,
+                // including the last segment close to the threat.
+                corners = Path.corners;
+                count = corners.Length;
+            }
+            else
+            {
+                corners = scratch;
+#endif
             }
 
             float length = 0f;

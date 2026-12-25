@@ -473,7 +473,11 @@ public partial class DoorTacticClass
                 // hands (the sound has played by then), hard cap as a fallback.
                 bool medsOut =
                     Player.HandsController is IMedsController
+#if SPT5
                     && GameIdentity.Same(Player.HandsController.Item, _medicalUse?.Item)
+#else
+                    && ReferenceEquals(Player.HandsController.Item, _medicalUse?.Item)
+#endif
                     && stepTime > 0.1f;
                 if (medsOut || stepTime > (_medicalUse?.Stim == true ? FAKE_STIM_SHOW_TIME : FAKE_HEAL_SHOW_TIME))
                 {
@@ -1099,7 +1103,11 @@ public partial class DoorTacticClass
     /// </summary>
     private static bool RunByLaneClear(Session s, Vector3 from, Vector3 to, out string why)
     {
+#if SPT5
         if (SAIN.Helpers.NavMeshCompat.Raycast(from, to, out _, -1))
+#else
+        if (NavMesh.Raycast(from, to, out _, -1))
+#endif
         {
             why = "laneBlocked";
             return false;
@@ -1351,7 +1359,11 @@ public partial class DoorTacticClass
                     continue;
                 }
 
+#if SPT5
                 if (SAIN.Helpers.NavMeshCompat.Raycast(from, candidate, out _, -1))
+#else
+                if (NavMesh.Raycast(from, candidate, out _, -1))
+#endif
                 {
                     continue;
                 }
@@ -1548,7 +1560,11 @@ public partial class DoorTacticClass
         _putAwayIssuedTime = -100f;
         _nextHolsterAttempt = 0f;
         _lastFakeNadeTime = Time.time;
+#if SPT5
         Callback<IGrenadeController> callback = (System.Action<Result<IGrenadeController>>)(result =>
+#else
+        Callback<IGrenadeController> callback = result =>
+#endif
         {
             if (!ReferenceEquals(animation, _fakeItemAnimation) || !Alive())
             {
@@ -1558,7 +1574,11 @@ public partial class DoorTacticClass
             bool ownsHands = animation.CompleteCallback(
                 _fakeItemAnimation,
                 Player.HandsController?.Item,
+#if SPT5
                 result.Value != null && GameIdentity.Same(result.Value, Player.HandsController)
+#else
+                result.Value != null && ReferenceEquals(result.Value, Player.HandsController)
+#endif
             );
             Record(ownsHands ? "fakeNade.drawn" : "fakeNade.drawFailed", doorId: sourceDoor);
             if (ownsHands && BotOwner.WeaponManager?.Grenades.ThrowindNow == false)
@@ -1580,7 +1600,11 @@ public partial class DoorTacticClass
 
                 Record(ok ? "fakeNade.putAwayOnLand" : "fakeNade.putAwayOnLandRefused", doorId: sourceDoor);
             }
+#if SPT5
         });
+#else
+        };
+#endif
         Player.SetInHands(nade, callback);
         ObserveHandsWindow(FAKE_NADE_SHOW_TIME + EMERGENCY_WINDOW_AFTER_FAKE);
         return true;
@@ -1665,7 +1689,11 @@ public partial class DoorTacticClass
     {
         get
         {
+#if SPT5
             return GameIdentity.Cast<Weapon>(Player.HandsController?.Item) is Weapon
+#else
+            return Player.HandsController?.Item is Weapon
+#endif
                 && Player.HandsController is not (IGrenadeController or IMedsController)
                 && BotOwner.WeaponManager?.HaveBullets == true;
         }

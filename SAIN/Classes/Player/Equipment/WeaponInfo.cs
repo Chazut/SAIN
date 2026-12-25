@@ -93,7 +93,11 @@ public class WeaponInfo
     internal void RefreshIfContentsChanged(Player player)
     {
         int index = 0;
+#if SPT5
         if (GameIdentity.Same(_observedAmmo, Weapon.CurrentAmmoTemplate))
+#else
+        if (ReferenceEquals(_observedAmmo, Weapon.CurrentAmmoTemplate))
+#endif
         {
             bool same = true;
             foreach (var mod in Weapon.Mods)
@@ -167,7 +171,11 @@ public class WeaponInfo
         {
             foreach (Mod mod in mods)
             {
+#if SPT5
                 var modType = CheckItemType(mod.GetIl2CppType());
+#else
+                var modType = CheckItemType(mod.GetType());
+#endif
                 switch (modType)
                 {
                     case EModType.RedDot:
@@ -209,7 +217,11 @@ public class WeaponInfo
         return SAINPlugin.LoadedPreset.GlobalSettings.Hearing.SuppressorModifier;
     }
 
+#if SPT5
     private static EModType CheckItemType(Il2CppSystem.Type type)
+#else
+    private static EModType CheckItemType(Type type)
+#endif
     {
         if (CheckTemplateType(type, _flashHiderTypeId))
         {
@@ -240,15 +252,26 @@ public class WeaponInfo
         return EModType.None;
     }
 
+#if SPT5
     private static bool CheckTemplateType(Il2CppSystem.Type modType, string id)
     {
         // SPT 5.0: compare IL2CPP types (the game's tables hold Il2CppSystem.Type; GetType() on an interop object
         // gives the managed wrapper type, which would never match).
         if (JsonTypes.TypeTable.TryGetValue(id, out Il2CppSystem.Type result) && result.Equals(modType))
+#else
+    private static bool CheckTemplateType(Type modType, string id)
+    {
+        if (JsonTypes.TypeTable.TryGetValue(id, out Type result) && result == modType)
+#endif
         {
             return true;
         }
+#if SPT5
         if (JsonTypes.TemplateTypeTable.TryGetValue(id, out result) && result.Equals(modType))
+#else
+
+        if (JsonTypes.TemplateTypeTable.TryGetValue(id, out result) && result == modType)
+#endif
         {
             return true;
         }

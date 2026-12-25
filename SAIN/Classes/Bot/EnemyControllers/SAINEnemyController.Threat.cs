@@ -23,7 +23,11 @@ public partial class SAINEnemyController
 
     private void OnThreatVisibility(bool visible, Enemy enemy)
     {
+#if SPT5
         if (!visible || enemy == null || GameIdentity.Same(enemy, GoalEnemy))
+#else
+        if (!visible || enemy == null || ReferenceEquals(enemy, GoalEnemy))
+#endif
         {
             return;
         }
@@ -50,7 +54,11 @@ public partial class SAINEnemyController
             || enemy.EnemyProfileId == Bot.ProfileId
             || Bot.Squad?.Members?.ContainsKey(enemy.EnemyProfileId) == true
             || !Enemies.TryGetValue(enemy.EnemyProfileId, out var registered)
+#if SPT5
             || !GameIdentity.Same(registered, enemy)
+#else
+            || !ReferenceEquals(registered, enemy)
+#endif
         )
         {
             return false;
@@ -58,7 +66,11 @@ public partial class SAINEnemyController
 
         var group = BotOwner.BotsGroup;
         var other = enemy.EnemyPlayer.AIData?.BotOwner;
+#if SPT5
         return (group == null || other == null || !GameIdentity.Same(group, other.BotsGroup) && !group.Contains(other))
+#else
+        return (group == null || other == null || !ReferenceEquals(group, other.BotsGroup) && !group.Contains(other))
+#endif
             && TacticalIntegration.IsAwakeTarget(enemy.EnemyProfileId);
     }
 
@@ -87,7 +99,11 @@ public partial class SAINEnemyController
         if (
             _lastThreatFrame == frame
             || (_chosenThreat == null || valid)
+#if SPT5
                 && GameIdentity.Same(_reviewedGoal, GoalEnemy)
+#else
+                && ReferenceEquals(_reviewedGoal, GoalEnemy)
+#endif
                 && KnownEnemies.Count == _reviewedCount
                 && now < _nextThreatCheck
                 && Bot.Medical.TimeLastShot <= _lastIncomingHit
@@ -125,7 +141,11 @@ public partial class SAINEnemyController
                 continue;
             }
 
+#if SPT5
             if (GameIdentity.Same(enemy, GoalEnemy))
+#else
+            if (ReferenceEquals(enemy, GoalEnemy))
+#endif
             {
                 current = _threatContacts.Count;
             }

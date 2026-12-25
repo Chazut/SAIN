@@ -2,11 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using SAIN.Editor;
-using SAIN.Helpers;
 using SAIN.Preset;
 using SAIN.Preset.Server;
 using SAIN.Preset.Shared.Enums;
 using SAIN.Preset.Shared.Preset;
+#if SPT5
+using SAIN.Helpers;
+#endif
 
 namespace SAIN.Plugin;
 
@@ -302,7 +304,11 @@ internal class PresetHandler
         }
         catch (Exception ex)
         {
+#if SPT5
             // SPT 5.0: the editor's sound helper is not part of the port (no in-game editor).
+#else
+            Sounds.PlaySound(EFT.UI.EUISoundType.ErrorMessage);
+#endif
             Logger.LogError(ex);
             loadDefault();
         }
@@ -324,7 +330,11 @@ internal class PresetHandler
 
         try
         {
+#if SPT5
             string json = SAINJson.Serialize(EditorDefaults);
+#else
+            string json = SPT.Common.Utils.Json.Serialize(EditorDefaults);
+#endif
 
             if (json != _lastSavedEditorDefaults)
             {
@@ -351,7 +361,11 @@ internal class PresetHandler
 
             if (!string.IsNullOrEmpty(json))
             {
+#if SPT5
                 EditorDefaults = SAINJson.Deserialize<PresetEditorDefaults>(json);
+#else
+                EditorDefaults = SPT.Common.Utils.Json.Deserialize<PresetEditorDefaults>(json);
+#endif
             }
         }
         catch (Exception ex)
@@ -363,7 +377,11 @@ internal class PresetHandler
 
         try
         {
+#if SPT5
             _lastSavedEditorDefaults = SAINJson.Serialize(EditorDefaults);
+#else
+            _lastSavedEditorDefaults = SPT.Common.Utils.Json.Serialize(EditorDefaults);
+#endif
         }
         catch
         {

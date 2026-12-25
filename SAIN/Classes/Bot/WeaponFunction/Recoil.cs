@@ -73,7 +73,11 @@ public class Recoil(BotComponent sain) : BotBase(sain)
             && _shotWeapon != null
             && TacticalRoleScope.Supports(Bot)
             && TacticalIntegration.Allows(Bot)
+#if SPT5
             && GameIdentity.Same((Player.HandsController?.TryCast<EFT.Player.FirearmController>())?.Item, _shotWeapon)
+#else
+            && ReferenceEquals((Player.HandsController as EFT.Player.FirearmController)?.Item, _shotWeapon)
+#endif
         )
         {
             multiplier = RecoilDecay.RecoveryMultiplier(

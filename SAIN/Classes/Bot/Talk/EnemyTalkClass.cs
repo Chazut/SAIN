@@ -1,5 +1,3 @@
-using SAIN.Helpers;
-using SAIN.Extensions;
 using System.Collections;
 using Comfort.Common;
 using EFT;
@@ -14,6 +12,10 @@ using SAIN.Preset.Shared.Models.Preset.Personalities;
 using SAIN.Preset.Shared.Personalities.BasePersonality.Categories;
 using SAIN.SAINComponent.Classes.EnemyClasses;
 using UnityEngine;
+#if SPT5
+using SAIN.Helpers;
+using SAIN.Extensions;
+#endif
 
 namespace SAIN.SAINComponent.Classes.Talk;
 
@@ -253,7 +255,11 @@ public class EnemyTalk : BotBase
 
     private void tryFakeDeathGrenade(
         Vector3 grenadeExplosionPosition,
+#if SPT5
         int playerRaidId, // SPT 5.0: the event now passes the thrower's raid id, not the profile id
+#else
+        string playerProfileID,
+#endif
         bool isSmoke,
         float smokeRadius,
         float smokeLifeTime,
@@ -265,7 +271,9 @@ public class EnemyTalk : BotBase
             return;
         }
 
+#if SPT5
         string playerProfileID = Singleton<GameWorld>.Instance?.GetEverExistedPlayerByID(playerRaidId)?.ProfileId;
+#endif
         if (
             CanFakeDeath
             && EFTMath.RandomBool(FakeDeathChance)
@@ -680,15 +688,22 @@ public class EnemyTalk : BotBase
 
             return SAINPlugin.LoadedPreset.GlobalSettings.Talk.TalkativeBosses;
         }
+#if SPT5
         if (role == WildSpawnType.pmcBot || role.IsRogue())
+#else
+
+        if ((role == WildSpawnType.pmcBot || role == WildSpawnType.exUsec))
+#endif
         {
             return SAINPlugin.LoadedPreset.GlobalSettings.Talk.TalkativeRaidersRogues;
         }
+#if SPT5
         // SPT 5.0 (game 1.3.5): Black Division operators and raiders.
         if (EnumValues.WildSpawn.IsBlackDivision(role))
         {
             return SAINPlugin.LoadedPreset.GlobalSettings.Talk.TalkativeBlackDivision;
         }
+#endif
         return false;
     }
 

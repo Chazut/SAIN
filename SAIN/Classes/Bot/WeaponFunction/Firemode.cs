@@ -20,7 +20,11 @@ public class Firemode
             _nextSwapTime = Time.time + _swapFreq;
             Player player = bot.Player;
             if (
+#if SPT5
                 player.HandsController?.TryCast<Player.FirearmController>() is { } firearmController
+#else
+                player.HandsController is Player.FirearmController firearmController
+#endif
                 && (firearmController.IsInReloadOperation() || firearmController.IsInInteraction())
             )
             {
@@ -41,7 +45,11 @@ public class Firemode
                     return;
                 }
 
+#if SPT5
                 TryCheckWeapon(bot, player, bot.GoalEnemy);
+#else
+                TryCheckWeapon(player, bot.GoalEnemy);
+#endif
             }
         }
     }
@@ -116,30 +124,44 @@ public class Firemode
         return weaponInfo?.CurrentWeapon != null && weaponInfo.HasFireMode(fireMode) && !weaponInfo.IsFireModeSet(fireMode);
     }
 
+#if SPT5
     private void TryCheckWeapon(BotComponent bot, Player player, Enemy currentEnemy)
+#else
+    private void TryCheckWeapon(Player player, Enemy currentEnemy)
+#endif
     {
         if (currentEnemy == null)
         {
+#if SPT5
             bool due = NextCheckTimer < Time.time && (CheckMagTimer < Time.time || CheckChamberTimer < Time.time);
             // SPT 5.0: a check started in patrol stance never completes (see SAINMoverClass.ReadyForWeaponCheck).
             if (!due || !bot.Mover.ReadyForWeaponCheck())
             {
                 return;
             }
+#endif
             if (CheckMagTimer < Time.time && NextCheckTimer < Time.time)
             {
                 NextCheckTimer = Time.time + 30f;
                 CheckMagTimer = Time.time + 360f * Random.Range(0.5f, 1.5f);
+#if SPT5
                 // SPT 5.0: start the real hands operation, as vanilla BotMagazineChecker does. A bare animator trigger
                 // plays the animation with no UtilityOperation, and the next vanilla check on that weapon then waits for an
                 // animation event that never comes ("UtilityOperationEvent not found", 2.5 s of busy hands) [game].
                 (player.HandsController?.TryCast<Player.FirearmController>())?.CheckAmmo();
+#else
+                player.HandsController.FirearmsAnimator.CheckAmmo();
+#endif
             }
             else if (CheckChamberTimer < Time.time && NextCheckTimer < Time.time)
             {
                 NextCheckTimer = Time.time + 30f;
                 CheckChamberTimer = Time.time + 360f * Random.Range(0.5f, 1.5f);
+#if SPT5
                 (player.HandsController?.TryCast<Player.FirearmController>())?.CheckChamber();
+#else
+                player.HandsController.FirearmsAnimator.CheckChamber();
+#endif
             }
         }
     }

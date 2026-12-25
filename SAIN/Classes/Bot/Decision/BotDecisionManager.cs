@@ -59,7 +59,9 @@ public class BotDecisionManager(SAINDecisionClass decisionClass) : BotSubClass<S
         {
             _nextGetDecisionTime = Time.time + DECISION_FREQUENCY;
             getDecision();
+#if SPT5
             SAIN.Plugin.DecisionStats.Tick(Bot);
+#endif
         }
     }
 
@@ -262,7 +264,11 @@ public class BotDecisionManager(SAINDecisionClass decisionClass) : BotSubClass<S
         bool hasSquadDecision = BaseClass.SquadDecisions.GetDecision(out ESquadDecision squadDecision, enemy);
         if (Bot.Medical.HitByEnemy.TrySelectIncomingFireCover(enemy, hasSquadDecision ? squadDecision : ESquadDecision.None))
         {
+#if SPT5
             ApplyDecisions(ECombatDecision.SeekCover, ESquadDecision.None, ESelfActionType.None, enemy, true);
+#else
+            SetDecisions(ECombatDecision.SeekCover, ESquadDecision.None, ESelfActionType.None, enemy, true);
+#endif
             Bot.Medical.HitByEnemy.RecordIncomingFireDecision(CurrentCombatDecision, enemy);
             return;
         }
@@ -282,6 +288,7 @@ public class BotDecisionManager(SAINDecisionClass decisionClass) : BotSubClass<S
         SetDecisions(ECombatDecision.None, ESquadDecision.None, ESelfActionType.None, enemy);
     }
 
+#if SPT5
     /// <summary>
     /// SPT 5.0 port addition (decision hold). Upstream re-decides every 0.1 s, and the movement decisions flip on small
     /// changes: bots went SeekCover, Search, Retreat, SeekCover... every second and spun on the spot (seen on Customs,
@@ -341,6 +348,9 @@ public class BotDecisionManager(SAINDecisionClass decisionClass) : BotSubClass<S
     }
 
     private void ApplyDecisions(ECombatDecision solo, ESquadDecision squad, ESelfActionType self, Enemy enemy, bool urgent)
+#else
+    private void SetDecisions(ECombatDecision solo, ESquadDecision squad, ESelfActionType self, Enemy enemy, bool urgent = false)
+#endif
     {
 #if DEBUG
         if (SAINPlugin.DebugMode)
@@ -415,12 +425,14 @@ public class BotDecisionManager(SAINDecisionClass decisionClass) : BotSubClass<S
             _candidateSolo = solo;
             _candidateSquad = squad;
             _candidateSince = time;
+#if SPT5
         }
 
         if (squad == ESquadDecision.None && ShallHoldDecision(enemy))
         {
             SAIN.Plugin.DecisionStats.Held();
             return false;
+#endif
         }
 
         float held = time - _candidateSince;
@@ -495,7 +507,11 @@ public class BotDecisionManager(SAINDecisionClass decisionClass) : BotSubClass<S
                 return CurrentCombatDecision is not (ECombatDecision.StandAndShoot or ECombatDecision.ShootDistantEnemy);
 
             case ECombatDecision.Retreat:
+#if SPT5
                 return GunDryOrReloading() || BotOwner.Memory.IsUnderFire;
+#else
+                return BotOwner.WeaponManager?.HaveBullets != true || BotOwner.Memory.IsUnderFire;
+#endif
 
             case ECombatDecision.SeekCover:
             case ECombatDecision.RunAway:
@@ -552,7 +568,9 @@ public class BotDecisionManager(SAINDecisionClass decisionClass) : BotSubClass<S
 
         if (newSoloDecision != CurrentCombatDecision)
         {
+#if SPT5
             SAIN.Plugin.DecisionStats.SoloChange(Bot, CurrentCombatDecision, newSoloDecision);
+#endif
             PreviousCombatDecision = CurrentCombatDecision;
             CurrentCombatDecision = newSoloDecision;
             newDecision = true;

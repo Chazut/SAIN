@@ -4,9 +4,13 @@ using EFT.InventoryLogic;
 using HarmonyLib;
 using SAIN.Components;
 using SAIN.SAINComponent.Classes.WeaponFunction;
-using SPTushonka.Reflection.Patching;
 using UnityEngine;
 using static SAIN.Helpers.Shoot;
+#if SPT5
+using SPTushonka.Reflection.Patching;
+#else
+using SPT.Reflection.Patching;
+#endif
 
 namespace SAIN.Patches.Shoot.RateOfFire;
 
@@ -21,7 +25,11 @@ public class BotShootPatch : ModulePatch
     public static bool PatchPrefix(ShootData __instance, ref bool __result)
     {
         BotOwner botOwner = __instance._owner;
+#if SPT5
         if (!SAINEnableClass.GetSAIN(botOwner, out BotComponent bot))
+#else
+        if (!SAINEnableClass.GetSAIN(botOwner.ProfileId, out BotComponent bot))
+#endif
         {
             return true;
         }
@@ -62,7 +70,11 @@ public class BotShootPatch : ModulePatch
             __instance.timeFingerDown = Time.time;
             __instance.LastTriggerPressd = Time.time;
             __instance.ShootController.IsInLauncherMode();
+#if SPT5
             if (!SingleShotRecovery.Check(bot, GameIdentity.Cast<Player.FirearmController>(bot.Player.HandsController), true))
+#else
+            if (!SingleShotRecovery.Check(bot, bot.Player.HandsController as Player.FirearmController, true))
+#endif
             {
                 __instance.ShootController.SetTriggerPressed(true);
             }

@@ -254,7 +254,11 @@ internal class ExtractAction(BotOwner bot) : BotAction(bot, "Extract"), IBotActi
             // For robustness, set HealthController.IsAlive to false.
             // For some reason, not all EnemyInfo for this bot is removed from other bots. Causing problems for HaveSeenEnemyPatch,
             // and maybe other places too.
+#if SPT5
             if (BotOwner.GetPlayer.HealthController?.TryCast<ActiveHealthController>() is { } healthController)
+#else
+            if (BotOwner.GetPlayer.HealthController is ActiveHealthController healthController)
+#endif
             {
                 healthController.IsAlive = false;
             }

@@ -79,10 +79,18 @@ public partial class GrenadeThrowDecider
         var place = known.LastKnownPlace;
         var grenades = BotOwner.WeaponManager.Grenades;
         if (
+#if SPT5
             !GameIdentity.Same(enemy, Bot.GoalEnemy)
+#else
+            !ReferenceEquals(enemy, Bot.GoalEnemy)
+#endif
             || place == null
             || grenades.grenade == null
+#if SPT5
             || !(GameIdentity.Same(place, known.LastSeenPlace) || GameIdentity.Same(place, known.LastHeardPlace))
+#else
+            || !(ReferenceEquals(place, known.LastSeenPlace) || ReferenceEquals(place, known.LastHeardPlace))
+#endif
             || enemy.TimeSinceLastKnownUpdated is < 0 or > 20
             || BotOwner.Memory.IsUnderFire
             || enemy.Path.PathLength < 10
@@ -96,7 +104,11 @@ public partial class GrenadeThrowDecider
 
         foreach (var other in Bot.EnemyController.VisibleEnemies)
         {
+#if SPT5
             if (!GameIdentity.Same(enemy, other))
+#else
+            if (!ReferenceEquals(enemy, other))
+#endif
             {
                 return RejectTacticalThrow(enemy, "other-visible-contact");
             }
@@ -105,8 +117,13 @@ public partial class GrenadeThrowDecider
         if (
             _throwEnemy != null
             && (
+#if SPT5
                 !GameIdentity.Same(enemy, _throwEnemy)
                 || !GameIdentity.Same(_throwItem, grenades.grenade)
+#else
+                !ReferenceEquals(enemy, _throwEnemy)
+                || !ReferenceEquals(_throwItem, grenades.grenade)
+#endif
                 || Time.time < _startedPreparing
                 || Time.time - _startedPreparing > 2f
             )
@@ -148,7 +165,11 @@ public partial class GrenadeThrowDecider
             if (
                 !CheckFriendlyDistances(aim.Point)
                 || !float.IsFinite(aim.Point.sqrMagnitude)
+#if SPT5
                 || !GameIdentity.Same(aim.Door, null) && (aim.Door == null || aim.Door.DoorState != EDoorState.Open)
+#else
+                || !ReferenceEquals(aim.Door, null) && (aim.Door == null || aim.Door.DoorState != EDoorState.Open)
+#endif
             )
             {
                 if (_prepared != null)
@@ -164,7 +185,11 @@ public partial class GrenadeThrowDecider
             if (_prepared != null)
             {
                 // Keep the accepted aim and angle, then ask EFT again from the current hand position.
+#if SPT5
                 if (!GameIdentity.Same(_prepared, grenades.AIGreanageThrowData))
+#else
+                if (!ReferenceEquals(_prepared, grenades.AIGreanageThrowData))
+#endif
                 {
                     return RejectTacticalThrow(enemy, "preparation-replaced");
                 }
@@ -188,7 +213,11 @@ public partial class GrenadeThrowDecider
 
                 // SetThrowData also notifies the squad. Only publish a changed ballistic solution.
                 if (
+#if SPT5
                     (fresh.ThrowPositions.ThrowFromPosition - _prepared.ThrowPositions.ThrowFromPosition).sqrMagnitude > .000001f
+#else
+                    (fresh.Position - _prepared.Position).sqrMagnitude > .000001f
+#endif
                     || (fresh.Direction - _prepared.Direction).sqrMagnitude > .000001f
                     || Mathf.Abs(fresh.Force - _prepared.Force) > .0001f
                 )
@@ -274,7 +303,11 @@ public partial class GrenadeThrowDecider
             return;
         }
 
+#if SPT5
         if (!GameIdentity.Same(_throwEnemy, Bot.GoalEnemy) || !TacticalRoleScope.Supports(Bot) || !TacticalIntegration.Allows(Bot))
+#else
+        if (!ReferenceEquals(_throwEnemy, Bot.GoalEnemy) || !TacticalRoleScope.Supports(Bot) || !TacticalIntegration.Allows(Bot))
+#endif
         {
             ResetTacticalThrow();
             return;
@@ -301,7 +334,11 @@ public partial class GrenadeThrowDecider
     {
         return data != null
             && data.CanThrow
+#if SPT5
             && float.IsFinite(data.ThrowPositions.ThrowFromPosition.sqrMagnitude)
+#else
+            && float.IsFinite(data.Position.sqrMagnitude)
+#endif
             && float.IsFinite(data.Target.sqrMagnitude)
             && float.IsFinite(data.Force)
             && data.Force > 0

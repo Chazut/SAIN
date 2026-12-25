@@ -1,12 +1,16 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Reflection;
-using BepInEx.Unity.IL2CPP;
 using EFT;
 using EFT.Interactive;
 using HarmonyLib;
 using UnityEngine;
 using UnityEngine.AI;
+#if SPT5
+using BepInEx.Unity.IL2CPP;
+#else
+using BepInEx.Bootstrap;
+#endif
 
 namespace SAIN.Interop;
 
@@ -40,7 +44,11 @@ internal static class SAINInterop
         if (!_SAINLoadedChecked)
         {
             _SAINLoadedChecked = true;
+#if SPT5
             _IsSAINLoaded = IL2CPPChainloader.Instance.Plugins.ContainsKey("me.sol.sain");
+#else
+            _IsSAINLoaded = Chainloader.PluginInfos.ContainsKey("me.sol.sain");
+#endif
         }
 
         return _IsSAINLoaded;

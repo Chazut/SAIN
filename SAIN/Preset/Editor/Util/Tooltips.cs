@@ -1,3 +1,4 @@
+#if SPT5
 using UnityEngine;
 
 namespace SAIN.Editor;
@@ -44,3 +45,4 @@ internal static class Tooltips
         Check(GUILayoutUtility.GetLastRect(), content);
     }
 }
+#endif

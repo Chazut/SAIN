@@ -59,8 +59,13 @@ internal sealed class WeaponDeviceController
             || settings?.Enabled != true
             || !TacticalRoleScope.Supports(bot)
             || !TacticalIntegration.Allows(bot)
+#if SPT5
             || !GameIdentity.Same(bot.Player.HandsController, hand)
             || hand.Item?.TryCast<Weapon>() is not { } held
+#else
+            || !ReferenceEquals(bot.Player.HandsController, hand)
+            || hand.Item is not Weapon held
+#endif
             || !HandsReady(bot, hand)
         )
         {
@@ -117,9 +122,15 @@ internal sealed class WeaponDeviceController
 
         var owner = bot.BotOwner;
         if (
+#if SPT5
             bot.Player.HandsController?.TryCast<Player.FirearmController>() is not { } hand
             || hand.Item?.TryCast<Weapon>() is not { } held
             || !GameIdentity.Same(held, owner.WeaponManager?.CurrentWeapon)
+#else
+            bot.Player.HandsController is not Player.FirearmController hand
+            || hand.Item is not Weapon held
+            || !ReferenceEquals(held, owner.WeaponManager?.CurrentWeapon)
+#endif
         )
         {
             if (_weapon != null)
@@ -131,7 +142,11 @@ internal sealed class WeaponDeviceController
         }
 
         float now = Time.time;
+#if SPT5
         if (!GameIdentity.Same(_weapon, held) || now < _lastTick)
+#else
+        if (!ReferenceEquals(_weapon, held) || now < _lastTick)
+#endif
         {
             Release();
             _weapon = held;
@@ -368,7 +383,11 @@ internal sealed class WeaponDeviceController
 
             foreach (var e in _current)
             {
+#if SPT5
                 if (GameIdentity.Same(e.Light, light))
+#else
+                if (ReferenceEquals(e.Light, light))
+#endif
                 {
                     existing = e;
                     break;

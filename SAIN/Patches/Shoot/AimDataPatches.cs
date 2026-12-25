@@ -10,17 +10,23 @@ using SAIN.Preset.Shared.BotSettings.SAINSettings.Categories;
 using SAIN.Preset.Shared.GlobalSettings;
 using SAIN.SAINComponent.Classes.EnemyClasses;
 using SAIN.SAINComponent.SubComponents.CoverFinder;
-using SPTushonka.Reflection.Patching;
 using UnityEngine;
+#if SPT5
+using SPTushonka.Reflection.Patching;
+#else
+using SPT.Reflection.Patching;
+#endif
 
 namespace SAIN.Patches.Shoot.Aim;
 
 /// <summary>
 /// This method is usually called by NodeUpdate, we want to remove a few function calls from the original method.
 /// </summary>
+#if SPT5
 // SPT 5.0: BotAimingData.LookTo shares its native code with UnderbarrelLauncherBotAiming.LookTo (same field layout,
 // unrelated class), so the prefix checks the native class first and lets the launcher call run untouched.
 [SAIN.Plugin.SharedCodeSafe(1)]
+#endif
 internal class BotAimSteerPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
@@ -31,7 +37,11 @@ internal class BotAimSteerPatch : ModulePatch
     [PatchPrefix]
     public static bool Patch(BotAimingData __instance, Vector3 dir)
     {
+#if SPT5
         if (!SAIN.Plugin.NativeClass.Is<BotAimingData>(__instance) || !SAINEnableClass.IsBotInCombat(__instance._owner))
+#else
+        if (!SAINEnableClass.IsBotInCombat(__instance._owner))
+#endif
         {
             return true;
         }
@@ -132,7 +142,12 @@ internal class HitAffectApplyPatch : ModulePatch
         {
             return true;
         }
+#if SPT5
         if (SAINEnableClass.GetSAIN(__instance._owner, out var bot))
+#else
+
+        if (SAINEnableClass.GetSAIN(__instance._owner.ProfileId, out var bot))
+#endif
         {
             __result = bot.Medical.HitReaction.AimHitEffect.ApplyEffect(dir);
             return false;
@@ -156,7 +171,12 @@ internal class DoHitAffectPatch : ModulePatch
         {
             return true;
         }
+#if SPT5
         if (SAINEnableClass.GetSAIN(__instance._owner, out _))
+#else
+
+        if (SAINEnableClass.GetSAIN(__instance._owner.ProfileId, out _))
+#endif
         {
             return false;
         }
@@ -172,6 +192,7 @@ internal class AimOffsetPatch : ModulePatch
     // there that overwrites EndTargetPoint gives the same result.
     protected override MethodBase GetTargetMethod()
     {
+#if SPT5
         return AccessTools.Method(typeof(BotAimingData), nameof(BotAimingData.CheckDistAndRecalc));
     }
 
@@ -181,6 +202,12 @@ internal class AimOffsetPatch : ModulePatch
         PatchPrefix(__instance);
     }
 
+#else
+        return AccessTools.Method(typeof(BotAimingData), nameof(BotAimingData.UpdateEndTargetPoint));
+    }
+
+    [PatchPrefix]
+#endif
     public static bool PatchPrefix(BotAimingData __instance)
     {
         if (!SAINEnableClass.IsBotInCombat(__instance._owner))
@@ -221,7 +248,11 @@ public class AimTimePatch : ModulePatch
     [PatchPrefix]
     public static bool PatchPrefix(BotAimingData __instance, float dist, float ang, ref float __result)
     {
+#if SPT5
         if (!SAINEnableClass.GetSAIN(__instance._owner, out var bot))
+#else
+        if (!SAINEnableClass.GetSAIN(__instance._owner.ProfileId, out var bot))
+#endif
         {
             return true;
         }

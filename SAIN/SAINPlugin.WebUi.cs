@@ -1,9 +1,14 @@
 using System;
-using BepInEx.Unity.IL2CPP;
 using BepInEx.Configuration;
+using UnityEngine;
+#if SPT5
+using BepInEx.Unity.IL2CPP;
 using BepInEx.Unity.IL2CPP.Configuration;
 using SPTushonka.Common.Http;
-using UnityEngine;
+#else
+using BepInEx.Bootstrap;
+using SPT.Common.Http;
+#endif
 
 namespace SAIN;
 
@@ -13,7 +18,11 @@ public partial class SAINPlugin
 
     private void BindWebUiShortcut()
     {
+#if SPT5
         if (Application.isBatchMode || IL2CPPChainloader.Instance.Plugins.ContainsKey(AssemblyInfoClass.FikaHeadlessGUID))
+#else
+        if (Application.isBatchMode || Chainloader.PluginInfos.ContainsKey(AssemblyInfoClass.FikaHeadlessGUID))
+#endif
         {
             return;
         }
@@ -29,7 +38,11 @@ public partial class SAINPlugin
 
     private void UpdateWebUiShortcut()
     {
+#if SPT5
         if (_webUiShortcut == null || !Helpers.WinKeys.Pressed(_webUiShortcut.Value) || !Application.isFocused)
+#else
+        if (_webUiShortcut == null || !_webUiShortcut.Value.IsDown() || !Application.isFocused)
+#endif
         {
             return;
         }

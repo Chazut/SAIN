@@ -100,6 +100,7 @@ internal static class EnumValues
             WildSpawnType.tagillaHelperAgro,
         ];
 
+#if SPT5
         public static bool IsBlackDivision(WildSpawnType type)
         {
             return BlackDivision.Contains(type);
@@ -136,6 +137,7 @@ internal static class EnumValues
             WildSpawnType.followerScourgeEventLab,
         ];
 
+#endif
         public static WildSpawnType[] SpecialBots = [WildSpawnType.crazyAssaultEvent, WildSpawnType.gifter];
 
         public static List<WildSpawnType> Bosses;

@@ -92,7 +92,11 @@ public partial class BotWeaponInfoClass : BotBase
         }
 
         _nextReloadCheck = Time.time + .5f;
+#if SPT5
         var gun = Player.HandsController?.TryCast<EFT.Player.FirearmController>();
+#else
+        var gun = Player.HandsController as EFT.Player.FirearmController;
+#endif
         SingleShotRecovery.Check(Bot, gun, false);
         var reload = BotOwner.WeaponManager?.Reload;
         var cfg = GlobalSettings.General.TacticalLoadout;
@@ -114,7 +118,11 @@ public partial class BotWeaponInfoClass : BotBase
         bool canObserve =
             watching
             && held != null
+#if SPT5
             && GameIdentity.Same(held, BotOwner.WeaponManager.CurrentWeapon)
+#else
+            && held == BotOwner.WeaponManager.CurrentWeapon
+#endif
             && !BotOwner.Medecine.Using
             && !gun.Destroyed
             && !gun.IsInventoryOpen()
@@ -131,7 +139,11 @@ public partial class BotWeaponInfoClass : BotBase
 
         bool idle =
             canObserve
+#if SPT5
             && gun.CurrentOperation?.TryCast<EFT.Player.FirearmController.Idling>() != null
+#else
+            && gun.CurrentOperation is EFT.Player.FirearmController.Idling
+#endif
             && !gun.IsHandsProcessing()
             && !gun.IsInInteractionStrictCheck();
         if (_reloadWatchdog.IsStale(Time.timeAsDouble, idle, nativeReload, cfg?.StaleReloadSeconds ?? 6f, scavRetreat ? held : null))
@@ -275,12 +287,16 @@ public partial class BotWeaponInfoClass : BotBase
             return false;
         }
 
+#if SPT5
         // Do not copy the whole IL2CPP fire-mode array for each query.
         for (int i = 0; i < modes.Length; i++)
         {
             if (modes[i] == fireMode) return true;
         }
         return false;
+#else
+        return System.Array.IndexOf(modes, fireMode) >= 0;
+#endif
     }
 
     public EFireMode SelectedFireMode

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>$(SPTClientFramework)</TargetFramework>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <RootNamespace>SAIN.Preset.Shared</RootNamespace>
@@ -18,7 +18,7 @@
       <VersionInfoLines Include="    {" />
       <VersionInfoLines Include="        public const string SAIN_VERSION = &quot;$(VersionPrefix)&quot;%3B" />
       <VersionInfoLines Include="        public const string SAIN_FULL_VERSION = &quot;$(Version)&quot;%3B" />
-      <VersionInfoLines Include="        public const string SPT_VERSION = &quot;$(SptVersion)&quot;%3B" />
+      <VersionInfoLines Include="        public const string SPT_VERSION = &quot;$(SPTTargetVersion)&quot;%3B" />
       <VersionInfoLines Include="    }" />
       <VersionInfoLines Include="}" />
     </ItemGroup>

@@ -6,24 +6,42 @@ using SAIN.Components;
 using SAIN.Helpers;
 using SAIN.Preset.Shared.Enums;
 using SAIN.SAINComponent.Classes.EnemyClasses;
-using SPTushonka.Reflection.Patching;
 using UnityEngine;
+#if SPT5
+using SPTushonka.Reflection.Patching;
+#else
+using SPT.Reflection.Patching;
+#endif
 
 namespace SAIN.Patches.Aim;
 
 public class BodyPartToShootPatch : ModulePatch
 {
+#if SPT5
     // SPT 5.0: EnemyInfo._activeParts is an IL2CPP HashSet, so these are too.
     private static readonly Il2CppSystem.Collections.Generic.HashSet<BodyPartType> _nonHeadshotBodyPartTypes = MakeSet(
+#else
+    private static readonly HashSet<BodyPartType> _nonHeadshotBodyPartTypes =
+    [
+#endif
         BodyPartType.body,
         BodyPartType.leftLeg,
+#if SPT5
         BodyPartType.rightLeg
     );
 
     private static readonly Il2CppSystem.Collections.Generic.HashSet<BodyPartType> _upperBodyPartTypes = MakeSet(
+#else
+        BodyPartType.rightLeg,
+    ];
+
+    private static readonly HashSet<BodyPartType> _upperBodyPartTypes =
+    [
+#endif
         BodyPartType.head,
         BodyPartType.rightArm,
         BodyPartType.leftArm,
+#if SPT5
         BodyPartType.body
     );
 
@@ -36,6 +54,10 @@ public class BodyPartToShootPatch : ModulePatch
         }
         return set;
     }
+#else
+        BodyPartType.body,
+    ];
+#endif
 
     protected override MethodBase GetTargetMethod()
     {
@@ -45,7 +67,11 @@ public class BodyPartToShootPatch : ModulePatch
     [PatchPrefix]
     public static bool Patch(ref Vector3 __result, EnemyInfo __instance)
     {
+#if SPT5
         if (SAINEnableClass.GetSAIN(__instance.Owner, out BotComponent bot))
+#else
+        if (SAINEnableClass.GetSAIN(__instance.Owner.ProfileId, out BotComponent bot))
+#endif
         {
             if (__instance.Owner.WeaponManager.UnderbarrelLauncherController.IsActive)
             {
@@ -76,6 +102,7 @@ public class BodyPartToShootPatch : ModulePatch
                 return false;
             }
 
+#if SPT5
             // SPT 5.0: the shoot-cast offset moved from EnemyPart to its EnemyPartVision and is passed in.
             EnemyPart part = __instance.LastPartToShoot;
             Vector3 offset = Vector3.zero;
@@ -84,6 +111,9 @@ public class BodyPartToShootPatch : ModulePatch
                 offset = partVision.LastShootCastOffsetLocal;
             }
             __result = part.GetPartPositionWithOffset(offset);
+#else
+            __result = __instance.LastPartToShoot.GetPartPositionWithOffset();
+#endif
             return false;
         }
 

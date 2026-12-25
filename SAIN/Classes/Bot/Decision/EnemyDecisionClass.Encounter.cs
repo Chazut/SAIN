@@ -26,7 +26,11 @@ public partial class EnemyDecisionClass
     private readonly (string Action, ContactPoint? Destination)[] _options = new (string, ContactPoint?)[7];
     private static readonly string[] _outcomeNames = { "Hold", "Shoot", "Push", "Search", "Flank", "Cover", "FallBack" };
     private static readonly EquipmentSlot[] _lootSlots = { EquipmentSlot.Backpack, EquipmentSlot.Pockets, EquipmentSlot.TacticalVest };
+#if SPT5
     private Il2CppSystem.Collections.Generic.List<Item> _cargo;
+#else
+    private List<Item> _cargo;
+#endif
     private float _cargoUntil;
     private float _outcomeAt;
     private int _cargoThreshold;
@@ -142,13 +146,21 @@ public partial class EnemyDecisionClass
             return false;
         }
 
+#if SPT5
         _cargo ??= new Il2CppSystem.Collections.Generic.List<Item>(48);
+#else
+        _cargo ??= new List<Item>(48);
+#endif
         double total = 0;
         try
         {
             foreach (var slot in _lootSlots)
             {
+#if SPT5
                 if (equipment.GetSlot(slot)?.ContainedItem?.TryCast<CompoundItem>() is not { } bag)
+#else
+                if (equipment.GetSlot(slot)?.ContainedItem is not CompoundItem bag)
+#endif
                 {
                     continue;
                 }
@@ -157,7 +169,11 @@ public partial class EnemyDecisionClass
                 {
                     foreach (var item in grid.Items)
                     {
+#if SPT5
                         item.GetAllItemsNonAlloc<Item>(_cargo);
+#else
+                        item.GetAllItemsNonAlloc(_cargo);
+#endif
                     }
                 }
             }

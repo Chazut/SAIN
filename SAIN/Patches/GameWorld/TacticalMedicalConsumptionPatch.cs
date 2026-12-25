@@ -3,7 +3,11 @@ using EFT.HealthSystem;
 using EFT.InventoryLogic;
 using HarmonyLib;
 using SAIN.SAINComponent.Classes.Tactics;
+#if SPT5
 using SPTushonka.Reflection.Patching;
+#else
+using SPT.Reflection.Patching;
+#endif
 
 namespace SAIN.Patches.GameWorld;
 

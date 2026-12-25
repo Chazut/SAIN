@@ -1,16 +1,32 @@
+#if SPT5
 #nullable enable
+#endif
 using System;
+#if SPT5
 using SPTushonka.Common.Http;
 using SAIN.Helpers;
+#endif
 using SAIN.Preset.Shared.Tactics;
+#if !SPT5
+using SPT.Common.Http;
+using SPT.Common.Utils;
+#endif
 
 namespace SAIN.Preset.Server;
 
 public static class ServerConfigClient
 {
+#if SPT5
     public static string? ForcedPresetName { get; private set; }
+#else
+    public static string ForcedPresetName { get; private set; }
+#endif
     public static bool EditingAllowed { get; private set; } = true;
+#if SPT5
     public static TacticalProfile? Tactics { get; private set; }
+#else
+    public static TacticalProfile Tactics { get; private set; }
+#endif
     public static bool HumanOpponentsOnly { get; private set; }
 
     public static bool ForcedActive
@@ -34,7 +50,11 @@ public static class ServerConfigClient
                 return;
             }
 
+#if SPT5
             var config = SAINJson.Deserialize<ClientConfig>(json);
+#else
+            var config = Json.Deserialize<ClientConfig>(json);
+#endif
             if (config != null)
             {
                 if (config.Tactics != null)
@@ -57,9 +77,16 @@ public static class ServerConfigClient
 
     private sealed class ClientConfig
     {
+#if SPT5
         public string? ForcedPresetName { get; set; }
         public bool EditingAllowed { get; set; } = true;
         public TacticalProfile? Tactics { get; set; }
         public bool HumanOpponentsOnly { get; set; }
+#else
+        public string ForcedPresetName;
+        public bool EditingAllowed = true;
+        public TacticalProfile Tactics;
+        public bool HumanOpponentsOnly;
+#endif
     }
 }

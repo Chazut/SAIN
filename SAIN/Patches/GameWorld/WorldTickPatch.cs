@@ -1,7 +1,11 @@
 ﻿using System.Reflection;
 using HarmonyLib;
 using SAIN.Components;
+#if SPT5
 using SPTushonka.Reflection.Patching;
+#else
+using SPT.Reflection.Patching;
+#endif
 
 namespace SAIN.Patches.GameWorld;
 

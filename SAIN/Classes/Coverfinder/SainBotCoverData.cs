@@ -1,6 +1,8 @@
 ﻿using System.Collections.Generic;
-using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
+#if SPT5
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+#endif
 
 namespace SAIN.SAINComponent.SubComponents.CoverFinder;
 
@@ -10,8 +12,12 @@ public class SainBotCoverData()
     public List<SainBotColliderData> ValidCollidersList { get; } = [];
 
     private const int PRELLOCATED_SIZE = 500;
+#if SPT5
     // SPT 5.0 port: Il2Cpp array, a managed Collider[] is copied on the way in and the hits are lost.
     private readonly Il2CppReferenceArray<Collider> _preAllocatedColliderArray = new(PRELLOCATED_SIZE);
+#else
+    private readonly Collider[] _preAllocatedColliderArray = new Collider[PRELLOCATED_SIZE];
+#endif
     private readonly HashSet<Collider> validCollidersHashSet = [];
 
     /// <returns>Number of valid colliders found in query</returns>

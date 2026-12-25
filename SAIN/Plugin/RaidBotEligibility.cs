@@ -10,7 +10,11 @@ internal sealed class RaidBotEligibility
     internal bool TryGet(IPlayer player, out bool excluded)
     {
         excluded = false;
+#if SPT5
         if (!_bots.TryGetValue(player.ProfileId, out var current) || !GameIdentity.Same(current.Player, player))
+#else
+        if (!_bots.TryGetValue(player.ProfileId, out var current) || !ReferenceEquals(current.Player, player))
+#endif
         {
             return false;
         }
@@ -55,6 +59,8 @@ internal sealed class RaidBotEligibility
         }
 
         _bots.Clear();
+#if SPT5
         SAINEnableClass.ClearRegisteredBots();
+#endif
     }
 }

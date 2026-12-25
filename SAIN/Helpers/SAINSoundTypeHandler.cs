@@ -22,7 +22,11 @@ public class SAINSoundTypeHandler
 
         if (Item != null)
         {
+#if SPT5
             if (GameIdentity.Cast<ThrowWeap>(Item) != null)
+#else
+            if (Item is ThrowWeap)
+#endif
             {
                 if (sound == "Pin")
                 {
@@ -36,7 +40,11 @@ public class SAINSoundTypeHandler
                     soundDist = SAINPlugin.LoadedPreset.GlobalSettings.Hearing.BaseSoundRange_GrenadePinDraw;
                 }
             }
+#if SPT5
             else if (GameIdentity.Cast<Meds>(Item) != null)
+#else
+            else if (Item is Meds)
+#endif
             {
                 soundType = SAINSoundType.Heal;
                 soundDist = SAINPlugin.LoadedPreset.GlobalSettings.Hearing.BaseSoundRange_Healing;

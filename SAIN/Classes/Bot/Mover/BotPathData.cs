@@ -164,7 +164,11 @@ public partial class BotPathDataManual(BotComponent bot, IBotPathFinder pathFind
         if (currentDist < 1f && CurrentIndex + 1 < PathCorners.Count)
         {
             BotPathCorner nextCorner = PathCorners[CurrentIndex + 1];
+#if SPT5
             if (!SAIN.Helpers.NavMeshCompat.Raycast(Bot.Mover.PathOrigin(Bot.NavMeshPosition), nextCorner.Position, out _, NavMesh.AllAreas))
+#else
+            if (!NavMesh.Raycast(Bot.Mover.PathOrigin(Bot.NavMeshPosition), nextCorner.Position, out _, NavMesh.AllAreas))
+#endif
             {
                 return true;
             }

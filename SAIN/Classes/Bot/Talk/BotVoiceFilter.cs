@@ -14,10 +14,18 @@ internal static class BotVoiceFilter
 
         var origin = speaker.TrackTransform?.Original;
         var owner = origin != null ? origin.GetComponentInParent<Player>() : null;
+#if SPT5
         if (owner == null || !GameIdentity.Same(owner.Speaker, speaker))
+#else
+        if (owner == null || !ReferenceEquals(owner.Speaker, speaker))
+#endif
         {
             var world = Singleton<GameWorld>.Instance;
+#if SPT5
             if (world == null || !world.TryGetAlivePlayer(speaker.Id, out owner) || !GameIdentity.Same(owner.Speaker, speaker))
+#else
+            if (world == null || !world.TryGetAlivePlayer(speaker.Id, out owner) || !ReferenceEquals(owner.Speaker, speaker))
+#endif
             {
                 return true;
             }

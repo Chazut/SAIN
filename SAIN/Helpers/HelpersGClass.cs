@@ -1,9 +1,13 @@
 using System;
 using System.Collections.Generic;
 using EFT;
-using SAIN.Helpers;
 using SAIN.Preset.Server;
 using SAIN.Preset.Shared;
+#if SPT5
+using SAIN.Helpers;
+#else
+using Newtonsoft.Json;
+#endif
 
 namespace SAIN.Helpers;
 
@@ -67,7 +71,12 @@ public class EFTCoreSettings
                 Logger.LogError("[SAIN] Server returned no core overrides.");
                 return false;
             }
+#if SPT5
             _overrides = SAINJson.Deserialize<CoreOverrides>(json);
+#else
+
+            _overrides = JsonConvert.DeserializeObject<CoreOverrides>(json);
+#endif
 
             if (_overrides == null)
             {
@@ -129,7 +138,11 @@ public class EFTCoreSettings
 
 public class EFTBotSettings
 {
+#if SPT5
     [System.Text.Json.Serialization.JsonConstructor]
+#else
+    [JsonConstructor]
+#endif
     public EFTBotSettings() { }
 
     public EFTBotSettings(string name, WildSpawnType type, BotDifficulty[] difficulties)
@@ -141,7 +154,19 @@ public class EFTBotSettings
             Settings.Add(diff, BotInternalSettingsController.GetSettings(diff, type, true));
         }
     }
+#if !SPT5
+
+    [JsonProperty]
+#endif
     public string Name;
+#if !SPT5
+
+    [JsonProperty]
+#endif
     public WildSpawnType WildSpawnType;
+#if !SPT5
+
+    [JsonProperty]
+#endif
     public Dictionary<BotDifficulty, BotSettingsComponents> Settings = new();
 }

@@ -17,9 +17,15 @@ public sealed class GitHubReleaseService(
     ISptLogger<GitHubReleaseService> logger
 )
 {
+#if SPT5
     private const string ReleasesUrl = "https://api.github.com/repos/Chazut/SAIN/releases?per_page=10";
 
     private static readonly Version _currentVersion = new(SAINVersionInfo.SAINFullVersion);
+#else
+    private const string ReleasesUrl = "https://api.github.com/repos/ArchangelWTF/SAIN/releases?per_page=10";
+
+    private static readonly Version _currentVersion = new(SAINVersionInfo.SAINVersion);
+#endif
     private static readonly TimeSpan _cacheLifetime = TimeSpan.FromHours(1);
     private static readonly TimeSpan _requestTimeout = TimeSpan.FromSeconds(8);
     private static readonly JsonSerializerOptions _serializerOptions = new() { PropertyNameCaseInsensitive = true, WriteIndented = true };
@@ -41,13 +47,31 @@ public sealed class GitHubReleaseService(
     /// <summary>The newest stable release that runs on this server, which the running version is compared against.</summary>
     public GitHubRelease? LatestStable
     {
+#if SPT5
         get { return Releases.FirstOrDefault(release => !release.Prerelease); }
     }
 
     // The repository also hosts 4.x builds. Only offer downloads explicitly marked for the running SPT version.
+#else
+        get { return Releases.FirstOrDefault(release => !release.Draft && !release.Prerelease && IsCompatible(release)); }
+    }
+
+    // A release with no versioned SPT tag tells us nothing either way, so it stays eligible.
+#endif
     public static bool IsCompatible(GitHubRelease release)
     {
+#if SPT5
         return !release.Draft && ReleaseDirectives.ParseCompatibility(release.Body).Any(MatchesRunningPlatform);
+#else
+        List<CompatibilityTag> sptTags =
+        [
+            .. ReleaseDirectives
+                .ParseCompatibility(release.Body)
+                .Where(tag => string.Equals(tag.Platform, "SPT", StringComparison.OrdinalIgnoreCase) && tag.Version is not null),
+        ];
+
+        return sptTags.Count == 0 || sptTags.Any(MatchesRunningPlatform);
+#endif
     }
 
     public bool UpdateAvailable
@@ -100,7 +124,11 @@ public sealed class GitHubReleaseService(
 
                 if (cached is not null)
                 {
+#if SPT5
                     Releases = cached.Releases.Where(IsCompatible).ToList();
+#else
+                    Releases = cached.Releases;
+#endif
                     _fetchedAt = cached.FetchedAt;
                     SetState(ReleaseFeedState.Loaded);
 
@@ -119,7 +147,11 @@ public sealed class GitHubReleaseService(
                 return;
             }
 
+#if SPT5
             Releases = fetched.Where(IsCompatible).ToList();
+#else
+            Releases = fetched;
+#endif
             _fetchedAt = DateTimeOffset.Now;
             SetState(ReleaseFeedState.Loaded);
 
@@ -154,7 +186,11 @@ public sealed class GitHubReleaseService(
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
             var releases = await JsonSerializer.DeserializeAsync<List<GitHubRelease>>(stream, _serializerOptions, cancellationToken);
 
+#if SPT5
             return releases;
+#else
+            return releases?.Where(release => !release.Draft).ToList();
+#endif
         }
         catch (Exception ex)
         {

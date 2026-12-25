@@ -1,7 +1,12 @@
 ﻿using System;
 using EFT;
-using SAIN.ManagedJobs;
 using UnityEngine;
+#if SPT5
+using SAIN.ManagedJobs;
+#else
+using Unity.Collections;
+using Unity.Jobs;
+#endif
 
 namespace SAIN.Types.Jobs;
 

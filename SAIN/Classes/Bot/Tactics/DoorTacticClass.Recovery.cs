@@ -162,7 +162,11 @@ public partial class DoorTacticClass
             total += length;
             if (
                 !DoorRecoveryWindow.WithinPathLimit(total, Settings.EmergencyMaxPath)
+#if SPT5
                 || SAIN.Helpers.NavMeshCompat.Raycast(from, end, out _, NavMesh.AllAreas)
+#else
+                || NavMesh.Raycast(from, end, out _, NavMesh.AllAreas)
+#endif
                 || !DoorEntryClearance.IsMovementClear(Player, from, end)
             )
             {

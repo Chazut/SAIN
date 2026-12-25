@@ -2,8 +2,13 @@
 using System.Collections.Generic;
 using SAIN.SAINComponent.Classes.EnemyClasses;
 using SAIN.Types.Jobs;
-using SAIN.ManagedJobs;
 using UnityEngine;
+#if SPT5
+using SAIN.ManagedJobs;
+#else
+using Unity.Collections;
+using Unity.Jobs;
+#endif
 
 namespace SAIN.Components;
 
@@ -158,7 +163,11 @@ public class EnemyPlaceRaycastJob : BotManagerBase
                 _commands[i] = PathVisionJob.PathRay(HeadPosition, PlacePosition, new QueryParameters { layerMask = Mask });
             }
 
+#if SPT5
             RaycastJobHandle = ManagedRaycast.ScheduleBatch(_commands, _hits, 32);
+#else
+            RaycastJobHandle = RaycastCommand.ScheduleBatch(_commands, _hits, 32);
+#endif
             _raycastPending = true;
 
             yield return null;

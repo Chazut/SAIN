@@ -3,7 +3,11 @@ using EFT;
 using HarmonyLib;
 using SAIN.Components;
 using SAIN.SAINComponent.Classes.Talk;
+#if SPT5
 using SPTushonka.Reflection.Patching;
+#else
+using SPT.Reflection.Patching;
+#endif
 
 namespace SAIN.Patches.Talk;
 
@@ -30,7 +34,11 @@ public class PlayerHurtPatch : ModulePatch
             return;
         }
 
+#if SPT5
         if (!SAINEnableClass.GetSAIN(__instance, out BotComponent bot) || !bot.Talk.PlayerInEarshot)
+#else
+        if (!SAINEnableClass.GetSAIN(__instance.ProfileId, out BotComponent bot) || !bot.Talk.PlayerInEarshot)
+#endif
         {
             return;
         }
@@ -40,8 +48,12 @@ public class PlayerHurtPatch : ModulePatch
             return;
         }
 
+#if SPT5
         // SPT 5.0: the importance argument is an Il2CppSystem.Nullable<int> object; null throws, an empty one means "no value".
         __instance.Speaker?.Play(EPhraseTrigger.OnBeingHurt, __instance.HealthStatus, true, new Il2CppSystem.Nullable<int>());
+#else
+        __instance.Speaker?.Play(EPhraseTrigger.OnBeingHurt, __instance.HealthStatus, true, null);
+#endif
     }
 }
 
@@ -75,7 +87,11 @@ public class PlayerTalkPatch : ModulePatch
 
         if (__instance.IsAI)
         {
+#if SPT5
             if (SAINPlugin.LoadedPreset.GlobalSettings.Talk.DisableBotTalkPatching || !SAINEnableClass.GetSAIN(__instance, out _))
+#else
+            if (SAINPlugin.LoadedPreset.GlobalSettings.Talk.DisableBotTalkPatching || !SAINEnableClass.GetSAIN(__instance.ProfileId, out _))
+#endif
             {
                 BotManagerComponent.Instance?.BotHearing.PlayerTalked(phrase, mask, __instance);
                 return true;
@@ -125,7 +141,12 @@ public class BotTalkPatch : ModulePatch
             default:
                 break;
         }
+#if SPT5
         if (!SAINEnableClass.GetSAIN(__instance._owner, out BotComponent bot))
+#else
+
+        if (!SAINEnableClass.GetSAIN(__instance._owner.ProfileId, out BotComponent bot))
+#endif
         {
             return true;
         }
@@ -194,7 +215,11 @@ public class BotTalkManualUpdatePatch : ModulePatch
     // it and call BotTalk.SayFromQuery() instead"). Its whole 4.1 body was SayFromQuery(), so patch that.
     protected override MethodBase GetTargetMethod()
     {
+#if SPT5
         return AccessTools.Method(typeof(BotTalk), nameof(BotTalk.SayFromQuery));
+#else
+        return AccessTools.Method(typeof(BotTalk), nameof(BotTalk.ManualUpdate));
+#endif
     }
 
     [PatchPrefix]
@@ -202,6 +227,10 @@ public class BotTalkManualUpdatePatch : ModulePatch
     {
         // If handling of bots talking is disabled, let the original method run
         return SAINPlugin.LoadedPreset.GlobalSettings.Talk.DisableBotTalkPatching
+#if SPT5
             || !SAINEnableClass.GetSAIN(__instance._owner, out _);
+#else
+            || !SAINEnableClass.GetSAIN(__instance._owner.ProfileId, out _);
+#endif
     }
 }

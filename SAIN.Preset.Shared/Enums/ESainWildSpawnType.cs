@@ -69,6 +69,7 @@ public enum ESainWildSpawnType
     bossTagillaAgro = 65,
     bossKillaAgro = 66,
     tagillaHelperAgro = 67,
+#if SPT5
 
     // SPT 5.0 (game 1.3.5): roles added since 4.1, same values as EFT.WildSpawnType.
     blackDivision = 68,
@@ -89,4 +90,5 @@ public enum ESainWildSpawnType
     infectedScreamer = 83,
     bossScourgeEventLab = 84,
     followerScourgeEventLab = 85,
+#endif
 }

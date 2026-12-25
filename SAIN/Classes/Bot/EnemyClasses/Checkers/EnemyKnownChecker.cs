@@ -85,12 +85,14 @@ public partial class EnemyKnownChecker(EnemyData enemyData)
             return false;
         }
 
+#if SPT5
         // SPT 5.0 [own change 2026-12-17, not upstream]: let go of a far enemy that never comes closer (see FarAndNotClosing)
         if (!watching && !searching && FarAndNotClosing(currentTime))
         {
             return false;
         }
 
+#endif
         if (watching || timeSinceUpdate <= forgetEnemyTime)
         {
             return true;
@@ -109,6 +111,7 @@ public partial class EnemyKnownChecker(EnemyData enemyData)
 
     private const float LAST_KNOWN_TIME_UPDATE_UPPER_LIMIT = 400f;
 
+#if SPT5
     // SPT 5.0 [own change 2026-12-17, not upstream]. Reserve test raid: three scavs held cover for 4-6 minutes against a
     // PMC 140-160 m away who never came closer. Each brief glimpse of him renewed the last known place, so he was never
     // forgotten and the bots stood still in SeekCover instead of going back to patrol. An enemy is let go once it has
@@ -131,6 +134,7 @@ public partial class EnemyKnownChecker(EnemyData enemyData)
         return currentTime - _lastNearOrThreat > FAR_ENEMY_GIVE_UP_SEC;
     }
 
+#endif
     public bool BotIsSearchingForMe()
     {
         if (Enemy.Events.OnSearch.Value)

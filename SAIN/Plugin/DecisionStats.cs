@@ -1,3 +1,4 @@
+#if SPT5
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -302,3 +303,4 @@ public static class DecisionStats
         SAINPlugin.Log.LogInfo(sb.ToString());
     }
 }
+#endif

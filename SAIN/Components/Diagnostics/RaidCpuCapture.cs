@@ -2,7 +2,11 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+#if SPT5
 using SAIN.Helpers;
+#else
+using Newtonsoft.Json;
+#endif
 
 namespace SAIN.Components;
 
@@ -41,7 +45,11 @@ internal sealed class RaidCpuCapture : IDisposable
             _output = new StreamWriter(new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.Read));
             using var process = Process.GetCurrentProcess();
             _output.WriteLine(
+#if SPT5
                 SAINJson.Serialize(
+#else
+                JsonConvert.SerializeObject(
+#endif
                     new
                     {
                         stage = "performance-start",

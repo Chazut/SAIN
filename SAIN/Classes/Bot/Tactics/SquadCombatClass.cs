@@ -512,7 +512,11 @@ public class SquadCombatClass : BotComponentClassBase
             return false;
         }
 
+#if SPT5
         var corners = PathCorners.Map(primary.corners, Point);
+#else
+        var corners = System.Array.ConvertAll(primary.corners, Point);
+#endif
         if (corners.Length < 2 || corners.Length > 64)
         {
             return false;
@@ -650,7 +654,11 @@ public class SquadCombatClass : BotComponentClassBase
             || !Bot.Mover.CanGoToPoint(near.position, out var path, true)
             || path.status != NavMeshPathStatus.PathComplete
             || PathLength(path) > MAX_PATH_LENGTH
+#if SPT5
             || !float.IsInfinity(frame.RouteDistance(PathCorners.Map(path.corners, Point), MAX_PATH_LENGTH))
+#else
+            || !float.IsInfinity(frame.RouteDistance(System.Array.ConvertAll(path.corners, Point), MAX_PATH_LENGTH))
+#endif
         )
         {
             return false;
@@ -707,7 +715,11 @@ public class SquadCombatClass : BotComponentClassBase
                 && NavMesh.SamplePosition(raw, out var hit, .6f, NavMesh.AllAreas)
                 && Bot.Mover.CanGoToPoint(hit.position, out var through, true)
                 && through.status == NavMeshPathStatus.PathComplete
+#if SPT5
                 && !float.IsInfinity(_selectedFrame.RouteDistance(PathCorners.Map(through.corners, Point), 8))
+#else
+                && !float.IsInfinity(_selectedFrame.RouteDistance(System.Array.ConvertAll(through.corners, Point), 8))
+#endif
             )
             {
                 if (s.Route != null)
@@ -841,7 +853,11 @@ public class SquadCombatClass : BotComponentClassBase
                         s.Pushing
                         && !s.EntryRouteObserved
                         && s.Route != null
+#if SPT5
                         && GameIdentity.Same(Bot.Mover.ActivePath?.NavMeshPath, s.Route)
+#else
+                        && ReferenceEquals(Bot.Mover.ActivePath?.NavMeshPath, s.Route)
+#endif
                     )
                     {
                         s.EntryRouteObserved = true;
@@ -1054,7 +1070,11 @@ public class SquadCombatClass : BotComponentClassBase
         public bool Includes(BotComponent bot)
         {
             return bot != null
+#if SPT5
                 && GameIdentity.Same(bot.BotOwner.BotsGroup, Group)
+#else
+                && ReferenceEquals(bot.BotOwner.BotsGroup, Group)
+#endif
                 && bot.Squad.Members.TryGetValue(bot.ProfileId, out var current)
                 && ReferenceEquals(current, bot)
                 && (ReferenceEquals(bot, Flanker) || ReferenceEquals(bot, Rear) || Suppressors.Contains(bot));
@@ -1218,7 +1238,11 @@ public class SquadCombatClass : BotComponentClassBase
                 member == null
                 || !member.BotActive
                 || member.IsDead
+#if SPT5
                 || !GameIdentity.Same(member.BotOwner.BotsGroup, BotOwner.BotsGroup)
+#else
+                || !ReferenceEquals(member.BotOwner.BotsGroup, BotOwner.BotsGroup)
+#endif
                 || !TacticalRoleScope.Supports(member)
                 || !TacticalIntegration.Allows(member)
                 || (member.Position - Bot.Position).sqrMagnitude > MANEUVER_SQUAD_RADIUS * MANEUVER_SQUAD_RADIUS

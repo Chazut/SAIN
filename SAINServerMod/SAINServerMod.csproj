@@ -4,14 +4,21 @@
     <OutputType>Library</OutputType>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <ReleaseOutputDir>..\Build\SPT_Runtime\user\mods\Solarint-SAIN-ServerMod\</ReleaseOutputDir>
+    <ReleaseOutputDir>$(SPTPackageDir)SPT_Runtime\user\mods\Solarint-SAIN-ServerMod\</ReleaseOutputDir>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\SAIN.Preset.Shared\SAIN.Preset.Shared.csproj" />
     <ProjectReference Include="..\SAIN.ServerInterop\SAIN.ServerInterop.csproj" />
   </ItemGroup>
-  <!-- SPT 5.0 has no NuGet packages for BE builds, so the server's own DLLs are referenced (SPTRuntime: Directory.Build.props). -->
-  <ItemGroup>
+  <ItemGroup Condition="'$(SPTVersion)' == '4.1'">
+    <PackageReference Include="SPTushonka.Common" Version="$(SPTTargetVersion)" />
+    <PackageReference Include="SPTushonka.DI" Version="$(SPTTargetVersion)" />
+    <PackageReference Include="SPTushonka.Reflection" Version="$(SPTTargetVersion)" />
+    <PackageReference Include="SPTushonka.Server.Core" Version="$(SPTTargetVersion)" />
+    <PackageReference Include="SPTushonka.Server.Web" Version="$(SPTTargetVersion)" />
+  </ItemGroup>
+  <!-- SPT 5.0 BE builds use the installed server's DLLs. -->
+  <ItemGroup Condition="'$(SPTVersion)' == '5.0'">
     <Reference Include="$(SPTRuntime)\SPTarkov.Common.dll" Private="false" />
     <Reference Include="$(SPTRuntime)\SPTarkov.DI.dll" Private="false" />
     <Reference Include="$(SPTRuntime)\SPTarkov.Reflection.dll" Private="false" />
@@ -50,14 +57,7 @@
     />
     <Copy SourceFiles="@(WebAssets)" DestinationFiles="@(WebAssets->'$(ReleaseOutputDir)wwwroot\%(RecursiveDir)%(Filename)%(Extension)')" />
   </Target>
-  <Target Name="CopyToServerMods" AfterTargets="CopyBuildOutput" Condition="'$(Configuration)' == 'Debug'">
-    <PropertyGroup>
-      <ServerModsDir>..\..\SPT\server-csharp\SPTushonka.Server\bin\Debug\$(TargetFramework)\user\mods\Solarint-SAIN-ServerMod\</ServerModsDir>
-    </PropertyGroup>
-    <MakeDir Directories="$(ServerModsDir)" />
-    <ItemGroup>
-      <ModFiles Include="$(ReleaseOutputDir)**\*.*" />
-    </ItemGroup>
-    <Copy SourceFiles="@(ModFiles)" DestinationFiles="@(ModFiles->'$(ServerModsDir)%(RecursiveDir)%(Filename)%(Extension)')" />
+  <Target Name="CheckSPT5Server" BeforeTargets="ResolveAssemblyReferences" Condition="'$(SPTVersion)' == '5.0'">
+    <Error Condition="!Exists('$(SPTRuntime)\SPTarkov.Server.Core.dll')" Text="Set -p:SPTPath or spt-path.txt to an SPT 5.0 installation containing SPT_Runtime." />
   </Target>
 </Project>

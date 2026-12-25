@@ -1,5 +1,4 @@
 using System;
-using Il2CppSystem.Threading.Tasks;
 using Comfort.Common;
 using EFT;
 using EFT.Interactive;
@@ -10,6 +9,11 @@ using SAIN.Preset.Shared.Enums;
 using SAIN.SAINComponent.Classes.Decision;
 using SAIN.SAINComponent.Classes.Mover;
 using UnityEngine;
+#if SPT5
+using Il2CppSystem.Threading.Tasks;
+#else
+using System.Threading.Tasks;
+#endif
 
 namespace SAIN.SAINComponent.Classes.Info;
 
@@ -24,7 +28,11 @@ internal sealed class MagazineRecoveryRuntime
     internal bool Picking;
     internal bool Ready;
     internal object? PickupRequestedFrom;
+#if SPT5
     internal Il2CppSystem.Action? PickupCallback;
+#else
+    internal Action? PickupCallback;
+#endif
     internal int Token;
     internal float NextMove;
     internal float ProgressAt;
@@ -46,10 +54,18 @@ internal sealed class MagazineRecoveryActionState(BotComponent bot)
         if (
             old == null
             || replacement == null
+#if SPT5
             || GameIdentity.Same(old, replacement)
+#else
+            || ReferenceEquals(old, replacement)
+#endif
             || gun.ReloadMode is not (Weapon.EReloadMode.ExternalMagazine or Weapon.EReloadMode.ExternalMagazineWithInternalReloadSupport)
             || gun.MalfState.State != Weapon.EMalfunctionState.None
+#if SPT5
             || !GameIdentity.Same(bot.BotOwner.WeaponManager.CurrentWeapon, gun)
+#else
+            || !ReferenceEquals(bot.BotOwner.WeaponManager.CurrentWeapon, gun)
+#endif
             || bot.BotOwner.Medecine.Using
             || SAINPlugin.LoadedPreset.GlobalSettings.General.TacticalLoadout.EmergencyReload != true
             || !TacticalRoleScope.Supports(bot)
@@ -71,7 +87,11 @@ internal sealed class MagazineRecoveryActionState(BotComponent bot)
         int loaded = ReloadMagazineGain.Feedable(gun, old);
         foreach (var chamber in gun.Chambers)
         {
+#if SPT5
             if (chamber.ContainedItem?.TryCast<Ammo>() is { IsUsed: false } round && chamber.CanAccept(round))
+#else
+            if (chamber.ContainedItem is Ammo { IsUsed: false } round && chamber.CanAccept(round))
+#endif
             {
                 loaded++;
             }
@@ -99,7 +119,11 @@ internal sealed class MagazineRecoveryActionState(BotComponent bot)
 
             foreach (var spare in _spares)
             {
+#if SPT5
                 if (!GameIdentity.Same(spare, old) && ReloadMagazineGain.Feedable(gun, spare) > 0 && slot.CanAccept(spare))
+#else
+                if (!ReferenceEquals(spare, old) && ReloadMagazineGain.Feedable(gun, spare) > 0 && slot.CanAccept(spare))
+#endif
                 {
                     available++;
                 }
@@ -123,7 +147,11 @@ internal sealed class MagazineRecoveryActionState(BotComponent bot)
 
     internal void ObserveDrop(Item item, LootItem result)
     {
+#if SPT5
         if (_dropping == null || Time.time - _requestedAt > 10 || !GameIdentity.Same(item, _dropping) || !GameIdentity.Same(result?.Item, item))
+#else
+        if (_dropping == null || Time.time - _requestedAt > 10 || !ReferenceEquals(item, _dropping) || !ReferenceEquals(result?.Item, item))
+#endif
         {
             return;
         }
@@ -246,8 +274,18 @@ internal sealed class MagazineRecoveryActionState(BotComponent bot)
     {
         if (_state.Transaction != null)
         {
+#if SPT5
             // The native task owns the operation after the bot leaves its layer.
             if (_state.Transaction.IsFaulted) _ = _state.Transaction.Exception;
+#else
+            _state.Transaction.ContinueWith(
+                t =>
+                {
+                    _ = t.Exception;
+                },
+                TaskContinuationOptions.OnlyOnFaulted
+            );
+#endif
         }
 
         _state.Transaction = null;
@@ -268,7 +306,11 @@ internal sealed class MagazineRecoveryActionState(BotComponent bot)
         if (
             !r.Active
             || r.Pending.Item == null
+#if SPT5
             || r.Path != null && bot.Mover.ActivePath != null && !GameIdentity.Same(r.Path, bot.Mover.ActivePath)
+#else
+            || r.Path != null && bot.Mover.ActivePath != null && !ReferenceEquals(r.Path, bot.Mover.ActivePath)
+#endif
         )
         {
             return false;
@@ -276,7 +318,11 @@ internal sealed class MagazineRecoveryActionState(BotComponent bot)
 
         if (!r.Arrived)
         {
+#if SPT5
             if (r.Path == null || !GameIdentity.Same(r.Path, bot.Mover.ActivePath))
+#else
+            if (r.Path == null || !ReferenceEquals(r.Path, bot.Mover.ActivePath))
+#endif
             {
                 return false;
             }
@@ -334,7 +380,11 @@ internal sealed class MagazineRecoveryActionState(BotComponent bot)
             r.NextMove = Time.time + 1;
             if (
                 r.Path != null
+#if SPT5
                 && GameIdentity.Same(b.Mover.ActivePath, r.Path)
+#else
+                && ReferenceEquals(b.Mover.ActivePath, r.Path)
+#endif
                 && Vector3.Distance(goal, r.RouteGoal) < .2f
                 && Time.time - r.ProgressAt < 2
             )
@@ -420,7 +470,11 @@ internal sealed class MagazineRecoveryActionState(BotComponent bot)
             Record("arrived", "within pickup range");
         }
 
+#if SPT5
         if (r.Picking && !r.Ready && !GameIdentity.Same(b.Player.MovementContext.OverridenState, b.Player.MovementContext.PickUpState))
+#else
+        if (r.Picking && !r.Ready && !ReferenceEquals(b.Player.MovementContext.OverridenState, b.Player.MovementContext.PickUpState))
+#endif
         {
             r.Picking = false;
             r.PickupRequestedFrom = null;
@@ -435,19 +489,35 @@ internal sealed class MagazineRecoveryActionState(BotComponent bot)
             // changes instead of treating the first call as a started animation.
             var movement = b.Player.MovementContext;
             var current = b.Player.CurrentManagedState;
+#if SPT5
             if (movement.OverridenState == null && !GameIdentity.Same(r.PickupRequestedFrom, current))
+#else
+            if (movement.OverridenState == null && !ReferenceEquals(r.PickupRequestedFrom, current))
+#endif
             {
                 r.PickupRequestedFrom = current;
                 int token = ++r.Token;
+#if SPT5
                 r.PickupCallback = new Action(() =>
+#else
+                r.PickupCallback = () =>
+#endif
                 {
                     if (r.Token == token)
                     {
                         r.Ready = true;
                     }
+#if SPT5
                 });
+#else
+                };
+#endif
                 current.Pickup(true, r.PickupCallback);
+#if SPT5
                 r.Picking = GameIdentity.Same(movement.OverridenState, movement.PickUpState);
+#else
+                r.Picking = ReferenceEquals(movement.OverridenState, movement.PickUpState);
+#endif
                 Record(
                     r.Picking ? "pickup-started" : "pickup-wait",
                     r.Picking ? "native pickup state entered" : "waiting for native idle state"
@@ -473,12 +543,18 @@ internal sealed class MagazineRecoveryActionState(BotComponent bot)
         }
 
         var inventory = b.Player.InventoryController;
+#if SPT5
         var destinations = new Il2CppSystem.Collections.Generic.List<CompoundItem>(1);
         destinations.Add(inventory.Inventory.Equipment);
+#endif
         var place = ItemManipulator.QuickFindAppropriatePlace(
             loot.Item,
             inventory,
+#if SPT5
             destinations.Cast<Il2CppSystem.Collections.Generic.IEnumerable<CompoundItem>>(),
+#else
+            new[] { inventory.Inventory.Equipment },
+#endif
             ItemManipulator.EMoveItemOrder.PickUp,
             true
         );
@@ -546,9 +622,17 @@ internal sealed class MagazineRecoveryActionState(BotComponent bot)
         var movement = bot.Player.MovementContext;
         if (
             r.Picking
+#if SPT5
             && GameIdentity.Same(movement.OverridenState, movement.PickUpState)
+#else
+            && ReferenceEquals(movement.OverridenState, movement.PickUpState)
+#endif
             && r.PickupCallback != null
+#if SPT5
             && GameIdentity.Same(movement.PickupAction, r.PickupCallback)
+#else
+            && ReferenceEquals(movement.PickupAction, r.PickupCallback)
+#endif
         )
         {
             try
@@ -559,7 +643,11 @@ internal sealed class MagazineRecoveryActionState(BotComponent bot)
             catch { }
         }
 
+#if SPT5
         if (GameIdentity.Same(movement.PickupAction, r.PickupCallback))
+#else
+        if (ReferenceEquals(movement.PickupAction, r.PickupCallback))
+#endif
         {
             movement.PickupAction = null;
         }
@@ -579,7 +667,11 @@ internal sealed class MagazineRecoveryActionState(BotComponent bot)
 
     private static void StopMagazineRoute(BotComponent b, MagazineRecoveryRuntime r)
     {
+#if SPT5
         if (r.Path is BotPathDataManual path && GameIdentity.Same(b.Mover.ActivePath, path) && b.Player.MovementContext.IsGrounded)
+#else
+        if (r.Path is BotPathDataManual path && ReferenceEquals(b.Mover.ActivePath, path) && b.Player.MovementContext.IsGrounded)
+#endif
         {
             b.Mover.CancelTacticalRoute(path.NavMeshPath);
         }

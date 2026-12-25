@@ -134,7 +134,11 @@ public class SelfActionDecisionClass : BotBase
         if (botOwner.WeaponManager?.Reload is { Reloading: true } reload)
         {
             _lastReloadTime = Time.time;
+#if SPT5
             if (Player.HandsController?.TryCast<Player.FirearmController>() is { } firearm && CombatReload.LoadsOneAtATime(firearm))
+#else
+            if (Player.HandsController is Player.FirearmController firearm && CombatReload.LoadsOneAtATime(firearm))
+#endif
             {
                 // Keep seeking cover even if this reload outlives the generic action timer
                 // or contact was restored while the bot was already reloading.
@@ -203,7 +207,11 @@ public class SelfActionDecisionClass : BotBase
         }
 
         if (
+#if SPT5
             Player.HandsController?.TryCast<Player.FirearmController>() is { } firearmController
+#else
+            Player.HandsController is Player.FirearmController firearmController
+#endif
             && (firearmController.IsInReloadOperation() || firearmController.IsInInteraction())
         )
         {
@@ -285,7 +293,11 @@ public class SelfActionDecisionClass : BotBase
             && TacticalRoleScope.Supports(Bot)
             && TacticalIntegration.Allows(Bot);
         double decisionRatio = _ammoRatio;
+#if SPT5
         if (tactical && Player.HandsController?.Item?.TryCast<Weapon>() is { } held)
+#else
+        if (tactical && Player.HandsController?.Item is Weapon held)
+#endif
         {
             var mag = held.GetCurrentMagazine();
             bool usesMagazine = held.ReloadMode != Weapon.EReloadMode.OnlyBarrel;
@@ -374,7 +386,11 @@ public class SelfActionDecisionClass : BotBase
         // CanReload itself may switch weapons. Decide whether to keep firing first.
         if (
             enemy != null
+#if SPT5
             && Player.HandsController?.Item?.TryCast<Weapon>() is { } ready
+#else
+            && Player.HandsController?.Item is Weapon ready
+#endif
             && (
                 CombatReload.KeepReady(
                     ready,
@@ -401,14 +417,22 @@ public class SelfActionDecisionClass : BotBase
 
         if (
             reload.CanReload(true, out var Magazine, out var list)
+#if SPT5
             && (Magazine != null || list?.Count > 0 && ReloadMagazineGain.HasRoomForLooseAmmo(Player.HandsController?.Item?.TryCast<Weapon>()))
+#else
+            && (Magazine != null || list?.Count > 0 && ReloadMagazineGain.HasRoomForLooseAmmo(Player.HandsController?.Item as Weapon))
+#endif
         )
         {
             if (
                 GlobalSettings.General.TacticalLoadout.CheckMagazineGain
                 && TacticalRoleScope.Supports(Bot)
                 && TacticalIntegration.Allows(Bot)
+#if SPT5
                 && Player.HandsController?.Item?.TryCast<Weapon>() is { } current
+#else
+                && Player.HandsController?.Item is Weapon current
+#endif
                 && ReloadMagazineGain.KeepCurrent(
                     current,
                     Player.InventoryController,
@@ -439,7 +463,9 @@ public class SelfActionDecisionClass : BotBase
             botOwner.ShootData.EndShoot();
             reload.Reloading = true;
             _lastReloadTime = Time.time;
+#if SPT5
             SAIN.Plugin.DecisionStats.SainReload(Bot);
+#endif
             if (Magazine != null)
             {
                 reload.ReloadMagazine(Magazine);
@@ -693,7 +719,11 @@ public class SelfActionDecisionClass : BotBase
             bool handsFree =
                 !BotOwner.Medecine.Using
                 && Player.HandsController is { } hands
+#if SPT5
                 && hands?.TryCast<IMedsController>() == null
+#else
+                && hands is not IMedsController
+#endif
                 && !hands.IsInInteractionStrictCheck();
             bool safe = handsFree && Bot.Cover.CanStartTreatmentHere(firstAid: !operating);
             bool areaClear = !operating || safe && cover != null && Bot.Medical.Surgery.CheckAreaClearForSurgery();
@@ -800,6 +830,7 @@ public class SelfActionDecisionClass : BotBase
 
         reload.CheckReloadLongTime();
 
+#if SPT5
         if (reload.Reloading && timeSinceChange > 8f)
         {
             SAIN.Plugin.DecisionStats.ReloadCancelled(Bot);
@@ -807,6 +838,9 @@ public class SelfActionDecisionClass : BotBase
             return false;
         }
         return reload.Reloading;
+#else
+        return reload.Reloading && timeSinceChange <= 8f;
+#endif
     }
 
     private bool checkContinueSurgery(out ESelfActionType Decision)
@@ -818,7 +852,11 @@ public class SelfActionDecisionClass : BotBase
         }
 
         var medical = Bot.Medical;
+#if SPT5
         bool treating = BotOwner.Medecine.SurgicalKit.Using || Player.HandsController?.TryCast<IMedsController>() != null;
+#else
+        bool treating = BotOwner.Medecine.SurgicalKit.Using || Player.HandsController is IMedsController;
+#endif
         if (medical.Surgery.Tactical && _treatment.TimedOut(Time.time, true, treating))
         {
             Bot.Cover.ClearMedicalCover();
@@ -857,7 +895,11 @@ public class SelfActionDecisionClass : BotBase
         }
 
         float now = Time.time;
+#if SPT5
         bool treating = BotOwner.Medecine.Using || Player.HandsController?.TryCast<IMedsController>() != null;
+#else
+        bool treating = BotOwner.Medecine.Using || Player.HandsController is IMedsController;
+#endif
         if (treating)
         {
             _aidUsedInChain = _aidUsedOnPart = true;
@@ -1316,7 +1358,11 @@ public class SelfActionDecisionClass : BotBase
                     currentAmmo > 0
                     && TacticalRoleScope.OwnsNativeCorrections(Bot)
                     && GlobalSettings.General.TacticalLoadout.CheckMagazineGain
+#if SPT5
                     && BotOwner.WeaponManager.CurrentWeapon?.TryCast<Weapon>() is { } held
+#else
+                    && BotOwner.WeaponManager.CurrentWeapon is Weapon held
+#endif
                     && ReloadMagazineGain.NonfeedingMagazine(held)
                 )
                 {
