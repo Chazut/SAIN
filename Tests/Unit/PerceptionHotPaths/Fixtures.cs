@@ -53,8 +53,13 @@ namespace UnityEngine
     public static class Physics
     {
         public static Collider[] Hits=[];
+#if SPT5
         public static int OverlapBoxNonAlloc(Vector3 origin,Vector3 extents,Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<Collider> dest,Quaternion rot,LayerMask mask)
         { Array.Copy(Hits,dest.Buffer,Hits.Length); return Hits.Length; }
+#else
+        public static int OverlapBoxNonAlloc(Vector3 origin,Vector3 extents,Collider[] dest,Quaternion rot,LayerMask mask)
+        { Array.Copy(Hits,dest,Hits.Length); return Hits.Length; }
+#endif
     }
 }
 namespace EFT

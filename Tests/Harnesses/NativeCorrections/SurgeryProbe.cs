@@ -11,7 +11,11 @@ internal partial class SurgeryProbe
             get => _using && !_lastIsCanceled;
             set { _using = value; if (value) _lastIsCanceled = false; }
         }
+#if SPT5
         public Il2CppSystem.Nullable<Limb> _bodyPartToHeal;
+#else
+        public Limb? _bodyPartToHeal;
+#endif
         public object CurUsingMeds;
         public int Cancels,Starts;
         public Action Canceled;

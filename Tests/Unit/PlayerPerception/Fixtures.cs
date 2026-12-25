@@ -1,8 +1,13 @@
 using EFT;
 using SAIN.Components.PlayerComponentSpace;
 using SAIN.Preset.Shared.Enums;
-using SAIN.ManagedJobs;
 using UnityEngine;
+#if SPT5
+using SAIN.ManagedJobs;
+#else
+using Unity.Collections;
+using Unity.Jobs;
+#endif
 
 namespace SAIN.SAINComponent.Classes.EnemyClasses
 {
@@ -16,8 +21,13 @@ namespace SAIN.SAINComponent.Classes.EnemyClasses
 
 namespace EFT.InventoryLogic
 {
+#if SPT5
     public class ThrowWeap : Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase;
     public class Meds : Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase;
+#else
+    public class ThrowWeap;
+    public class Meds;
+#endif
 }
 
 namespace EFT
@@ -149,7 +159,11 @@ namespace UnityEngine
     }
 }
 
+#if SPT5
 namespace SAIN.ManagedJobs
+#else
+namespace Unity.Jobs
+#endif
 {
     public struct JobHandle
     {
@@ -164,7 +178,11 @@ namespace SAIN.ManagedJobs
     }
 }
 
+#if SPT5
 namespace SAIN.ManagedJobs
+#else
+namespace Unity.Collections
+#endif
 {
     public enum Allocator { Persistent }
     public struct NativeArray<T>
@@ -187,6 +205,7 @@ namespace SAIN.ManagedJobs
         }
     }
 }
+#if SPT5
 
 namespace SAIN.ManagedJobs
 {
@@ -196,3 +215,4 @@ namespace SAIN.ManagedJobs
             => UnityEngine.RaycastCommand.ScheduleBatch(commands, hits, batch);
     }
 }
+#endif

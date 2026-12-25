@@ -6,7 +6,12 @@ using SAIN.Components.Helpers;
 using SAIN.Components.PlayerComponentSpace;
 using SAIN.Preset.Shared.Enums;
 using SAIN.SAINComponent.Classes.EnemyClasses;
+#if SPT5
 using SAIN.ManagedJobs;
+#else
+using Unity.Collections;
+using Unity.Jobs;
+#endif
 using UnityEngine;
 
 CheckEnemyTransitions();

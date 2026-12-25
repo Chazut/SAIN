@@ -4,7 +4,11 @@ using SAIN.SAINComponent.Classes.EnemyClasses;
 using SAIN.SAINComponent.SubComponents.CoverFinder;
 using UnityEngine;
 using SAIN.Components;
+#if SPT5
 using SAIN.ManagedJobs;
+#else
+using Unity.Jobs;
+#endif
 
 SAIN.Components.PlayerComponentSpace.PartsFixture.Verify();
 ScavChecks.Verify();

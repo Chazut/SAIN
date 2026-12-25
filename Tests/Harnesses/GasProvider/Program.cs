@@ -1,9 +1,13 @@
-using BepInEx.Unity.IL2CPP;
 using EFT;
 using Manimal.CSGas;
 using Manimal.CSGas.Gas;
 using SAIN.Interop;
 using UnityEngine;
+#if SPT5
+using BepInEx.Unity.IL2CPP;
+#else
+using BepInEx.Bootstrap;
+#endif
 
 int checks = 0;
 void Require(bool condition, string label)
@@ -14,9 +18,11 @@ void Require(bool condition, string label)
 
 var provider = new ManimalGasBridge();
 Require(!provider.Discover() && !provider.HasTrackedVolumes, "optional provider absent");
+#if SPT5
 IL2CPPChainloader.Instance.Plugins.Add(ManimalGasBridge.Guid, new Info());
 Require(provider.Discover(), "IL2CPP chainloader exposes the supported provider");
 IL2CPPChainloader.Instance.Plugins.Clear();
+#endif
 var assembly = typeof(CsGasCloud).Assembly;
 Require(!provider.Bind(assembly, new Version(3, 0, 0)), "unknown version isolated");
 foreach (var entry in new[] { (GasVariant.Cs, "CS"), (GasVariant.Rda68, "RDA-68"), (GasVariant.Rda78, "RDA-78") })

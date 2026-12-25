@@ -1,5 +1,7 @@
+#if SPT5
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 
+#endif
 namespace EFT
 {
     using InventoryLogic;
@@ -33,11 +35,19 @@ namespace EFT.InventoryLogic
     }
     internal class ContainerCollection : Item
     {
+#if SPT5
         internal Il2CppSystem.Collections.Generic.List<Container> Containers = new();
+#else
+        internal List<Container> Containers = new();
+#endif
     }
     internal class Container
     {
+#if SPT5
         internal Il2CppSystem.Collections.Generic.List<Item> Items = new();
+#else
+        internal List<Item> Items = new();
+#endif
     }
     internal class CartridgeStack
     {
@@ -87,11 +97,19 @@ namespace EFT.InventoryLogic
     {
         internal List<Item> Reachable = new();
         internal Inventory Inventory = new();
+#if SPT5
         internal void GetReachableItemsOfTypeNonAlloc<T>(Il2CppSystem.Collections.Generic.IList<T> items, Predicate<T> filter) where T : Item
+#else
+        internal void GetReachableItemsOfTypeNonAlloc<T>(IList<T> items) where T : Item
+#endif
         {
             foreach (var item in Reachable.OfType<T>()) items.Add(item);
         }
+#if SPT5
         internal void GetAcceptableItemsNonAlloc<T>(Il2CppStructArray<EquipmentSlot> slots, Il2CppSystem.Collections.Generic.IList<T> items, Predicate<T> accept, object extra) where T : Item
+#else
+        internal void GetAcceptableItemsNonAlloc<T>(EquipmentSlot[] slots, IList<T> items, Predicate<T> accept = null) where T : Item
+#endif
         {
             foreach (var item in Reachable.OfType<T>().Where(item => accept == null || accept(item))) items.Add(item);
         }

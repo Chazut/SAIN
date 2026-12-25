@@ -18,7 +18,11 @@ internal static class CoverPathChecks
                 expected += (NavMesh.Route[i-1] - NavMesh.Route[i]).magnitude;
             if (count != length || !corners.Take(count).SequenceEqual(NavMesh.Route)
                 || path.PathLength != expected || path.RoundedPathLength != (int)expected
+#if SPT5
                 || NavMeshPath.Reads != 1)
+#else
+                || NavMeshPath.Reads != (length is >= 2 and < 32 ? 0 : 1))
+#endif
                 throw new Exception($"Incorrect cover path for {length} corners");
             path.CalcPath(default, default);
             if (path.PathLength != expected) throw new Exception("Relocation distance changed");
@@ -44,7 +48,16 @@ namespace UnityEngine.AI
         public NavMeshPathStatus status;
         public static int Reads;
         public Vector3[] corners { get { Reads++; return NavMesh.Route.ToArray(); } }
+#if SPT5
         public int GetCornersNonAlloc(Vector3[] buffer) => throw new InvalidOperationException("IL2CPP does not write back to managed corner arrays.");
+#else
+        public int GetCornersNonAlloc(Vector3[] buffer)
+        {
+            int count = Math.Min(buffer.Length, NavMesh.Route.Length);
+            Array.Copy(NavMesh.Route, buffer, count);
+            return count;
+        }
+#endif
         public void ClearCorners() { }
     }
     public static class NavMesh

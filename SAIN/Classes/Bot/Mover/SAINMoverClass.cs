@@ -610,8 +610,12 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
             && (BotOwner.Mover.CurrentState != EBotMoverState.NearDoor && !BotOwner.DoorOpener.Interacting) // Door interact animations won't play
 #if SPT5
             && (Player.HandsController?.TryCast<Player.FirearmController>() is { } fireCont && !fireCont.IsInRemoveOperation()); // Gets stuck indefinitely in operation
+#else
+            && (Player.HandsController is Player.FirearmController fireCont && !fireCont.IsInRemoveOperation()); // Gets stuck indefinitely in operation
+#endif
     }
 
+#if SPT5
     // SPT 5.0 (game 1.3.5) [game]: a weapon check (check-ammo / check-chamber) started in patrol stance (animator Patrol=1)
     // sends the weapon animator's base layer into a looping state that has no UtilityOperationStart event and no exit while
     // Patrol stays 1. The check times out after 2.5 s ("UtilityOperationEvent not found on <weapon model>"), and every later
@@ -647,10 +651,8 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
     private static bool InWeaponCheck(Player.FirearmController firearmController)
     {
         return firearmController.CurrentHandsOperation?.TryCast<Player.FirearmController.UtilityOperation>() != null;
-#else
-            && (Player.HandsController is Player.FirearmController fireCont && !fireCont.IsInRemoveOperation()); // Gets stuck indefinitely in operation
-#endif
     }
+#endif
 
     private bool CanSetPatrol()
     {

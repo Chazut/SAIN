@@ -6,8 +6,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../../SAIN.Preset.Shared/SAIN.Preset.Shared.csproj" />
-    <Compile Include="../../../SAIN/Helpers/SAINJson.cs" Link="SAINJson.cs" />
     <Compile Include="../../../SAIN/Classes/Bot/SAINAILimit.cs" Link="SAINAILimit.cs" />
     <Compile Include="../../../SAIN/Classes/Bot/TacticalRoleScope.cs" Link="TacticalRoleScope.cs" />
   </ItemGroup>
+  <Import Project="../../Shared/ClientJson.props" />
 </Project>

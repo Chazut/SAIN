@@ -1,12 +1,14 @@
-extern alias MathUnity;
-global using Color = MathUnity::UnityEngine.Color;
-global using Mathf = MathUnity::UnityEngine.Mathf;
-global using Vector3 = MathUnity::UnityEngine.Vector3;
 using SAIN.SAINComponent.Classes.EnemyClasses;
 using UnityEngine;
 
 namespace UnityEngine
 {
+    public readonly record struct Color(float r, float g, float b)
+    {
+        public static Color white => new(1, 1, 1);
+        public float grayscale => 0.299f * r + 0.587f * g + 0.114f * b;
+    }
+
     public class Object
     {
         public static Light[] Scene = [];

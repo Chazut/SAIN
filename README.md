@@ -1,28 +1,32 @@
-# SAIN for SPT 5
+# SAIN for SPT 4.1 and 5.0
 
-This development branch combines Fums' SPT 5 port with SAIN 5.0.0 RC3, including Combat Tactics from COMET. It also includes the [active preset API](docs/Active-preset.md) and controls for suppressive fire into bushes. Use a separate working directory for older SPT versions.
+Both builds of SAIN 5.0.0 RC3 share this source tree. Fums' port provides the IL2CPP implementation for SPT 5. Both targets include Combat Tactics from COMET, the [active preset API](docs/Active-preset.md) and controls for suppressive fire into bushes.
 
 ## Install
 
-1. Start SPT 5 once so BepInEx generates its IL2CPP interop assemblies. Install BigBrain 2.0.0 or a compatible later version.
+1. Choose the package and BigBrain release that match your SPT installation. For SPT 5, use BigBrain 2.0.0 or a compatible later version.
 2. Close the game and server. Back up your settings and remove standalone COMET from both the plugins and server mods directories.
-3. Copy the contents of `Build/` into your SPT 5 folder. Keep the client and server on the same build.
+3. Copy the package's `BepInEx` and `SPT_Runtime` directories into your SPT folder. Keep the client and server on the same build. Only the 4.1 client ships Burst libraries.
 4. Start the server and game. Press **F6** to open the server's preset editor in a browser. Select **Combat tactics** to change the difficulty or choose **Off** to use SAIN without COMET tactics.
 
 [Combat Tactics settings](docs/Tactical-presets.md) cover opponent filters and scope. With **Limit AI vs AI** enabled, distant bots can fight without using the extra tactical decisions.
 
 ## Build and test
 
-Use the .NET 10 SDK, PowerShell 7 and Python 3. Set the environment variable `SPTPath` to the game directory or create a local `spt-path.txt` containing that path. The client references the installed game, BepInEx and BigBrain. The server references the assemblies in `SPT_Runtime`.
+Use the .NET 10 SDK, PowerShell 7 and Python 3. Replace the sample paths below with your installations. The 4.1 build uses NuGet and the libraries in `References/`. For SPT 5, start the game once to generate the BepInEx interop assemblies. The server uses the matching DLLs from `SPT_Runtime`.
 
 ```powershell
-$env:SPTPath = 'D:\Games\SPT5'
-dotnet build SAIN.slnx -c Release
-./Tests/Verify.ps1
-./Tests/Integration/PackagedEditor/Verify.ps1
+dotnet build SAIN.slnx -c Release -p:SPTVersion=4.1
+dotnet build SAIN.slnx -c Release -p:SPTVersion=5.0 -p:SPTPath='D:\Games\SPT5'
+./Tests/Verify.ps1 -SPTVersion 4.1 -SPTPath 'D:\Games\SPT-4.1'
+./Tests/Verify.ps1 -SPTVersion 5.0 -SPTPath 'D:\Games\SPT5'
+./Tests/Integration/PackagedEditor/Verify.ps1 -SPTVersion 4.1
+./Tests/Integration/PackagedEditor/Verify.ps1 -SPTVersion 5.0 -SPTPath 'D:\Games\SPT5'
 ```
 
-The package goes into `Build/`. The packaged editor test accepts `-FikaCore` for an optional Fika fixture. Test the actual client in a DEV raid before distributing builds. The hosted release workflow requires access to the SPT 5 reference assemblies.
+The default target is 4.1. Builds stage their packages in `Build/4.1/` and `Build/5.0/` and leave the game untouched. The hosted release workflow packages 4.1. Build SPT 5 locally with the matching game references.
+
+Keep gameplay rules in shared code. Use `#if SPT5` around differences in the engine, native types and server contracts. MSBuild defines the symbol for 5.0. Run both [test suites](Tests/README.md) and check a DEV raid on each platform before distributing a change. The packaged editor test accepts `-FikaCore` for an optional local fixture.
 
 ## Credits
 

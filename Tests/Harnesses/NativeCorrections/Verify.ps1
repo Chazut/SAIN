@@ -9,10 +9,12 @@ function Read-Method([string]$file, [string]$signature) {
 $path = 'Classes/Bot/EnemyClasses/Path/SAINEnemyPath.cs'
 $methods = @(
     'using Vector3 = System.Numerics.Vector3;'
-    'using EBodyPart = SurgeryProbe.Limb;'
-    'namespace SAIN.Helpers { using NavMeshPath = global::VisionPath.Source; using Mathf = System.Math; internal static class NavMeshCompat {'
-    (Read-Method 'Helpers/NavMeshCompat.cs' 'public static int GetCorners')
-    '} }'
+    if ($env:SPTVersion -eq '5.0') {
+        'using EBodyPart = SurgeryProbe.Limb;'
+        'namespace SAIN.Helpers { using NavMeshPath = global::VisionPath.Source; using Mathf = System.Math; internal static class NavMeshCompat {'
+        (Read-Method 'Helpers/NavMeshCompat.cs' 'public static int GetCorners')
+        '} }'
+    }
     'internal static partial class SceneSegments {'
     (Read-Method 'Helpers/Vector.cs' 'internal static Vector3 DangerPoints')
     '}'

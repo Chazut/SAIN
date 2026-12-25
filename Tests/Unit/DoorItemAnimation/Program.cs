@@ -1,5 +1,7 @@
 using SAIN.SAINComponent.Classes.Tactics;
+#if SPT5
 using Il2CppInterop.Runtime.InteropTypes;
+#endif
 
 var item = new object();
 var original = new object();
@@ -11,12 +13,14 @@ void Check(bool valid, string message)
     if (!valid) throw new Exception(message);
     passed++;
 }
+#if SPT5
 
 var native = new DoorItemAnimation(new Il2CppObjectBase { Pointer = 1001 }, new Il2CppObjectBase { Pointer = 1002 }, 2.5f);
 Check(native.InHands(new Il2CppObjectBase { Pointer = 1001 }), "A new wrapper for the same item keeps ownership.");
 Check(native.BlocksUse(1, new Il2CppObjectBase { Pointer = 1002 }, false), "A new hands wrapper keeps the transition reserved.");
 Check(!native.InHands(new Il2CppObjectBase { Pointer = 1003 }), "A different native item stays independent.");
 Check(!GameIdentity.Same(new Il2CppObjectBase(), new Il2CppObjectBase()), "Two null native pointers do not prove identity.");
+#endif
 
 Check(request.BlocksUse(1, original, false), "The current draw still owns the original hands.");
 Check(request.BlocksUse(1, null, false), "Empty hands during the requested transition remain reserved.");

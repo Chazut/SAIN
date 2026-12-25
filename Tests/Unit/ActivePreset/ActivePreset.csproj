@@ -6,9 +6,12 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <Import Project="../SainServerTests.props" />
-  <ItemGroup>
+  <ItemGroup Condition="'$(SPTVersion)' == '5.0'">
     <Compile Include="../../../SAIN/Helpers/SAINJson.cs" />
     <Compile Include="../../../SAIN/Preset/Server/ServerConfigClient.cs" />
     <Compile Include="../TacticalProfiles/ClientTransport.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(SPTVersion)' == '4.1'">
+    <Compile Remove="ServerRoundTrip.cs" />
   </ItemGroup>
 </Project>

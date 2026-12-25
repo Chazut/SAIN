@@ -95,7 +95,11 @@ Require("RushEnemyAction", "TryRushJump", "ContactManeuvers.NativeRushJump");
 Require("FreezeAction", "Update", "ContactManeuvers.TickCover");
 Require("FreezeAction", "OnSteeringTicked", "BotAction.TryShootAnyTarget", "ContactManeuvers.WatchApproach", "ContactManeuvers.get_CoverLookPoint");
 Require("ContactManeuvers", "get_CoverLookPoint", "OutdoorRelocation.get_Holding", "CoverFeintPolicy.get_LookPoint");
+#if SPT5
 Require("ContactManeuvers", "TryPlanFeintPoint", "CoverFeintPolicy.PeekOffset", "NavMeshCompat.Raycast", "CoverFeintPolicy.Plan");
+#else
+Require("ContactManeuvers", "TryPlanFeintPoint", "CoverFeintPolicy.PeekOffset", "NavMesh.Raycast", "CoverFeintPolicy.Plan");
+#endif
 Require("ContactManeuvers", "TickCover", "ContactManeuvers.TryPlanFeintPoint", "CoverFeintPolicy.get_OppositePeekProbe");
 Require("ContactManeuvers", "CloseFight", "CombatStep.Observe", "FirePause.TryStart", "ContactManeuvers.Corner", "ContactManeuvers.Head");
 Require("ContactManeuvers", "CloseFight", "SAINMoverClass.TryStopForFiringPause", "ContactManeuvers.ApplyFiringPauseInput");

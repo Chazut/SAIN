@@ -40,6 +40,7 @@ internal partial class EnemyProjectile
         {round.TimeSinceThrown=age;p.UpdateDangerGrenade();check(p.DangerGrenade==null,"disabled registered gas at the scatter boundary");}
         round.Grenade=new Grenade();
         foreach(float d in new[]{17.99f,18f,18.01f})
+#if SPT5
         {
             // A new threat enters at 18 m. An existing order has a distinct release threshold.
             p.DangerGrenade=null;
@@ -58,6 +59,9 @@ internal partial class EnemyProjectile
             check((p.DangerGrenade==round)==active && (p.Reaction==EGrenadeReaction.Scatter)==active,
                 "Avoidance stays active below 23 m and cannot restart above 18 m");
         }
+#else
+        {round.DangerPoint=new(d,0,0);p.UpdateDangerGrenade();check((p.DangerGrenade==round)==(d<18),"Strict danger radius");}
+#endif
         round.DangerPoint=Vector3.One;p.UpdateDangerGrenade();round.CanReact=false;p.UpdateDangerGrenade();
         check(p.DangerGrenade==null && p.Reaction==EGrenadeReaction.None,"Expired tracker releases the prior order");
     }

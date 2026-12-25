@@ -114,6 +114,7 @@ wounds.Status(ETagStatus.Healthy); wounds.Status(ETagStatus.Dying); EFTMath.Resu
 Require(wounds.Tick() && wounds.Bot.Talk.Count==1 && EFTMath.Rolls==2,"heal then new wound");
 Time.time+=40;
 Require(!wounds.Tick() && EFTMath.Rolls==2,"elapsed cooldown cannot reroll the same wound");
+#if SPT5
 var nativeA = new Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase { Pointer = 7 };
 var nativeB = new Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase { Pointer = 7 };
 Require(GameIdentity.Same(nativeA, nativeB), "Two wrappers for one native game object");
@@ -122,6 +123,7 @@ Require(!GameIdentity.Same(nativeA, nativeB), "Distinct native game objects");
 nativeA.Pointer = nativeB.Pointer = 0;
 Require(!GameIdentity.Same(nativeA, nativeB), "Disposed wrappers do not alias each other");
 Require(GameIdentity.Same(nativeA, nativeA), "A disposed wrapper still equals its own reference");
+#endif
 Console.WriteLine($"{checks} native correction checks passed.");
 
 internal sealed class Target { public bool EnemyKnown=true, IsCurrentEnemy=true; public Places KnownPlaces=new(); }

@@ -44,11 +44,13 @@ internal sealed class FirstAidStartPatch : ModulePatch
         _starts[__instance.Pointer] = Time.time;
 #else
         _starts.GetOrCreateValue(__instance).Value = Time.time;
+#endif
     }
 
+#if !SPT5
     private sealed class StartTime
     {
         public float Value;
-#endif
     }
+#endif
 }

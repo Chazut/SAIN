@@ -24,6 +24,7 @@ Tick(58, true, "Treatment completed");
 mover.Combat(60);
 mover.GlobalSettings.General.HoldPostCombatReady = false;
 Tick(61, true, "Disabled preset preserves native patrol");
+#if SPT5
 if (mover.ReadyForWeaponCheck()) throw new Exception("A weapon check should first drop patrol stance");
 Tick(61.5f, false, "No patrol during the weapon check settling window");
 if (mover.ReadyForWeaponCheck()) throw new Exception("Weapon check started before the animator settled");
@@ -34,6 +35,7 @@ firearm.CurrentHandsOperation = new Player.FirearmController.UtilityOperation();
 Tick(64, false, "An active weapon check outlasts the minimum hold");
 firearm.CurrentHandsOperation = null;
 Tick(65, true, "Patrol resumes after the weapon check");
+#endif
 Console.WriteLine($"{checks} native post-combat stance transitions passed.");
 
 internal partial class Mover
@@ -75,8 +77,10 @@ internal class Player
     internal object HandsController = new FirearmController();
     internal class FirearmController
     {
+#if SPT5
         internal class UtilityOperation { }
         internal object CurrentHandsOperation;
+#endif
         internal bool IsAiming => false;
         internal bool IsInRemoveOperation() => false;
         internal bool IsInReloadOperation() => false;

@@ -1,4 +1,10 @@
-using Il2CppInterop.Runtime.InteropTypes.Arrays;
+#if SPT5
+using ColliderBuffer = Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<UnityEngine.Collider>;
+using HitBuffer = Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<UnityEngine.RaycastHit>;
+#else
+using ColliderBuffer = UnityEngine.Collider[];
+using HitBuffer = UnityEngine.RaycastHit[];
+#endif
 
 namespace UnityEngine
 {
@@ -33,16 +39,16 @@ namespace UnityEngine
         public static Func<bool,float,int,Collider[]> Results;
         public static readonly List<(bool sweep,float radius,int capacity)> Calls=[];
         public static readonly List<Vector3> SwingTips=[];
-        public static int OverlapCapsuleNonAlloc(Vector3 a,Vector3 b,float radius,Il2CppReferenceArray<Collider> hits,int mask,QueryTriggerInteraction trigger)
+        public static int OverlapCapsuleNonAlloc(Vector3 a,Vector3 b,float radius,ColliderBuffer hits,int mask,QueryTriggerInteraction trigger)
         {
             Calls.Add((false,radius,hits.Length));
             if (radius < .1f) SwingTips.Add(b);
             var injected=Results(false,radius,hits.Length);
             int n=Math.Min(hits.Length,injected.Length);
-            Array.Copy(injected,hits.Buffer,n);
+            for(int i=0;i<n;i++) hits[i]=injected[i];
             return n;
         }
-        public static int CapsuleCastNonAlloc(Vector3 a,Vector3 b,float radius,Vector3 direction,Il2CppStructArray<RaycastHit> hits,float length,int mask,QueryTriggerInteraction trigger)
+        public static int CapsuleCastNonAlloc(Vector3 a,Vector3 b,float radius,Vector3 direction,HitBuffer hits,float length,int mask,QueryTriggerInteraction trigger)
         {
             Calls.Add((true,radius,hits.Length));
             var injected=Results(true,radius,hits.Length);

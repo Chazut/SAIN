@@ -1,13 +1,21 @@
 using System;
 using System.Collections.Generic;
-using BepInEx.Unity.IL2CPP;
 using SAIN.Components;
 using SAIN.SAINComponent.Classes;
+#if SPT5
+using BepInEx.Unity.IL2CPP;
+#else
+using BepInEx.Bootstrap;
+#endif
 
 // Each run gets the same one-time plugin discovery as a fresh game process.
 var mode = args[0];
 SAIN.SAINPlugin.LoadedPreset.GlobalSettings.CombatTacticsEnabled = mode != "off";
+#if SPT5
 void Load(string guid, object instance) => IL2CPPChainloader.Instance.Plugins.Add(guid, new PluginInfo { Instance = instance });
+#else
+void Load(string guid, object instance) => Chainloader.PluginInfos.Add(guid, new PluginInfo { Instance = instance });
+#endif
 if (mode == "standalone") Load("com.chazut.comet", new BotComponent());
 if (mode == "host" || mode == "client") Load("com.fika.core", new BotComponent());
 if (mode == "unknown-fika") Load("com.fika.core", new object());
@@ -104,14 +112,22 @@ namespace SAIN
     internal sealed class TestSettings { internal bool CombatTacticsEnabled = true; }
     internal static class Logger { internal static void LogWarning(object message) => Console.WriteLine(message); }
 }
+#if SPT5
 namespace BepInEx.Unity.IL2CPP
+#else
+namespace BepInEx.Bootstrap
+#endif
 {
     internal sealed class PluginInfo { public object Instance; }
+#if SPT5
     internal sealed class IL2CPPChainloader
     {
         public static readonly IL2CPPChainloader Instance = new();
         public readonly Dictionary<string, PluginInfo> Plugins = new();
     }
+#else
+    internal static class Chainloader { public static readonly Dictionary<string, PluginInfo> PluginInfos = new(); }
+#endif
 }
 namespace Fika.Core.Main.Utils
 {

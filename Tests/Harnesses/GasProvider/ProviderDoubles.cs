@@ -125,9 +125,13 @@ namespace BepInEx.Configuration
     }
 }
 
+#if SPT5
 namespace BepInEx.Unity.IL2CPP.Configuration { }
 
 namespace BepInEx.Unity.IL2CPP
+#else
+namespace BepInEx.Bootstrap
+#endif
 {
     public class Info
     {
@@ -140,10 +144,16 @@ namespace BepInEx.Unity.IL2CPP
         public Version Version = new(2, 0, 0);
     }
 
+#if SPT5
     public sealed class IL2CPPChainloader
     {
         public static IL2CPPChainloader Instance { get; } = new();
         public Dictionary<string, Info> Plugins = new();
+#else
+    public static class Chainloader
+    {
+        public static Dictionary<string, Info> PluginInfos = new();
+#endif
     }
 }
 

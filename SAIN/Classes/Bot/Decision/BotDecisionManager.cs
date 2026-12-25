@@ -346,7 +346,9 @@ public class BotDecisionManager(SAINDecisionClass decisionClass) : BotSubClass<S
     {
         ApplyDecisions(solo, squad, self, enemy, false);
     }
+#endif
 
+#if SPT5
     private void ApplyDecisions(ECombatDecision solo, ESquadDecision squad, ESelfActionType self, Enemy enemy, bool urgent)
 #else
     private void SetDecisions(ECombatDecision solo, ESquadDecision squad, ESelfActionType self, Enemy enemy, bool urgent = false)

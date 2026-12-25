@@ -622,8 +622,12 @@ public static class BigBrainHandler
         {
 #if SPT5
             AddCustomLayersToBrains([nameof(EBrain.ExUsec), nameof(EBrain.ExUsecFree)], true);
+#else
+            AddCustomLayersToBrains([nameof(EBrain.ExUsec)], true);
+#endif
         }
 
+#if SPT5
         private static void AddCustomLayersToSentries()
         {
             List<string> brainList = [nameof(EBrain.Sentry)];
@@ -634,10 +638,8 @@ public static class BigBrainHandler
             BrainManager.AddCustomLayer(typeof(SAINFlashedLayer), brainList, 85);
             BrainManager.AddCustomLayer(typeof(CombatSquadLayer), brainList, settings.SAINCombatSquadLayerPriority);
             BrainManager.AddCustomLayer(typeof(CombatSoloLayer), brainList, settings.SAINCombatSoloLayerPriority);
-#else
-            AddCustomLayersToBrains([nameof(EBrain.ExUsec)], true);
-#endif
         }
+#endif
 
         private static void AddCustomLayersToBloodHounds()
         {

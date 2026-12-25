@@ -1,3 +1,4 @@
+#if SPT5
 // Keep native calls and managed projections distinct to exercise the production
 // scratch list, filtering and enumeration logic against the fixture inventory.
 namespace Il2CppSystem
@@ -35,3 +36,4 @@ namespace Il2CppSystem.Collections.Generic
         public TItem Cast<TItem>() where TItem : class => (TItem)(object)this;
     }
 }
+#endif

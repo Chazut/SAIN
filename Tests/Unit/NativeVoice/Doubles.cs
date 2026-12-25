@@ -15,7 +15,11 @@ namespace HarmonyLib
     }
 }
 
+#if SPT5
 namespace SPTushonka.Reflection.Patching
+#else
+namespace SPT.Reflection.Patching
+#endif
 {
     public abstract class ModulePatch { protected abstract MethodBase GetTargetMethod(); }
     public class PatchPrefixAttribute : Attribute;
@@ -80,7 +84,11 @@ namespace EFT
     {
         public BotOwner _owner;
         public void Say() { }
+#if SPT5
         public void SayFromQuery() { }
+#else
+        public void ManualUpdate() { }
+#endif
     }
 }
 
@@ -114,8 +122,10 @@ namespace SAIN
     {
         public static bool IsPlayerScav(Profile profile) => profile.PlayerScavMarker;
         public static BotComponent Bot { get; } = new();
+#if SPT5
         public static bool GetSAIN(Player actor, out BotComponent bot) => GetSAIN(actor?.ProfileId, out bot);
         public static bool GetSAIN(BotOwner owner, out BotComponent bot) => GetSAIN(owner?.ProfileId, out bot);
+#endif
         public static bool GetSAIN(string id, out BotComponent bot)
         {
             bot = Bot;

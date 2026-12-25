@@ -34,7 +34,11 @@ internal enum ESquadDecision {None,Support}
 internal enum EMode {Crossfire,ManeuverFlank}
 internal enum EnvironmentType {Outdoor,Indoor}
 internal enum NavMeshPathStatus {PathComplete,Partial}
+#if SPT5
 internal class NavMeshPath {internal NavMeshPathStatus status; internal Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3> corners = new(0);}
+#else
+internal class NavMeshPath {internal NavMeshPathStatus status; internal Vector3[] corners=[];}
+#endif
 internal record struct NavMeshHit(Vector3 position);
 internal static class NavMesh {
     public const int AllAreas=-1;
@@ -76,7 +80,11 @@ internal class Player {public EnvironmentType Environment; public Hands HandsCon
         internal bool IsInReloadOperation()=>Active;
         internal bool IsHandsProcessing()=>false;
     }}
+#if SPT5
 internal class Weapon : Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase {}
+#else
+internal class Weapon {}
+#endif
 internal static class ReloadMagazineGain {internal static bool HasRoomForLooseAmmo(object weapon)=>true;}
 internal class Hands {public object Item=new Weapon();}
 internal class MedHands : Hands, IMedsController {}

@@ -30,12 +30,14 @@ oldGame.Component = newGame.Component;
 DisposeGameWorldPatch.Prefix(oldGame);
 Require(newGame.Component.Calls == 0, "teardown accepted a mismatched world");
 DisposeGameWorldPatch.Prefix(new EFT.GameWorld());
+#if SPT5
 GameWorldComponent.Instance = newGame.Component;
 DisposeGameWorldPatch.Postfix();
 Require(SAIN.BigBrainHandler.Resets == 0, "A new game world still owns its brain registrations");
 GameWorldComponent.Instance = null;
 DisposeGameWorldPatch.Postfix();
 Require(SAIN.BigBrainHandler.Resets == 1, "The last game world releases its brain registrations");
+#endif
 
 CheckReplacement(new GameWorldComponent(),new GameWorldComponent());
 CheckReplacement(new BotManagerComponent(),new BotManagerComponent());
@@ -55,11 +57,17 @@ var oldSpawner = new BotSpawner();
 oldRegistry.Subscribe(oldSpawner);
 var replacementSpawner = new BotSpawner();
 oldRegistry.Subscribe(replacementSpawner);
+#if SPT5
 var old = new BotOwner("pmc") { Pointer = 1 };
+#else
+var old = new BotOwner("pmc");
+#endif
 oldRegistry.AddBot(old);
 var first = oldRegistry.GetSAIN(old);
+#if SPT5
 Require(ReferenceEquals(first, oldRegistry.GetSAIN(new BotOwner("pmc") { Pointer = 1 })), "A replacement wrapper lost the same native bot");
 Require(oldRegistry.GetSAIN(new BotOwner("pmc") { Pointer = 2 }) == null, "A foreign native bot inherited the existing profile");
+#endif
 int removals = 0;
 oldRegistry.OnBotRemoved += _ => removals++;
 oldSpawner.Remove(old);
@@ -67,7 +75,9 @@ Require(first.Disposals == 0, "an unsubscribed spawner removed a bot");
 var revived = new BotOwner("pmc");
 oldRegistry.AddBot(revived);
 var second = oldRegistry.GetSAIN(revived);
+#if SPT5
 Require(!SAIN.SAINEnableClass.Contains(first) && SAIN.SAINEnableClass.Contains(second), "Native registration survived replacement");
+#endif
 Require(oldRegistry.GetSAIN(old) == null, "lookup by retired actor returned its replacement");
 Require(first.Disposals == 1 && removals == 1 && oldRegistry.SAINBots.Count == 1, "replacement cleanup");
 oldRegistry.RemoveBot(old);
@@ -156,7 +166,11 @@ namespace EFT
         public void Remove(BotOwner bot) => OnBotRemoved?.Invoke(bot);
     }
     public class LeaveEvents { public event Action<BotOwner> OnLeave; public void Leave(BotOwner bot) => OnLeave?.Invoke(bot); }
+#if SPT5
     public class BotOwner(string id) : Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase
+#else
+    public class BotOwner(string id)
+#endif
     {
         public string ProfileId => id;
         public UnityEngine.GameObject gameObject = new();
@@ -189,7 +203,9 @@ namespace SAIN.Components
     using SAIN.Components.PlayerComponentSpace;
     public class GameWorldComponent
     {
+#if SPT5
         public static GameWorldComponent Instance;
+#endif
         public EFT.GameWorld GameWorld;
         public int Calls;
         public void DestroyComponent() => Calls++;
@@ -213,12 +229,16 @@ namespace SAIN.Components
         public int Disposals;
         public void Dispose() => Disposals++;
     }
+#if !SPT5
+    static class SAINEnableClass { public static bool IsSAINDisabledForBot(BotOwner owner) => false; }
+#endif
     static class Logger
     {
         internal static readonly List<object> Errors = [];
         public static void LogError(object msg) => Errors.Add(msg);
     }
 }
+#if SPT5
 namespace SAIN
 {
     internal static class SAINEnableClass
@@ -237,10 +257,15 @@ namespace SAIN
     }
 }
 namespace SPTushonka.Reflection.Patching
+#else
+namespace SPT.Reflection.Patching
+#endif
 {
     public abstract class ModulePatch { protected abstract System.Reflection.MethodBase GetTargetMethod(); }
     public class PatchPrefixAttribute : Attribute { }
+#if SPT5
     public class PatchPostfixAttribute : Attribute { }
+#endif
 }
 namespace HarmonyLib
 {
@@ -249,7 +274,9 @@ namespace HarmonyLib
         public static System.Reflection.MethodInfo Method(Type type, string name) => type.GetMethod(name);
     }
 }
-
+#if !SPT5
+namespace Newtonsoft.Json { class JsonConvert { public static T DeserializeObject<T>(string json) => default; } }
+#endif
 namespace SAIN.Preset.Server { static class ServerDataClient { public static string GetBotTypeExclusions() => "[]"; } }
 namespace SAIN.Preset.Shared.Enums { public enum ESainWildSpawnType { assault } }
 namespace SAIN.Extensions

@@ -6,10 +6,17 @@ internal partial class VisionPath
     private const int MAX_PATH_CORNERS = 128;
     private readonly Source PathToEnemy = new();
     private int PathCornerCount;
+#if SPT5
     internal sealed class Source
     {
         internal Vector3[] corners;
         internal int Reported { set => corners = value < 0 ? null : new Vector3[value]; }
+#else
+    private sealed class Source
+    {
+        internal int Reported;
+        internal int GetCornersNonAlloc(Vector3[] buffer) => Reported;
+#endif
     }
 
     private struct PathVisibilityConfig
@@ -29,7 +36,11 @@ internal partial class VisionPath
         path._pathCorners[0] = Vector3.Zero;
         path._pathCorners[1] = Vector3.UnitX;
         path._pathCorners[2] = new Vector3(1,3,0);
+#if SPT5
         path.PathToEnemy.corners = path._pathCorners[..3];
+#else
+        path.PathToEnemy.Reported = 3;
+#endif
         path.CacheCorners();
         var config = new PathVisibilityConfig { maxPathLength=2, stackHeight=1, spacing=1,
             distanceBetweenPoints=1, startHeightOffset=Vector3.Zero, heightStep=Vector3.UnitY };

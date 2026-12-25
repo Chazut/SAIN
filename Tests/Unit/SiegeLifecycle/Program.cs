@@ -303,6 +303,7 @@ Console.WriteLine($"{checks} room watch lifecycle checks passed.");
         Check(!contact.EnemyKnown && checker.WatchResets == pass, "reset once per contact loss");
     }
 }
+#if SPT5
 
 // SPT 5 can let go of an unseen, distant contact before the ordinary memory timer expires.
 {
@@ -322,3 +323,4 @@ Console.WriteLine($"{checks} room watch lifecycle checks passed.");
     Check(!contact.EnemyKnown, "release an unobserved, distant non-threat");
 }
 Console.WriteLine($"{checks} total siege and contact lifecycle checks passed.");
+#endif

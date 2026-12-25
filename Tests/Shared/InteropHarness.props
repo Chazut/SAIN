@@ -1,5 +1,5 @@
 <Project>
-  <ItemGroup>
+  <ItemGroup Condition="'$(SPTVersion)' == '5.0'">
     <Compile Include="$(MSBuildThisFileDirectory)InteropDoubles.cs" Link="InteropDoubles.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../SAIN/Helpers/GameIdentity.cs" Link="GameIdentity.cs" />
     <Using Include="SAIN" />

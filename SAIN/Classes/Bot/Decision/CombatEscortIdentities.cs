@@ -116,8 +116,10 @@ internal static class CombatEscortIdentities
         }
 
         Bind(null, null);
+#endif
     }
 
+#if !SPT5
     private static void Bind(GameWorldComponent current, BepInEx.BaseUnityPlugin plugin)
     {
         _world = current;
@@ -125,8 +127,8 @@ internal static class CombatEscortIdentities
         _identifications = new ConditionalWeakTable<Player, Identification>();
         _managerType = plugin?.GetType().Assembly.GetType("MoreBotsAPI.Components.FactionManager");
         _factionIndex = _managerType?.GetField("WildSpawnTypeFactionDict");
-#endif
     }
+#endif
 
     internal static EnemyIdentity IdentityOf(Player player)
     {

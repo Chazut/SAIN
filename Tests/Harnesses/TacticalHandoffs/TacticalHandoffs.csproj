@@ -2,7 +2,7 @@
   <PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings><NoWarn>0649</NoWarn></PropertyGroup>
   <ItemGroup>
     <Compile Include="obj/Native.cs" />
-    <Using Include="Handoffs.Vector3" Alias="Vector3" />
+    <Using Include="Handoffs.Vector3" Alias="Vector3" Condition="'$(SPTVersion)' == '5.0'" />
     <Compile Include="../../../SAIN/Classes/Bot/Tactics/PathCorners.cs" />
     <Compile Include="../../../SAIN/Classes/Bot/Tactics/DoorContactWindow.cs" />
     <Compile Include="../../../SAIN/Layers/AfterContactWindow.cs" />

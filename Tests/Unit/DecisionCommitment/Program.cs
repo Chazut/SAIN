@@ -1,8 +1,10 @@
-using System.Reflection;
-using SAIN.SAINComponent.Classes.EnemyClasses;
 using SAIN.Preset.Shared.Enums;
 using SAIN.SAINComponent.Classes.Decision;
 using UnityEngine;
+#if SPT5
+using System.Reflection;
+using SAIN.SAINComponent.Classes.EnemyClasses;
+#endif
 
 const float TICK = .11f;
 int checks = 0;
@@ -101,6 +103,7 @@ foreach (
     Tick(bot);
     Check(bot.CurrentCombatDecision == ECombatDecision.SeekCover, "Fire on the bot sends it to cover at once");
 }
+#if SPT5
 {
     // ORBIT's sniper patch resolves this method by name without specifying overload types.
     var hook = typeof(BotDecisionManager).GetMethod("SetDecisions", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -127,4 +130,5 @@ foreach (bool reloading in new[] { false, true })
     Tick(bot);
     Check(bot.CurrentCombatDecision == ECombatDecision.Retreat, "An empty weapon or ongoing reload permits immediate retreat");
 }
+#endif
 Console.WriteLine($"Passed {checks} decision commitment checks.");

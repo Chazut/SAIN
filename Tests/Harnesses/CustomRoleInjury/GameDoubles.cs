@@ -16,7 +16,11 @@ namespace UnityEngine
 
 namespace EFT
 {
+#if SPT5
     public enum EEnemyPartVisibleType { Sence }
+#else
+    public enum EBotEnemyCause { checkAddTODO }
+#endif
     public sealed class Health { public bool IsAlive = true; }
     public sealed class Player
     {
@@ -30,15 +34,27 @@ namespace EFT
         public Dictionary<Player, object> Enemies { get; } = [];
         public int Adds;
         public bool Ally;
+#if SPT5
         public BotGroup BotGroupHostility => this;
         public Dictionary<Player, object> Allies { get; } = [];
         public Dictionary<Player, object> Neutrals { get; } = [];
+#else
+        public bool Hostile = true;
+#endif
         public bool IsAlly(Player player) => Ally;
+#if !SPT5
+        public bool IsPlayerEnemy(Player player) => Hostile;
+#endif
         public void RegisterExisting(Player player) => Enemies.Add(player, new());
+#if SPT5
         public void ReportAboutEnemy(Player player, EEnemyPartVisibleType cause, BotOwner reporter)
         {
             if (cause != EEnemyPartVisibleType.Sence || reporter.BotsGroup != this || Allies.ContainsKey(player) || Neutrals.ContainsKey(player))
                 throw new InvalidOperationException("Invalid injury report to group hostility.");
+#else
+        public void AddEnemy(Player player, EBotEnemyCause cause)
+        {
+#endif
             Adds++;
             RegisterExisting(player);
         }

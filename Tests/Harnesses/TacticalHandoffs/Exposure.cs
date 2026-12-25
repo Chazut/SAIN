@@ -34,7 +34,11 @@ namespace Handoffs
     internal enum AISoundType {gun}
     internal enum SAINSoundType {GrenadeExplosion}
     internal enum EEnemyPlaceType {Hearing}
+#if SPT5
     internal enum EEnemyPartVisibleType {Sence}
+#else
+    internal enum EBotEnemyCause {checkAddTODO}
+#endif
     internal class GlobalEventDispatcher {public int Sounds; public void PlaySound(Player player,Vector3 position,float range,AISoundType kind)=>Sounds++;}
     internal class Singleton<T> where T:new(){internal static T Instance=new();}
     internal class SAINHearingReport {public Vector3 position; public SAINSoundType soundType; public EEnemyPlaceType placeType;public bool isDanger,shallReportToSquad;}
@@ -46,10 +50,15 @@ namespace Handoffs
     }
     internal class Group {
         public Dictionary<Player,bool> Enemies=[];public int Searches;
+#if SPT5
         public Group BotGroupHostility => this;
         public Dictionary<Player, bool> Neutrals = [], Allies = [];
         public bool IsAlly(Player player) => Allies.ContainsKey(player);
         public void ReportAboutEnemy(Player p, EEnemyPartVisibleType reason, Owner bot) => Enemies[p] = true;
+#else
+        public bool IsPlayerEnemy(Player player)=>true;
+        public void AddEnemy(Player p,EBotEnemyCause reason)=>Enemies[p]=true;
+#endif
         public void AddPointToSearch(Vector3 point,float range,Owner bot)=>Searches++;
     }
     internal partial class Explosions
@@ -83,6 +92,7 @@ namespace Handoffs
             known.TimeSinceLastKnownUpdated=11;
             p.RegisterGrenadeExplosionForSAINBots(new(100,0,0),new(),"known",200);
             That(known.Hearing.Report.position!=new Vector3(40,0,0),"an old position gives way to the blast");
+#if SPT5
             settings.HearNearbyThrower = true;
             bot.EnemyController.Found = null;
             var allies = bot.BotOwner.BotsGroup.Allies;
@@ -94,6 +104,7 @@ namespace Handoffs
                 p.RegisterGrenadeExplosionForSAINBots(new(10,0,0), player, "friendly", 200);
                 That(bot.EnemyController.Found == null, "an allied or neutral thrower cannot create a hostile contact");
             }
+#endif
         }
     }
 }

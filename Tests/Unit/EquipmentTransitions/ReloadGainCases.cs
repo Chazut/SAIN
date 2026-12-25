@@ -19,7 +19,11 @@ internal static class ReloadGainCases
         var inventory = new InventoryController();
         var gun = new Weapon { Magazine = new Magazine { Count = 22, MaxCount = 30 } };
         var spare = new Magazine { Count = 10, MaxCount = 30 };
+#if SPT5
         Il2CppSystem.Collections.Generic.List<Ammo> rounds = null!;
+#else
+        List<Ammo> rounds = null!;
+#endif
         var spareBuffer = new List<Magazine>();
         var ammoBuffer = new List<Ammo>();
         Magazine candidate = null!;

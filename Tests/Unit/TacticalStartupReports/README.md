@@ -1,6 +1,6 @@
 # Tactical startup diagnostics (I01)
 
-Run `dotnet run --project Tests/Unit/TacticalStartupReports -c Release -p:SptVersion=4.1.6` for the targeted SPT version. The suite deserializes a client report into the actual SPT route model, exercises the concurrent store and renders the Blazor panel. It checks all four provider states, separate launches and sessions, retry idempotency, expiry, capacity, HTML encoding, the missing-report message and the administrator policy.
+Run `dotnet run --project Tests/Unit/TacticalStartupReports -c Release -p:SPTVersion=4.1` or use `-p:SPTVersion=5.0 -p:SPTPath=D:\Games\SPT5`. The suite deserializes a client report into the actual SPT route model, exercises the concurrent store and renders the Blazor panel. It checks all four provider states, separate launches and sessions, retry idempotency, expiry, capacity, HTML encoding, the missing-report message and the administrator policy.
 
 ## What changed when moving into SAIN
 

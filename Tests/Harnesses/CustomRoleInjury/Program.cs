@@ -50,12 +50,20 @@ foreach (string scenario in new[] { "absent", "empty", "no-host", "A15", "disabl
     Require(test.HitByEnemy.CustomRoleInjuryCount == 0 && known.KnownPlaces.Reports.Count == 0
         && test.Bot.Memory.Reports == 0, scenario + ": custom response skipped");
 }
+#if SPT5
 foreach (string scenario in new[] { "ally", "listed-ally", "neutral", "dead", "no-shooter", "no-group", "already-listed", "unavailable" })
+#else
+foreach (string scenario in new[] { "ally", "neutral", "dead", "no-shooter", "no-group", "already-listed", "unavailable" })
+#endif
 {
     var test = new Trial("base");
     test.Group.Ally = scenario == "ally";
+#if SPT5
     if (scenario == "neutral") test.Group.Neutrals.Add(test.Shooter, new());
     if (scenario == "listed-ally") test.Group.Allies.Add(test.Shooter, new());
+#else
+    test.Group.Hostile = scenario != "neutral";
+#endif
     test.Shooter.HealthController.IsAlive = scenario != "dead";
     if (scenario == "no-group") test.Bot.BotOwner.BotsGroup = null;
     if (scenario == "already-listed") test.Group.RegisterExisting(test.Shooter);

@@ -1,4 +1,10 @@
-using Il2CppInterop.Runtime.InteropTypes.Arrays;
+#if SPT5
+using ColliderBuffer = Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<UnityEngine.Collider>;
+using ColliderList = Il2CppSystem.Collections.Generic.List<UnityEngine.Collider>;
+#else
+using ColliderBuffer = UnityEngine.Collider[];
+using ColliderList = System.Collections.Generic.List<UnityEngine.Collider>;
+#endif
 
 namespace UnityEngine
 {
@@ -29,18 +35,26 @@ namespace UnityEngine
     }
     public static class LayerMask { public static int GetMask(params string[] _) => 1; }
     public enum QueryTriggerInteraction { Ignore }
+#if SPT5
     public class UnityException : Il2CppInterop.Runtime.Il2CppException { }
+#else
+    public class UnityException : Exception { }
+#endif
     public static class Physics
     {
         public static List<Collider> World = [];
         public static Collider[] Buffer;
         public static bool Unavailable;
-        public static int OverlapSphereNonAlloc(Vector3 p,float radius, Il2CppReferenceArray<Collider> results,int mask,QueryTriggerInteraction trigger)
+        public static int OverlapSphereNonAlloc(Vector3 p,float radius, ColliderBuffer results,int mask,QueryTriggerInteraction trigger)
             => OverlapCapsuleNonAlloc(p,p,radius,results,mask,trigger);
-        public static int OverlapCapsuleNonAlloc(Vector3 a, Vector3 b, float radius, Il2CppReferenceArray<Collider> results,
+        public static int OverlapCapsuleNonAlloc(Vector3 a, Vector3 b, float radius, ColliderBuffer results,
             int mask, QueryTriggerInteraction triggers)
         {
+#if SPT5
             Buffer = results.Buffer;
+#else
+            Buffer = results;
+#endif
             if (Unavailable) throw new UnityException();
             int count = 0;
             foreach (var panel in World)
@@ -64,7 +78,7 @@ namespace EFT.Interactive
     public class Door
     {
         public List<UnityEngine.Collider> CollisionColliders = [], Children = [];
-        public void GetComponentsInChildren(bool inactive, Il2CppSystem.Collections.Generic.List<UnityEngine.Collider> found)
+        public void GetComponentsInChildren(bool inactive, ColliderList found)
         {
             found.Clear();
             foreach (var child in Children) if (inactive || child.gameObject.activeInHierarchy) found.Add(child);

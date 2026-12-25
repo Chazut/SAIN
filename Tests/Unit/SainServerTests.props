@@ -2,6 +2,8 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="$(MSBuildThisFileDirectory)../../SAINServerMod/SAINServerMod.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(SPTVersion)' == '5.0'">
     <!-- The mod uses SPT's assemblies in place. Standalone test runners need their own copies. -->
     <Reference Include="$(SPTRuntime)/SPTarkov.Common.dll" />
     <Reference Include="$(SPTRuntime)/SPTarkov.DI.dll" />

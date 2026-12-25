@@ -56,8 +56,9 @@ def main():
     parser.add_argument("runtime", type=Path, help="SPT_Runtime from a working installation")
     parser.add_argument("comet_server", type=Path, help="Comet.Server.dll")
     parser.add_argument("comet_client", type=Path, help="COMET.dll")
+    parser.add_argument("--spt-version", choices=("4.1", "5.0"), default="4.1", help="SAIN build matching the supplied runtime")
     args = parser.parse_args()
-    package = Path(__file__).resolve().parents[3] / "Build/SPT_Runtime/user/mods/Solarint-SAIN-ServerMod"
+    package = Path(__file__).resolve().parents[3] / "Build" / args.spt_version / "SPT_Runtime/user/mods/Solarint-SAIN-ServerMod"
     with tempfile.TemporaryDirectory(prefix="sain-comet-startup-") as temp:
         root = Path(temp)
         runtime = root / "SPT_Runtime"

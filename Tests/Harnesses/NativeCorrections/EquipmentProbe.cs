@@ -1,6 +1,10 @@
 internal partial class EquipmentProbe
 {
+#if SPT5
     internal class Item : Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase { }
+#else
+    internal class Item { }
+#endif
     internal class Weapon:Item { }
     internal class Magazine:Item { }
     internal class Mod:Item { }
@@ -46,10 +50,15 @@ internal partial class EquipmentProbe
     internal static void Verify(Action<bool,string> check)
     {
         var p=new EquipmentProbe();
+#if SPT5
         var original=new Weapon { Pointer = 101 };
+#else
+        var original=new Weapon();
+#endif
         p.EquipmentClass.Slots[EquipmentSlot.Primary]=original;p.Player.Item=original;
         p.Update(); var first=p.CurrentWeaponInfo;
         int scans=p.EquipmentClass.Scans;
+#if SPT5
         // A rewrapped weapon is still the held item, even if the native slot and hands
         // supply separate managed projections on the next refresh.
         p.Player.Item = new Weapon { Pointer = 101 };
@@ -59,6 +68,7 @@ internal partial class EquipmentProbe
         p.getAllWeapons();
         check(first.Disposals == 0 && p.CurrentWeaponInfo == first, "A refreshed slot retains the same native weapon");
         scans=p.EquipmentClass.Scans;
+#endif
         p.OnInventoryChanged(new Item());p.Update();
         check(p.EquipmentClass.Scans==scans,"Unrelated inventory changes avoid scans");
         p.OnInventoryChanged(new Mod());first.Fail=true;

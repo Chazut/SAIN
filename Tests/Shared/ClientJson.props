@@ -1,0 +1,9 @@
+<Project>
+  <ItemGroup Condition="'$(SPTVersion)' == '4.1'">
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <Compile Include="$(MSBuildThisFileDirectory)MonoJson.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(SPTVersion)' == '5.0'">
+    <Compile Include="$(MSBuildThisFileDirectory)../../SAIN/Helpers/SAINJson.cs" />
+  </ItemGroup>
+</Project>

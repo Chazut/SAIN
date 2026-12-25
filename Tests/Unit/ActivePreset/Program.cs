@@ -86,7 +86,9 @@ try
         );
     }
 
+#if SPT5
     await ServerRoundTrip.Verify(server, generation, tactics, api);
+#endif
     Console.WriteLine("Active preset checks passed.");
 }
 finally

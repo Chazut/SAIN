@@ -39,7 +39,11 @@ foreach (bool combat in new[]{false,true})
     if (CheckFracture(combat)) throw new Exception("Unaffordable fracture");
     spare.MedKitComponent.HpResource = 10;
     if (!CheckFracture(combat) || !combat && first.CurUsingMeds != null) throw new Exception("Available fracture was missed or selected while probing");
+#if SPT5
     if (combat && (first.CurUsingMeds!=spare || first._bodyPartToHeal is not { HasValue: true, Value: EBodyPart.LeftLeg })) throw new Exception("Wrong item or limb");
+#else
+    if (combat && (first.CurUsingMeds!=spare || first._bodyPartToHeal!=leg)) throw new Exception("Wrong item or limb");
+#endif
 }
 health.Clear();
 if (care.Ready(bot,0) || care.TryFracture(bot,false,0)) throw new Exception("Cleared effect still treated");
@@ -58,7 +62,11 @@ if (care.Ready(bot,0) || TacticalFirstAid.Useful(bot,full,leg)) throw new Except
 health.Clear(); health.Destroyed = null; first.IsBleeding = false;
 if (TacticalFirstAid.Useful(bot,full,leg)) throw new Exception("Uninjured previous part");
 health.Add<IFracture>(arm); first.Native = false; inv.Items.Add(splint); splint.MedKitComponent.HpResource=10;
+#if SPT5
 if (!care.Ready(bot,0) || first._bodyPartToHeal is not { HasValue: true, Value: EBodyPart.LeftArm } || first.CurUsingMeds!=splint) throw new Exception("New injury was hidden by old kit");
+#else
+if (!care.Ready(bot,0) || first._bodyPartToHeal!=arm || first.CurUsingMeds!=splint) throw new Exception("New injury was hidden by old kit");
+#endif
 bot.BotOwner.Medecine.Using=true;
 if (care.Ready(bot,0)) throw new Exception("External native treatment replaced");
 bot.BotOwner.Medecine.Using=false;
@@ -195,6 +203,7 @@ namespace EFT.InventoryLogic {
         public Kit MedKitComponent=new(); public Effects HealthEffectsComponent=new();
         public Meds(EDamageEffectType e,float cost,float stock) { HealthEffectsComponent.DamageEffects.Add(e,new(){Cost=cost}); MedKitComponent.HpResource=stock; }
     }
+#if SPT5
     class InventoryController
     {
         public List<Meds> Items = [];
@@ -207,17 +216,25 @@ namespace EFT.InventoryLogic {
         public void GetReachableItemsOfTypeNonAlloc<T>(Il2CppSystem.Collections.Generic.IList<T> destination, object predicate) where T : Item
             => throw new InvalidOperationException("Medical selection must respect the allowed slots.");
     }
+#endif
     class Stimulator():Meds(EDamageEffectType.Fracture,0,0) {}
 }
 namespace SAIN.Components {
     class BotComponent { public Player Player=new(); public BotOwner BotOwner=new(); public bool Allowed=true; public Enemies EnemyController=new(); }
     class Enemies { public Enemy GoalEnemy; public List<Enemy> VisibleEnemies = []; }
     class Player {
+#if SPT5
         public Health HealthController=new(); public InventoryController InventoryController=new();
+#else
+        public Health HealthController=new(); public Inventory InventoryController=new();
+#endif
         public object HandsController;
         public class MedsController { public Meds Item; public Operation CurrentOperation=new(); }
         public class Operation { public bool _finished; public int Cancels; public void Remove() => Cancels++; }
     }
+#if !SPT5
+    class Inventory { public List<Meds> Items=[]; public void GetAcceptableItemsNonAlloc<T>(EquipmentSlot[] slots,List<Meds> dest)=>dest.AddRange(Items); }
+#endif
     class BotOwner { public Medecine Medecine=new(); public Settings Settings=new(); public Weapons WeaponManager=new(); }
     class Weapons { public WeaponState Grenades=new(), Reload=new(); }
     class WeaponState { public bool Reloading,ThrowindNow; }
@@ -226,7 +243,15 @@ namespace SAIN.Components {
     class Mind { public float PART_PERCENT_TO_HEAL=.9f; public bool MEDS_ONLY_SAFE_CONTAINER; }
     class Medecine { public FirstAid FirstAid=new(), SurgicalKit=new(), Stimulators=new(); public bool Using; }
     class FirstAid { public bool Using;
-        public bool Native,IsBleeding; public Il2CppSystem.Nullable<EBodyPart> _bodyPartToHeal; public Meds CurUsingMeds; public bool Damaged,HaveSmth2Use; public int Searches; public void FindDamagedPart()=>Searches++; public bool ShallStartUse()=>Native; public bool CanUseByTime()=>true; }
+        public bool Native, IsBleeding;
+#if SPT5
+        public Il2CppSystem.Nullable<EBodyPart> _bodyPartToHeal;
+#else
+        public EBodyPart? _bodyPartToHeal;
+#endif
+        public Meds CurUsingMeds; public bool Damaged,HaveSmth2Use; public int Searches;
+        public void FindDamagedPart()=>Searches++; public bool ShallStartUse()=>Native; public bool CanUseByTime()=>true;
+    }
     static class TacticalRoleScope { public static bool Supports(BotComponent b)=>b.Allowed; public static bool AllowsOpponent(BotComponent b,bool eligible)=>eligible; }
     static class TacticalIntegration { public static bool Allows(BotComponent b)=>b.Allowed; }
 }

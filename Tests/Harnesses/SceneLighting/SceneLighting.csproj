@@ -9,10 +9,6 @@
     <Compile Include="../../../SAIN/Classes/Bot/EnemyClasses/Vision/AiLightingFrameCounts.cs" />
     <Compile Include="../../../SAIN/Classes/Bot/EnemyClasses/Vision/SceneExposure.cs" />
     <Compile Include="../../../SAIN/Classes/Bot/EnemyClasses/Vision/ExposureResponse.cs" />
-    <Reference
-      Include="UnityEngine.CoreModule"
-      Aliases="MathUnity"
-      HintPath="C:/Games/SPT-4.1/EscapeFromTarkov_Data/Managed/UnityEngine.CoreModule.dll"
-    />
+    <Compile Include="../../Shared/UnityMath.cs" />
   </ItemGroup>
 </Project>

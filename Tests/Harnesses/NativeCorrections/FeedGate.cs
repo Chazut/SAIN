@@ -1,6 +1,10 @@
 internal partial class FeedGate
 {
+#if SPT5
     private sealed class Weapon : Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase { public int ChamberAmmoCount; public bool Wrong; }
+#else
+    private sealed class Weapon { public int ChamberAmmoCount; public bool Wrong; }
+#endif
     private sealed class BotWeaponManager
     {
         public Weapon CurrentWeapon = new();
@@ -14,7 +18,11 @@ internal partial class FeedGate
         public SAINPlugin GlobalSettings=>this; public SAINPlugin General=>this; public SAINPlugin TacticalLoadout=>this;
         public bool CheckMagazineGain;
     }
+#if SPT5
     private static class SAINEnableClass { public static bool GetSAIN(BotWeaponManager owner,out string bot){bot=owner.ProfileId;return true;} }
+#else
+    private static class SAINEnableClass { public static bool GetSAIN(string id,out string bot){bot=id;return true;} }
+#endif
     private static class TacticalRoleScope { public static bool Own; public static bool OwnsNativeCorrections(string bot)=>Own; }
     private static class ReloadMagazineGain
     {

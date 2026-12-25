@@ -32,7 +32,11 @@ namespace EFT
         public Player EnemyPlayer = new();
     }
 }
+#if SPT5
 namespace EFT.InventoryLogic { public class Weapon : Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase { } }
+#else
+namespace EFT.InventoryLogic { public class Weapon { } }
+#endif
 namespace SAIN
 {
     public static class SAINPlugin { public static Preset LoadedPreset = new(); }

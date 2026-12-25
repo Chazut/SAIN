@@ -64,13 +64,15 @@ internal class BotMovementAimTimingPatch : ModulePatch
         }
 
         return matcher.InstructionEnumeration();
+#endif
     }
 
+#if !SPT5
     private static float SmoothMovement(float sample, float previous, float previousWeight)
     {
         return BotFrameTiming.SmoothMovement(sample, previous, previousWeight, Time.deltaTime);
-#endif
     }
+#endif
 }
 
 internal class LauncherMovementAimTimingPatch : ModulePatch

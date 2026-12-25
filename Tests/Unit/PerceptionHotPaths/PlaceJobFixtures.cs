@@ -1,9 +1,18 @@
 using System.Collections;
 using SAIN.SAINComponent.Classes.EnemyClasses;
-using SAIN.ManagedJobs;
 using UnityEngine;
+#if SPT5
+using SAIN.ManagedJobs;
+#else
+using Unity.Collections;
+using Unity.Jobs;
+#endif
 
+#if SPT5
 namespace SAIN.ManagedJobs
+#else
+namespace Unity.Collections
+#endif
 {
     public sealed class ReadOnlyAttribute : Attribute;
     public sealed class WriteOnlyAttribute : Attribute;
@@ -21,7 +30,11 @@ namespace SAIN.ManagedJobs
         public void Dispose() => data = null;
     }
 }
+#if SPT5
 namespace SAIN.ManagedJobs
+#else
+namespace Unity.Jobs
+#endif
 {
     public interface IJobFor { void Execute(int index); }
     public struct JobHandle
@@ -128,6 +141,7 @@ namespace SAIN.SAINComponent.Classes.EnemyClasses
         public void SetVisibilityOfPlace(bool visible, BotComponent owner) => VisibilityUpdates.Add(visible);
     }
 }
+#if SPT5
 
 namespace SAIN.ManagedJobs
 {
@@ -137,3 +151,4 @@ namespace SAIN.ManagedJobs
             => UnityEngine.RaycastCommand.ScheduleBatch(commands, hits, batch);
     }
 }
+#endif
