@@ -9,6 +9,8 @@ using Draw = BotWeaponSelector.__c__DisplayClass58_0;
 
 if (new DisposedWeaponDrawPatch().Target != typeof(Draw).GetMethod("_TryChangeToSlot_b__0"))
     throw new Exception("Wrong weapon draw completion target.");
+if (new DisposedWeaponTakenPatch().Target != typeof(BotWeaponSelector).GetMethod("OnWeaponTaken"))
+    throw new Exception("Wrong direct weapon completion target.");
 
 var game = new AbstractGame();
 Singleton<AbstractGame>.Instance = game;
@@ -29,8 +31,9 @@ foreach (bool meleeGone in new[] { false, true })
     manager.Selector = selectorGone ? null : selector;
     manager.Melee = meleeGone ? null : new object();
     bool run = DisposedWeaponDrawPatch.Prefix(callback);
+    bool direct = DisposedWeaponTakenPatch.Prefix(selector);
     bool live = status is GameStatus.Starting or GameStatus.Started or GameStatus.Running or GameStatus.Runned;
-    if (run != (live || state != EBotState.NonActive || !disposed || !selectorGone || !meleeGone))
+    if (direct != run || run != (live || state != EBotState.NonActive || !disposed || !selectorGone || !meleeGone))
         throw new Exception($"Unexpected draw decision for {status}, {state}, disposed={disposed}, selectorGone={selectorGone}, meleeGone={meleeGone}.");
     if (!run) skipped++;
     cases++;
@@ -48,17 +51,18 @@ RequireOriginal(callback);
 callback.__4__this = null;
 RequireOriginal(callback);
 RequireOriginal(null);
-Console.WriteLine($"Passed {cases} draw states, skipped {skipped} stale completions and preserved all unknown states.");
+Console.WriteLine($"Passed {cases} states per draw path, skipped {skipped} stale completions per path and preserved all unknown states.");
 
 static void RequireOriginal(Draw callback)
 {
-    if (!DisposedWeaponDrawPatch.Prefix(callback))
+    if (!DisposedWeaponDrawPatch.Prefix(callback) || !DisposedWeaponTakenPatch.Prefix(callback?.__4__this))
         throw new Exception("Missing state must leave the original callback in control.");
 }
 
 internal sealed class BotWeaponSelector
 {
     public BotOwner _owner;
+    public void OnWeaponTaken(object result) { }
     internal sealed class __c__DisplayClass58_0
     {
         public BotWeaponSelector __4__this;
@@ -89,7 +93,8 @@ namespace HarmonyLib
     internal static class AccessTools { public static MethodBase Method(Type type, string name) => type.GetMethod(name); }
 }
 #else
-if (Assembly.GetExecutingAssembly().GetType("SAIN.Patches.Fixes.DisposedWeaponDrawPatch") != null)
+if (Assembly.GetExecutingAssembly().GetType("SAIN.Patches.Fixes.DisposedWeaponDrawPatch") != null
+    || Assembly.GetExecutingAssembly().GetType("SAIN.Patches.Fixes.DisposedWeaponTakenPatch") != null)
     throw new Exception("The SPT 5 weapon draw completion patch leaked into the 4.1 build.");
 Console.WriteLine("SPT 4.1 excludes the weapon draw completion patch.");
 #endif

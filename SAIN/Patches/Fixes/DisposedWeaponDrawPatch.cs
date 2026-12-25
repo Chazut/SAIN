@@ -22,14 +22,40 @@ internal sealed class DisposedWeaponDrawPatch : ModulePatch
     [PatchPrefix]
     internal static bool Prefix(BotWeaponSelector.__c__DisplayClass58_0 __instance)
     {
-        var owner = __instance?.__4__this?._owner;
-        var manager = owner?.WeaponManager;
-        if (!WeaponCallbackGuard.SelectorDisposedAtShutdown(manager) || owner.BotState != EBotState.NonActive || manager.Melee != null)
+        if (!IsStale(__instance?.__4__this))
         {
             return true;
         }
 
         SAIN.Logger.LogDebug("Skipped a weapon draw completion after weapon manager disposal during raid shutdown.");
+        return false;
+    }
+
+    internal static bool IsStale(BotWeaponSelector selector)
+    {
+        var owner = selector?._owner;
+        var manager = owner?.WeaponManager;
+        return WeaponCallbackGuard.SelectorDisposedAtShutdown(manager) && owner.BotState == EBotState.NonActive && manager.Melee == null;
+    }
+}
+
+// TryProceed can also invoke OnWeaponTaken directly, bypassing the slot-change callback.
+internal sealed class DisposedWeaponTakenPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(BotWeaponSelector), nameof(BotWeaponSelector.OnWeaponTaken));
+    }
+
+    [PatchPrefix]
+    internal static bool Prefix(BotWeaponSelector __instance)
+    {
+        if (!DisposedWeaponDrawPatch.IsStale(__instance))
+        {
+            return true;
+        }
+
+        SAIN.Logger.LogDebug("Skipped a direct weapon completion after weapon manager disposal during raid shutdown.");
         return false;
     }
 }
