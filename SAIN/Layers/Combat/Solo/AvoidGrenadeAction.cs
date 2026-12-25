@@ -18,6 +18,9 @@ internal class AvoidGrenadeAction(BotOwner bot) : BotAction(bot, "Avoid Grenade"
     private const int ESCAPE_DISTANCE_STEPS = 3;
     private const float BLAST_URGENT_DISTANCE = 8f;
     private const float FAIL_LOG_INTERVAL = 2f;
+#if DEBUG
+    private float _nextFailLogTime;
+#endif
 
     /// <summary>
     /// Rough sprint speed, used only to decide whether an escape is worth attempting at all.

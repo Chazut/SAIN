@@ -36,7 +36,9 @@
         <BaseOutputPath>bin/$(SPTVersion)/</BaseOutputPath>
         <BaseIntermediateOutputPath>obj/$(SPTVersion)/</BaseIntermediateOutputPath>
         <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
-        <SPTPackageDir>$(MSBuildThisFileDirectory)Build/$(SPTVersion)/</SPTPackageDir>
+        <Configuration Condition="'$(Configuration)' == ''">Debug</Configuration>
+        <SPTPackageDir Condition="'$(Configuration)' == 'Release'">$(MSBuildThisFileDirectory)Build/$(SPTVersion)/</SPTPackageDir>
+        <SPTPackageDir Condition="'$(Configuration)' != 'Release'">$(MSBuildThisFileDirectory)Build/$(Configuration)/$(SPTVersion)/</SPTPackageDir>
     </PropertyGroup>
 
     <Target Name="ValidateSPTVersion">

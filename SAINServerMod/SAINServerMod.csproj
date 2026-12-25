@@ -59,5 +59,10 @@
   </Target>
   <Target Name="CheckSPT5Server" BeforeTargets="ResolveAssemblyReferences" Condition="'$(SPTVersion)' == '5.0'">
     <Error Condition="!Exists('$(SPTRuntime)\SPTarkov.Server.Core.dll')" Text="Set -p:SPTPath or spt-path.txt to an SPT 5.0 installation containing SPT_Runtime." />
+    <GetAssemblyIdentity AssemblyFiles="$(SPTRuntime)\SPTarkov.Server.Core.dll">
+      <Output TaskParameter="Assemblies" ItemName="ServerIdentity" />
+    </GetAssemblyIdentity>
+    <Error Condition="!$([System.String]::Copy('%(ServerIdentity.Version)').StartsWith('$(SPTVersion).'))"
+           Text="SPT $(SPTVersion) requested, but $(SPTRuntime) contains server version %(ServerIdentity.Version)." />
   </Target>
 </Project>

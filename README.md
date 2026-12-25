@@ -24,7 +24,7 @@ dotnet build SAIN.slnx -c Release -p:SPTVersion=5.0 -p:SPTPath='D:\Games\SPT5'
 ./Tests/Integration/PackagedEditor/Verify.ps1 -SPTVersion 5.0 -SPTPath 'D:\Games\SPT5'
 ```
 
-The default target is 4.1. Builds stage their packages in `Build/4.1/` and `Build/5.0/` and leave the game untouched. The hosted release workflow packages 4.1. Build SPT 5 locally with the matching game references.
+The default target is 4.1. Release builds stage their packages in `Build/4.1/` and `Build/5.0/` and leave the game untouched. Debug builds use `Build/Debug/<version>/`. The hosted release workflow packages 4.1. Build SPT 5 locally with the matching game references.
 
 Keep gameplay rules in shared code. Use `#if SPT5` around differences in the engine, native types and server contracts. MSBuild defines the symbol for 5.0. Run both [test suites](Tests/README.md) and check a DEV raid on each platform before distributing a change. The packaged editor test accepts `-FikaCore` for an optional local fixture.
 
