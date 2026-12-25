@@ -36,7 +36,9 @@ internal class DoSurgeryAction(BotOwner botOwner) : BotAction(botOwner, "Surgery
             }
             else if (!_usesNativeKit && _actionStartedTime + 30f < Time.time)
             {
+#if !SPT5
                 bot.Player?.ActiveHealthController?.RestoreFullHealth();
+#endif
                 bot.Decision.ResetDecisions(true);
             }
         }
@@ -82,7 +84,9 @@ internal class DoSurgeryAction(BotOwner botOwner) : BotAction(botOwner, "Surgery
         {
             if (Bot.GoalEnemy == null || Bot.GoalEnemy.TimeSinceSeen > 90f)
             {
+#if !SPT5
                 Bot.Player?.ActiveHealthController?.RestoreFullHealth();
+#endif
                 Bot.Decision.ResetDecisions(true);
             }
 
@@ -101,6 +105,8 @@ internal class DoSurgeryAction(BotOwner botOwner) : BotAction(botOwner, "Surgery
         _actionStartedTime = Time.time;
     }
 
+    // On SPT 5 even distant AI can use a kit. Tactical scope can change between
+    // actions, so only EFT's item effect may restore health in either mode.
     private bool _usesNativeKit;
     private float _startSurgeryTime;
     private float _actionStartedTime;
@@ -111,7 +117,8 @@ internal class DoSurgeryAction(BotOwner botOwner) : BotAction(botOwner, "Surgery
         Bot.Cover.ClearMedicalCover();
         Bot.Medical.Surgery.SurgeryStarted = false;
         Bot.Mover?.ActivePath?.UnPause();
-        // A stopped action may have been interrupted. Only EFT's item callback heals the operated limb.
+#if !SPT5
+        // Preserve the legacy fallback for non-tactical surgery on SPT 4.1.
         if (_usesNativeKit)
         {
             return;
@@ -121,8 +128,10 @@ internal class DoSurgeryAction(BotOwner botOwner) : BotAction(botOwner, "Surgery
         {
             Bot.Player.ActiveHealthController?.RestoreBodyPart(part, 1f);
         }
+#endif
     }
 
+#if !SPT5
     private static readonly EBodyPart[] SurgeryParts =
     [
         EBodyPart.LeftArm,
@@ -131,6 +140,7 @@ internal class DoSurgeryAction(BotOwner botOwner) : BotAction(botOwner, "Surgery
         EBodyPart.RightLeg,
         EBodyPart.Stomach,
     ];
+#endif
 
     public override void BuildDebugText(StringBuilder stringBuilder)
     {

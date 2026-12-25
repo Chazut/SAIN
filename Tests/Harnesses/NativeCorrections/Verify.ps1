@@ -48,6 +48,15 @@ $methods = @(
     (Read-Method 'Classes/Bot/Medical/BotSurgery.cs' 'public override void ManualUpdate')
     (Read-Method 'Classes/Bot/Medical/BotSurgery.cs' 'public bool CheckCanStartUsingKit')
     '}'
+    if ($env:SPTVersion -eq '5.0') {
+        $action = 'Layers/Combat/Solo/Cover/DoSurgeryAction.cs'
+        'internal partial class SurgeryActionProbe : MedicalAction {'
+        (Read-Method $action 'public override void Start')
+        (Read-Method $action 'private void checkDoSurgery')
+        (Read-Method $action 'private void onSurgeryDone')
+        (Read-Method $action 'public override void Stop')
+        '}'
+    }
     'internal partial class EnemyProbe {'
     (Read-Method 'Classes/Bot/EnemyClasses/Enemy.cs' 'public static bool IsEnemyActive')
     (Read-Method 'Classes/Bot/EnemyClasses/Enemy.cs' 'public static bool IsEnemyValid')

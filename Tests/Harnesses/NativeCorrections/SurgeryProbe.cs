@@ -65,6 +65,9 @@ internal partial class SurgeryProbe
     private float NearestPath(float quiet,out bool ok){ok=true;return 99;}
     internal static void Verify(Action<bool,string> check)
     {
+#if SPT5
+        SurgeryActionProbe.Verify(check);
+#endif
         VerifyInterruption(check);
         var probe=new SurgeryProbe();var actor=probe.Bot;var kit=actor.SurgicalKit;
         kit.Using=true;kit._bodyPartToHeal=Limb.Arm;kit.CurUsingMeds=new object();
