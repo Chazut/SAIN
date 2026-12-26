@@ -50,10 +50,9 @@ public class BotProfile : BotBase
     {
         float modifier = 1f;
 
-        var sainSettings = SAINPlugin.LoadedPreset.BotSettings.SAINSettings;
-        if (sainSettings.ContainsKey(WildSpawnType))
+        if (SAINPlugin.LoadedPreset.BotSettings.TryGetRoleSettings(WildSpawnType, out var roleSettings))
         {
-            modifier = sainSettings[WildSpawnType].DifficultyModifier;
+            modifier = roleSettings.DifficultyModifier;
         }
 
         switch (difficulty)

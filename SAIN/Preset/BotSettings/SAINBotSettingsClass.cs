@@ -48,15 +48,18 @@ public class SAINBotSettingsClass(SAINPresetClass preset, Dictionary<WildSpawnTy
         }
     }
 
-    public SAINSettingsClass GetSAINSettings(WildSpawnType type, BotDifficulty difficulty)
+    internal bool TryGetRoleSettings(WildSpawnType type, out SAINSettingsGroupClass settings)
     {
 #if SPT5
-        // SPT 5.0 (game 1.3.5): roles that share another role's preset entry (exUsecFree, bossWedgeLab,
-        // pmcBotBlackDivSeason) always read that entry, so editing it reaches them too, even if an old preset still
-        // stores a key of their own.
+        // Use the same entry for difficulty and behavior, even if an older preset contains a separate alias.
         type = type.PresetType();
 #endif
-        if (SAINSettings.TryGetValue(type, out var settingsGroup))
+        return SAINSettings.TryGetValue(type, out settings);
+    }
+
+    public SAINSettingsClass GetSAINSettings(WildSpawnType type, BotDifficulty difficulty)
+    {
+        if (TryGetRoleSettings(type, out var settingsGroup))
         {
             if (settingsGroup.Settings.TryGetValue(difficulty.ToESain(), out var settings))
             {
