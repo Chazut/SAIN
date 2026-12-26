@@ -238,29 +238,11 @@ internal class AimOffsetPatch : ModulePatch
     }
 }
 
-public class AimTimePatch : ModulePatch
+public partial class AimTimePatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
     {
         return AccessTools.Method(typeof(BotAimingData), nameof(BotAimingData.CalcTimeShoot));
-    }
-
-    [PatchPrefix]
-    public static bool PatchPrefix(BotAimingData __instance, float dist, float ang, ref float __result)
-    {
-#if SPT5
-        if (!SAINEnableClass.GetSAIN(__instance._owner, out var bot))
-#else
-        if (!SAINEnableClass.GetSAIN(__instance._owner.ProfileId, out var bot))
-#endif
-        {
-            return true;
-        }
-
-        __result = CalculateAim(bot, dist, ang, __instance._lastFrameMove, __instance._aimingOnWay, __instance._nextAimingDelay);
-        bot.Aim.LastAimTime = __result;
-
-        return false;
     }
 
     private static float CalculateAim(BotComponent botComponent, float distance, float angle, bool moving, bool panicing, float aimDelay)
