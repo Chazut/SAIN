@@ -105,6 +105,11 @@ $methods = @(
     (Read-Method 'Classes/BotManager/Jobs/FlashlightRaycastJob.cs' 'private static void AddLaserPathPoints')
     (Read-Method 'Classes/Player/LightDetectionClass.cs' 'internal static bool VisibleToObserver')
     '}'
+    if ($env:SPTVersion -eq '5.0') {
+        'internal static class RayGeometry {'
+        (Read-Method 'Types/Jobs/RayGeometry.cs' 'internal static Vector3 Direction').Replace('.x', '.X').Replace('.y', '.Y').Replace('.z', '.Z')
+        '}'
+    }
     'internal partial class Rays {'
     (Read-Method 'Types/Jobs/RaycastJob.cs' 'internal static RaycastCommand PathRay')
     '}'

@@ -54,6 +54,15 @@ Require(ray.Start + ray.Direction*ray.Range == new Vector3(1,4,5), "ray ends at 
 var empty = Rays.Create(Vector3.One, Vector3.One);
 Require(empty.Range==0 && empty.Direction==Vector3.Zero, "coincident path endpoints");
 Require(Rays.Create(Vector3.Zero, Vector3.UnitX*12).Range==12, "every role gets the full ray");
+#if SPT5
+var tiny = new Vector3(0, 0.0000005f, 0);
+Require(Rays.Create(Vector3.Zero, tiny).Direction == Vector3.UnitY, "nonzero paths keep their direction");
+Require(RayGeometry.Direction(Vector3.Zero, tiny, out float range, 1e-6f, 1f) == Vector3.UnitZ && range == tiny.Y,
+    "short sight rays keep their range and use the forward fallback");
+var point = new Vector3(-3, 4, -12);
+Require(RayGeometry.Direction(Vector3.Zero, point, out range, 1e-6f, 1f) == point / 13f && range == 13f,
+    "sight rays preserve signed 3D direction and distance");
+#endif
 
 FrameRateCases.Run();
 var clock = new MovementSampleClock();

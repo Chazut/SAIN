@@ -160,12 +160,32 @@ for (int sweep = 0; sweep < 3; sweep++)
     body.transform.position = new Vector3(10 * sweep, sweep, 0);
     body.Collider.bounds = new Bounds(new Vector3(1 + sweep, 2 + sweep, 3));
     UnityEngine.Random.Draws = 0;
-    var expected = sensors.Select(sensor => sensor.GetRaycast().CastPoint).ToArray();
+    var expected = sensors.Select(_ => body.Collider.ClosestPoint(
+        body.transform.position + UnityEngine.Random.insideUnitSphere * (1 + sweep))).ToArray();
+    UnityEngine.Random.Draws = 0;
+    if (!sensors.Select(sensor => sensor.GetRaycast().CastPoint).SequenceEqual(expected))
+        throw new Exception("Standalone raycast changed Unity's per-observer target");
     UnityEngine.Random.Draws = 0;
     samples.Clear();
     var actual = sensors.Select(sensor => sensor.GetRaycast(samples).CastPoint).ToArray();
     if (!actual.SequenceEqual(expected) || samples.Count != 1 || UnityEngine.Random.Draws != 3)
         throw new Exception("Synchronous raycast capture changed the random draws or target positions");
+#if SPT5
+    resolved.Clear();
+    var pose = body.Collider.transform = new Transform { position = new Vector3(sweep, 0, 0) };
+    body.TransformReads = 0;
+    for (int i = 0; i < sensors.Length; i++)
+        sensors[i].ApplyRaycastHits(actual[i], default, default, default, default, 10, resolved);
+    if (body.TransformReads != 1 || pose.Inverses != sensors.Length)
+        throw new Exception("Only Transform lookup can be shared across observers in a batch");
+    pose.position += Vector3.up;
+    for (int i = 0; i < sensors.Length; i++)
+    {
+        sensors[i].Update(10);
+        if (sensors[i].ShootPoint != actual[i] + Vector3.up)
+            throw new Exception("Hit point did not follow its own sample after the limb moved");
+    }
+#endif
 }
 Console.WriteLine("Passed 96 vision comparisons, 3 moving-target sweeps, 4 cover queries and 4 cover order comparisons.");
 

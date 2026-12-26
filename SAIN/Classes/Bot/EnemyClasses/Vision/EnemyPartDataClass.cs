@@ -93,9 +93,29 @@ public class EnemyPartDataClass
         private readonly int[] _ids = new int[256];
         private readonly bool[] _clear = new bool[256];
 
+#if SPT5
+        private readonly Dictionary<BodyPartCollider, Transform> _transforms = new(ReferenceEqualityComparer.Instance);
+
+        // Only share the component lookup. Each observer keeps its own cast
+        // point and conversion, using the live pose when reading this batch.
+        internal Vector3 LocalPoint(BodyPartCollider body, Vector3 point)
+        {
+            if (!_transforms.TryGetValue(body, out var transform))
+            {
+                transform = body.transform;
+                _transforms.Add(body, transform);
+            }
+
+            return transform.InverseTransformPoint(point);
+        }
+#endif
+
         internal void Clear()
         {
             System.Array.Clear(_ids, 0, _ids.Length);
+#if SPT5
+            _transforms.Clear();
+#endif
         }
 
         internal bool IsClear(int id, in RaycastHit hit)
@@ -140,6 +160,12 @@ public class EnemyPartDataClass
             c == a ? sightClear
             : c == b ? visionClear
             : (batch?.IsClear(c, shot) ?? (c == 0 || shot.collider == null));
+#if SPT5
+        if (batch != null && (sightClear || visionClear || shotClear))
+        {
+            localPoint = batch.LocalPoint(collider, castPoint);
+        }
+#endif
         _raycastResults[(int)ERaycastCheck.LineofSight].Update(castPoint, collider, sight, time, ref localPoint, sightClear);
         _raycastResults[(int)ERaycastCheck.Vision].Update(castPoint, collider, vision, time, ref localPoint, visionClear);
         _raycastResults[(int)ERaycastCheck.Shoot].Update(castPoint, collider, shot, time, ref localPoint, shotClear);
@@ -216,7 +242,16 @@ public class EnemyPartDataClass
 
         internal Vector3 ClosestPoint()
         {
+#if SPT5
+            // Keep one independent Unity draw and one physics query per observer.
+            var point = UnityEngine.Random.insideUnitSphere;
+            point.x = _position.x + point.x * size;
+            point.y = _position.y + point.y * size;
+            point.z = _position.z + point.z * size;
+            return collider.ClosestPoint(point);
+#else
             return collider.ClosestPoint(_position + UnityEngine.Random.insideUnitSphere * size);
+#endif
         }
     }
 }

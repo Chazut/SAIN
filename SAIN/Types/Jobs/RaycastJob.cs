@@ -194,9 +194,14 @@ public struct PathVisionJob
     // Unity needs a direction of unit length. A full length direction with a range of 1 gives wrong answers on long rays
     internal static RaycastCommand PathRay(Vector3 origin, Vector3 target, QueryParameters query)
     {
+#if SPT5
+        Vector3 direction = RayGeometry.Direction(origin, target, out float distance);
+        return new RaycastCommand(origin, direction, query, distance);
+#else
         Vector3 delta = target - origin;
         float distance = delta.magnitude;
         return new RaycastCommand(origin, distance > 0 ? delta / distance : Vector3.zero, query, distance);
+#endif
     }
 
     public PathVisionJob(BotVisiblePathNode[] allPathNodes, int nodeCount, Vector3 origin, Enemy enemy, QueryParameters queryParameters)

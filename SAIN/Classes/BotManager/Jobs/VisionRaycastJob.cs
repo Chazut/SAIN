@@ -31,7 +31,13 @@ public class VisionRaycastJob : BotManagerBase
     private readonly EnemyPartDataClass.BatchColliders _resolved = new();
 
     // Physics poses cannot advance during this synchronous command-building pass.
+#if SPT5
+    // Each target shares one list of collider wrappers across all observers.
+    // Avoid the native GetHashCode call for every body part of every pair.
+    private readonly Dictionary<BodyPartCollider, EnemyPartDataClass.ColliderSample> _colliderSamples = new(ReferenceEqualityComparer.Instance);
+#else
     private readonly Dictionary<BodyPartCollider, EnemyPartDataClass.ColliderSample> _colliderSamples = new();
+#endif
 
     public VisionRaycastJob(BotManagerComponent botcontroller)
         : base(botcontroller)
@@ -255,6 +261,12 @@ public class VisionRaycastJob : BotManagerBase
 
                 _samples[sampleIndex++] = raycastData;
 
+#if SPT5
+                Vector3 eyeDir = RayGeometry.Direction(eyePosition, castPoint, out float eyeMag, 1e-6f, 1f);
+                Vector3 weaponDir = RayGeometry.Direction(weaponFirePort, castPoint, out float weaponMag, 1e-6f, 1f);
+                float eyeDist = eyeMag > MinDist ? eyeMag : MinDist;
+                float weaponDist = weaponMag > MinDist ? weaponMag : MinDist;
+#else
                 Vector3 eyeVec = castPoint - eyePosition;
                 float eyeMag = eyeVec.magnitude;
                 Vector3 eyeDir = eyeMag > 1e-6f ? (eyeVec / eyeMag) : Vector3.forward;
@@ -264,6 +276,7 @@ public class VisionRaycastJob : BotManagerBase
                 float weaponMag = weaponVec.magnitude;
                 Vector3 weaponDir = weaponMag > 1e-6f ? (weaponVec / weaponMag) : Vector3.forward;
                 float weaponDist = Mathf.Max(weaponMag, MinDist);
+#endif
 
                 raycastCommands[commands++] = new RaycastCommand(eyePosition, eyeDir, _losParams, eyeDist + Padding);
                 raycastCommands[commands++] = new RaycastCommand(eyePosition, eyeDir, _visParams, eyeDist + Padding);

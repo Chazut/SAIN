@@ -2,7 +2,7 @@ global using EFT;
 
 namespace UnityEngine
 {
-    public readonly record struct Vector3(float x, float y, float z)
+    public record struct Vector3(float x, float y, float z)
     {
         public float sqrMagnitude => x*x+y*y+z*z;
         public float magnitude => MathF.Sqrt(sqrMagnitude);
@@ -71,7 +71,8 @@ namespace EFT
     {
         public EBodyPartColliderType BodyPartColliderType;
         public UnityEngine.Collider Collider=new();
-        public UnityEngine.Transform transform=>Collider.transform;
+        public int TransformReads;
+        public UnityEngine.Transform transform { get { TransformReads++; return Collider.transform; } }
     }
 }
 namespace SAIN.Models.Structs
