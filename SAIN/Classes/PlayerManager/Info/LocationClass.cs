@@ -124,6 +124,12 @@ public class LocationClass : GameWorldBase, IGameWorldClass
                 Location = ELocation.Terminal;
                 break;
 
+#if SPT5
+            case "icebreaker":
+                Location = ELocation.Icebreaker;
+                break;
+
+#endif
             case "town":
                 Location = ELocation.Town;
                 break;

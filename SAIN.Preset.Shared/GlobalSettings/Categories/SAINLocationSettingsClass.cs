@@ -14,21 +14,35 @@ public class SAINLocationSettingsClass : SAINSettingsBase<SAINLocationSettingsCl
         addNewLocations();
     }
 
+#if SPT5
+    public override void Update()
+    {
+        // System.Text.Json replaces the dictionary when loading an older preset.
+        LocationSettings ??= new();
+        addNewLocations();
+    }
+#endif
+
     private void addNewLocations()
     {
         foreach (ELocation type in (ELocation[])Enum.GetValues(typeof(ELocation)))
         {
-            if (LocationSettings.ContainsKey(type))
+            if (type is ELocation.None or ELocation.Town)
             {
                 continue;
             }
 
-            if (type == ELocation.None || type == ELocation.Terminal || type == ELocation.Town)
+#if !SPT5
+            if (type == ELocation.Terminal)
             {
                 continue;
             }
+#endif
 
-            LocationSettings.Add(type, new DifficultySettings());
+            if (!LocationSettings.TryGetValue(type, out var settings) || settings == null)
+            {
+                LocationSettings[type] = new DifficultySettings();
+            }
         }
     }
 
