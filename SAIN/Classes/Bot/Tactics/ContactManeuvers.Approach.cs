@@ -158,7 +158,11 @@ internal sealed partial class ContactManeuvers
             cf.Weakness = EnemyWeakness.Score(bot, e);
             cf.AmmoRatio = SAINBotSuppressClass.CalcAmmoRatio(bot.BotOwner, out int loaded, out int capacity);
             var heard = e.KnownPlaces.LastHeardPlace;
-            cf.PrefireEnabled = Environment.CornerPrefire;
+            Vector3 prefirePoint = default;
+            cf.PrefireEnabled =
+                Environment.CornerPrefire
+                && e.Vision.EnemyParts.TryGetPrefirePoint(Now, _prefireConfig.ObservationMaxAge, out prefirePoint)
+                && Flat(prefirePoint - _chaseCorner).magnitude < _prefireConfig.KnownCornerDistance;
             cf.ReadPrefireOpportunity(
                 _prefireConfig,
                 loaded,
@@ -174,7 +178,8 @@ internal sealed partial class ContactManeuvers
                 return false;
             }
 
-            _chaseAim = V(_chase.Known) + Vector3.up * 1.3f;
+            // Keep the planned route separate from the last clear firing point, fixed for this pursuit.
+            _chaseAim = _chase.Trace.Style == "prefire" ? prefirePoint : V(_chase.Known) + Vector3.up * 1.3f;
             _chasingWide = _chase.Trace.Style == "pie" && TryWideChaseLeg();
             if (!_chasingWide)
             {

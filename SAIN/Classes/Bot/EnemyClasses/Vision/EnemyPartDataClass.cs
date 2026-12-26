@@ -143,6 +143,11 @@ public class EnemyPartDataClass
         _raycastResults[(int)ERaycastCheck.LineofSight].Update(castPoint, collider, sight, time, ref localPoint, sightClear);
         _raycastResults[(int)ERaycastCheck.Vision].Update(castPoint, collider, vision, time, ref localPoint, visionClear);
         _raycastResults[(int)ERaycastCheck.Shoot].Update(castPoint, collider, shot, time, ref localPoint, shotClear);
+        // The visibility grace period can outlast the last unobstructed ray by several frames.
+        if (BodyPart == EBodyPart.Chest && sightClear && visionClear && shotClear)
+        {
+            Owner?.RememberClearChest(castPoint, time);
+        }
     }
 
     public SAINBodyPartRaycast GetRaycast()

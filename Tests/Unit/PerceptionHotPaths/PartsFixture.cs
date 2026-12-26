@@ -13,8 +13,43 @@ public sealed class PlayerComponent
 
 internal static class PartsFixture
 {
+    private static void CheckPrefireMemory()
+    {
+        var player = new PlayerComponent();
+        var group = new EnemyPartsClass(player);
+        var other = new EnemyPartsClass(player);
+        var chest = group.Parts[EBodyPart.Chest];
+        var clear = new Vector3(3, 1.3f, 4);
+        var hidden = new Vector3(4, 1.3f, 4);
+        var blocked = new RaycastHit(new Collider());
+        bool Remembered(float now) => group.TryGetPrefirePoint(now, 2.5, out _);
+        chest.ApplyRaycastHits(clear, default, default, default, default, 9);
+        if (Remembered(9)) throw new Exception("Unidentified target granted prefire");
+        group.OnVisibilityChanged(true);
+        chest.ApplyRaycastHits(clear, default, default, default, default, 10);
+        if (Remembered(10)) throw new Exception("Live sight granted prefire");
+        player.Parts[EBodyPart.Chest].Colliders[0].transform.position = new Vector3(1, 0, 0);
+        chest.ApplyRaycastHits(hidden, default, blocked, default, default, 10.02f);
+        chest.ApplyRaycastHits(hidden, default, default, blocked, default, 10.04f);
+        chest.ApplyRaycastHits(hidden, default, default, default, blocked, 10.06f);
+        group.Parts[EBodyPart.Head].ApplyRaycastHits(hidden, default, default, default, default, 10.08f);
+        group.Update(10.1f);
+        if (!chest.CanBeSeen || chest.ShootPoint == clear) throw new Exception("Missing moving target during sight grace");
+        group.OnVisibilityChanged(false);
+        chest.ApplyRaycastHits(hidden, default, default, default, default, 10.2f);
+        if (!group.TryGetPrefirePoint(10.3f, 2.5, out var remembered) || remembered != clear)
+            throw new Exception("Occlusion or target movement shifted the prefire point");
+        if (other.TryGetPrefirePoint(10.3f, 2.5, out _) || Remembered(9) || Remembered(12.5f))
+            throw new Exception("Shared, future, or stale prefire point");
+        group.OnVisibilityChanged(true);
+        group.OnVisibilityChanged(false);
+        if (Remembered(11)) throw new Exception("New contact inherited previous prefire point");
+        Console.WriteLine("Passed personal corner prefire memory and visibility grace checks.");
+    }
+
     internal static void Verify()
     {
+        CheckPrefireMemory();
         var player = new PlayerComponent();
         var group = new EnemyPartsClass(player);
         var reference = new EnemyPartsClass(player);

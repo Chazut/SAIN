@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using SAIN.Components.PlayerComponentSpace;
+using UnityEngine;
 
 namespace SAIN.SAINComponent.Classes.EnemyClasses;
 
@@ -20,6 +21,35 @@ public class EnemyPartsClass
     public Dictionary<EBodyPart, EnemyPartDataClass> Parts { get; } = [];
 
     public EnemyPartDataClass[] PartsArray { get; private set; }
+
+    // A personal, stationary world point for corner prefire. Live ShootPoint follows the target's collider.
+    private Vector3 _exposedChest;
+    private float _exposedAt = -1;
+    private bool _trackingExposure;
+
+    internal void OnVisibilityChanged(bool visible)
+    {
+        _trackingExposure = visible;
+        if (visible)
+        {
+            _exposedAt = -1;
+        }
+    }
+
+    internal void RememberClearChest(Vector3 worldPoint, float time)
+    {
+        if (_trackingExposure)
+        {
+            _exposedChest = worldPoint;
+            _exposedAt = time;
+        }
+    }
+
+    internal bool TryGetPrefirePoint(float now, double maxAge, out Vector3 point)
+    {
+        point = _exposedChest;
+        return !_trackingExposure && _exposedAt >= 0 && now >= _exposedAt && now - _exposedAt < maxAge;
+    }
 
     private bool _expired;
     private float _expiredAt;

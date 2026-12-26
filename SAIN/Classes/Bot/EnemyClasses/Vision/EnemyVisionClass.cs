@@ -131,6 +131,11 @@ public class EnemyVisionClass(EnemyData enemyData) : EnemyBase(enemyData, enemyD
             IsVisible = EnemyInfo.IsVisible;
         }
 
+        if (IsVisible != wasVisible)
+        {
+            EnemyParts.OnVisibilityChanged(IsVisible);
+        }
+
         if (IsVisible)
         {
             BotOwner.Memory.SetLastTimeSeeEnemy();
@@ -158,9 +163,10 @@ public class EnemyVisionClass(EnemyData enemyData) : EnemyBase(enemyData, enemyD
 
         if (!IsVisible)
         {
-            if (wasVisible)
+            if (wasVisible && Enemy.KnownPlaces.LastSeenPlace is { } lastSeen)
             {
-                Enemy.UpdateLastSeenPosition(EnemyTransform.Position, currentTime);
+                // Updating the place would sample the hidden target's pose and reset the observation time.
+                Bot.Squad.SquadInfo?.ReportEnemyPosition(Enemy, lastSeen, true, currentTime);
             }
 
             if (Seen && TimeSinceSeen > _lostContactMinSeenTime && _nextReportLostVisualTime < currentTime)

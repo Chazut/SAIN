@@ -64,7 +64,7 @@ namespace UnityEngine
 }
 namespace EFT
 {
-    public enum EBodyPart { Head }
+    public enum EBodyPart { Head, Chest }
     public enum EBodyPartColliderType { Head }
     public sealed class BifacialTransform { }
     public sealed class BodyPartCollider
