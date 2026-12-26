@@ -37,12 +37,25 @@ namespace UnityEngine
 }
 namespace UnityEngine.AI
 {
-    public enum NavMeshPathStatus { PathComplete, PathInvalid }
-    public class NavMeshPath { public Vector3[] corners; public NavMeshPathStatus status; }
+    public enum NavMeshPathStatus { PathComplete, PathPartial, PathInvalid }
+    public class NavMeshPath
+    {
+        private Vector3[] points;
+        public int Reads;
+        public Vector3[] corners
+        {
+            get { Reads++; return (Vector3[])points.Clone(); }
+            set => points = value;
+        }
+        public NavMeshPathStatus status;
+    }
     public struct NavMeshHit { public Vector3 position; }
     public static class NavMesh
     {
         public const int AllAreas = -1;
+        public static Vector3? Bend;
+        public static bool Blocked;
+        public static readonly List<(Vector3 from, Vector3 to)> Segments = [];
         public static bool SamplePosition(Vector3 at, out NavMeshHit hit, float radius, int mask)
         {
             hit = new() { position = at };
@@ -50,14 +63,15 @@ namespace UnityEngine.AI
         }
         public static bool CalculatePath(Vector3 start, Vector3 end, int mask, NavMeshPath path)
         {
-            path.corners = [start, end];
+            path.corners = Bend is Vector3 corner ? [start, corner, end] : [start, end];
             path.status = NavMeshPathStatus.PathComplete;
             return true;
         }
         public static bool Raycast(Vector3 a, Vector3 b, out NavMeshHit hit, int mask)
         {
             hit = default;
-            return false;
+            Segments.Add((a, b));
+            return Blocked;
         }
     }
 }
@@ -67,36 +81,53 @@ namespace SAIN.SAINComponent.Classes.Mover
     public interface IBotPathData
     {
         NavMeshPathStatus PathStatus { get; }
-        Vector3[] PathPoints { get; }
+        List<Vector3> PathPoints { get; }
+        List<BotPathCorner> PathCorners { get; }
         int CurrentIndex { get; }
     }
-    internal sealed class TestPath(NavMeshPath path) : IBotPathData
+    public readonly record struct BotPathCorner(int Index, Vector3 Position);
+    public sealed class TestPath : IBotPathData
     {
-        public NavMeshPathStatus PathStatus => path.status;
-        public Vector3[] PathPoints => path.corners;
-        public int CurrentIndex => 1;
+        public NavMeshPathStatus PathStatus { get; set; }
+        public List<Vector3> PathPoints { get; } = [];
+        public List<BotPathCorner> PathCorners { get; } = [];
+        public int CurrentIndex { get; set; }
+        public NavMeshPath Route { get; }
+        public TestPath(NavMeshPath route)
+        {
+            Route = route;
+            PathStatus = route.status;
+            // Mirror BotPathDataManual.CreatePath. The origin is omitted and PathPoints stays empty.
+            Vector3[] corners = route.corners;
+            for (int i = 1; i < corners.Length; i++)
+                PathCorners.Add(new(i, corners[i]));
+        }
     }
 }
 namespace SAIN.Components
 {
     public class TestMover
     {
-        private readonly Dictionary<NavMeshPath, IBotPathData> routes = [];
-        public bool Moving => routes.Count > 0;
+        public TestPath Current { get; private set; }
+        public bool Moving => Current != null;
         public bool WalkToPointByWay(NavMeshPath path, bool walk, float distance, bool crawl)
         {
-            routes.Add(path, new TestPath(path));
+            Current = new TestPath(path);
             return true;
         }
-        public IBotPathData FindTacticalRoute(NavMeshPath path) => routes.GetValueOrDefault(path);
-        public void CancelTacticalRoute(NavMeshPath path) => routes.Remove(path);
+        public IBotPathData FindTacticalRoute(NavMeshPath path) => ReferenceEquals(Current?.Route, path) ? Current : null;
+        public void CancelTacticalRoute(NavMeshPath path)
+        {
+            if (ReferenceEquals(Current?.Route, path)) Current = null;
+        }
     }
 }
 namespace SAIN.SAINComponent.Classes.Tactics
 {
     internal static class DoorEntryClearance
     {
-        internal static bool IsMovementClear(object player, Vector3 from, Vector3 to) => true;
+        internal static bool Blocked;
+        internal static bool IsMovementClear(object player, Vector3 from, Vector3 to) => !Blocked;
     }
     public partial class DoorTacticClass
     {

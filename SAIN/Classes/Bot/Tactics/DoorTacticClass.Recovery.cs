@@ -18,6 +18,7 @@ public partial class DoorTacticClass
         internal Vector3 Contact;
         internal Vector3 Destination;
         internal NavMeshPath Route;
+        internal Vector3[] Corners;
         internal IBotPathData Owned;
         internal int Candidates;
         internal bool Planned;
@@ -90,11 +91,15 @@ public partial class DoorTacticClass
                 if (
                     NavMesh.CalculatePath(Bot.Position, end.position, NavMesh.AllAreas, route)
                     && route.status == NavMeshPathStatus.PathComplete
-                    && ValidRecoveryPath(route.corners, 0, end.position)
                 )
                 {
-                    move.Route = route;
-                    move.Destination = end.position;
+                    Vector3[] corners = route.corners;
+                    if (ValidRecoveryPath(corners, 0, end.position))
+                    {
+                        move.Route = route;
+                        move.Corners = corners;
+                        move.Destination = end.position;
+                    }
                 }
             }
 
@@ -177,6 +182,38 @@ public partial class DoorTacticClass
         }
 
         return DoorRecoveryWindow.WithinPathLimit(total, Settings.EmergencyMaxPath);
+    }
+
+    private bool ValidRemainingRecoveryPath(RecoveryMove move)
+    {
+        // The mover drops the origin. Reuse the validated array instead of reading
+        // NavMeshPath.corners again on each check, but verify the mover still follows it.
+        var path = move.Owned;
+        var active = path.PathCorners;
+        int current = path.CurrentIndex;
+        if (
+            path.PathStatus != NavMeshPathStatus.PathComplete
+            || active == null
+            || current < 0
+            || current >= active.Count
+            || move.Corners == null
+            || move.Corners.Length != active.Count + 1
+        )
+        {
+            return false;
+        }
+
+        for (int i = 0; i < active.Count; i++)
+        {
+            var corner = active[i];
+            float delta = (corner.Position - move.Corners[i + 1]).sqrMagnitude;
+            if (corner.Index != i + 1 || !float.IsFinite(delta) || delta > .00001f)
+            {
+                return false;
+            }
+        }
+
+        return ValidRecoveryPath(move.Corners, current + 1, move.Destination);
     }
 
     internal bool TickRecovery(ECombatDecision action)
@@ -271,10 +308,7 @@ public partial class DoorTacticClass
         long start = Stopwatch.GetTimestamp();
         try
         {
-            if (
-                move.Owned.PathStatus == NavMeshPathStatus.PathComplete
-                && ValidRecoveryPath(move.Owned.PathPoints, move.Owned.CurrentIndex, move.Destination)
-            )
+            if (ValidRemainingRecoveryPath(move))
             {
                 move.CheckAt = now + .25f;
                 return true;
