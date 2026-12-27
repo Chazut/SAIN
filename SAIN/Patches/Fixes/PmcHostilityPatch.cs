@@ -1,5 +1,7 @@
 #if SPT5
+using System;
 using System.Reflection;
+using Comfort.Common;
 using EFT;
 using HarmonyLib;
 using SPTushonka.Reflection.Patching;
@@ -28,20 +30,25 @@ internal sealed class PmcHostilityPatch : ModulePatch
             return;
         }
 
-        switch (__instance.InitialBotRole)
+        var group = __instance;
+        switch (group.InitialBotRole)
         {
             case WildSpawnType.pmcBEAR:
             case WildSpawnType.pmcUSEC:
                 if (SAINPlugin.PmcRivalry)
                 {
-                    MakeEnemy(__instance, WildSpawnType.pmcBEAR);
-                    MakeEnemy(__instance, WildSpawnType.pmcUSEC);
+                    MakePmcsEnemies(group);
                 }
                 if (SAINPlugin.PmcScavHostility)
                 {
-                    MakeEnemy(__instance, WildSpawnType.assault);
-                    MakeEnemy(__instance, WildSpawnType.assaultGroup);
-                    MakeEnemy(__instance, WildSpawnType.marksman);
+                    MakeEnemy(group, WildSpawnType.assault);
+                    MakeEnemy(group, WildSpawnType.assaultGroup);
+                    MakeEnemy(group, WildSpawnType.marksman);
+                }
+                if (SAINPlugin.PmcCultistHostility)
+                {
+                    MakeEnemy(group, WildSpawnType.sectantPriest);
+                    MakeEnemy(group, WildSpawnType.sectantWarrior);
                 }
                 break;
 
@@ -50,11 +57,46 @@ internal sealed class PmcHostilityPatch : ModulePatch
             case WildSpawnType.marksman:
                 if (SAINPlugin.PmcScavHostility)
                 {
-                    MakeEnemy(__instance, WildSpawnType.pmcBEAR);
-                    MakeEnemy(__instance, WildSpawnType.pmcUSEC);
+                    MakePmcsEnemies(group);
+                }
+                break;
+
+            case WildSpawnType.sectantPriest:
+            case WildSpawnType.sectantWarrior:
+                if (SAINPlugin.PmcCultistHostility)
+                {
+                    MakePmcsEnemies(group);
+                }
+                break;
+
+            case WildSpawnType.pmcBot:
+            case WildSpawnType.pmcBotBlackDiv:
+                if (OnLabs())
+                {
+                    MakeEnemy(group, WildSpawnType.bossScourgeEventLab);
+                    MakeEnemy(group, WildSpawnType.followerScourgeEventLab);
+                }
+                break;
+
+            case WildSpawnType.bossScourgeEventLab:
+            case WildSpawnType.followerScourgeEventLab:
+                if (OnLabs())
+                {
+                    MakeEnemy(group, WildSpawnType.pmcBot);
+                    MakeEnemy(group, WildSpawnType.pmcBotBlackDiv);
                 }
                 break;
         }
+    }
+
+    // The group can be created before SAIN's first location update.
+    private static bool OnLabs() =>
+        SAINPlugin.LabsHostility && string.Equals(Singleton<EFT.GameWorld>.Instance?.LocationId, "laboratory", StringComparison.OrdinalIgnoreCase);
+
+    private static void MakePmcsEnemies(BotGroupInnerHostilityData group)
+    {
+        MakeEnemy(group, WildSpawnType.pmcBEAR);
+        MakeEnemy(group, WildSpawnType.pmcUSEC);
     }
 
     private static void MakeEnemy(BotGroupInnerHostilityData group, WildSpawnType role)

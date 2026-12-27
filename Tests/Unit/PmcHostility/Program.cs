@@ -1,5 +1,6 @@
 using System.Reflection;
 #if SPT5
+using Comfort.Common;
 using EFT;
 using SAIN;
 using SAIN.Patches;
@@ -21,41 +22,71 @@ Check(patch.GetMethod("Apply", BindingFlags.NonPublic | BindingFlags.Static)
 
 WildSpawnType[] pmcs = [pmcBEAR, pmcUSEC];
 WildSpawnType[] scavs = [assault, assaultGroup, marksman];
+WildSpawnType[] cultists = [sectantPriest, sectantWarrior];
+WildSpawnType[] raiders = [pmcBot, pmcBotBlackDiv];
+WildSpawnType[] scourge = [bossScourgeEventLab, followerScourgeEventLab];
+WildSpawnType[] ruaf = [vsRF, vsRFSniper];
+// Expected map gates are independent of the setting switches.
+(string map, bool labs)[] maps =
+[
+    (null, false), ("Woods", false), ("LaBoRaToRy", true),
+    ("laboratory_dark", false), ("laboratory_event", false),
+    ("Terminal", false), ("tErMiNaL_UI", false), ("terminal_event", false),
+    ("Icebreaker", false)
+];
 var roles = Enum.GetValues<WildSpawnType>();
 bool[] options = [false, true];
+foreach (var (map, labs) in maps)
 foreach (var mode in new[] { "solo", "host", "client" })
 foreach (bool rivalry in options)
 foreach (bool scavHostility in options)
+foreach (bool cultistHostility in options)
+foreach (bool labsHostility in options)
 foreach (var actor in roles)
 {
+    Singleton<GameWorld>.Instance = map == null ? null : new() { LocationId = map };
     ModDetection.ProjectFikaLoaded = mode != "solo";
     ModDetection.FikaInterop.Client = mode == "client";
     SAINPlugin.PmcRivalry = rivalry;
     SAINPlugin.PmcScavHostility = scavHostility;
+    SAINPlugin.PmcCultistHostility = cultistHostility;
+    SAINPlugin.LabsHostility = labsHostility;
 
     // Include conflicting rules and unrelated entries, including roles absent on most maps.
+    HashSet<WildSpawnType> baseline = [sentry];
+    if (pmcs.Contains(actor)) baseline.UnionWith(ruaf.Append(blackDivision));
+    if (ruaf.Contains(actor) || actor == blackDivision) baseline.UnionWith(pmcs);
     var group = new BotGroupInnerHostilityData(null, null, null, 123)
     {
         InitialBotRole = actor,
-        EnemiesByBackendHostility = [bossScourgeEventLab],
+        EnemiesByBackendHostility = [.. baseline],
         AlwaysFriendsByBackendHostility = [.. roles],
         WarnByBackendHostility = [.. roles],
         ChancedEnemiesByBackendHostility = roles.ToDictionary(role => role, role => (int)role + 1)
     };
     var forced = new HashSet<WildSpawnType>();
+    void BothWays(WildSpawnType[] left, WildSpawnType[] right, HashSet<WildSpawnType> targets)
+    {
+        if (left.Contains(actor)) targets.UnionWith(right);
+        if (right.Contains(actor)) targets.UnionWith(left);
+    }
+
     if (mode != "client")
     {
         if (rivalry && pmcs.Contains(actor)) forced.UnionWith(pmcs);
-        if (scavHostility && pmcs.Contains(actor)) forced.UnionWith(scavs);
-        if (scavHostility && scavs.Contains(actor)) forced.UnionWith(pmcs);
+        if (scavHostility) BothWays(pmcs, scavs, forced);
+        if (cultistHostility) BothWays(pmcs, cultists, forced);
+        if (labs && labsHostility) BothWays(raiders, scourge, forced);
     }
 
+    var retained = roles.Except(forced).ToArray();
+    var enemies = baseline.Concat(forced).ToArray();
     for (int pass = 1; pass <= 2; pass++)
     {
         PmcHostilityPatch.Apply(group);
-        var caseName = $"{mode}, {actor}, rivalry={rivalry}, scavHostility={scavHostility}, pass={pass}";
-        var retained = roles.Except(forced).ToArray();
-        Check(group.EnemiesByBackendHostility.SetEquals(forced.Append(bossScourgeEventLab)), $"Enemies {caseName}");
+        var caseName = $"{map ?? "no world"}, {mode}, {actor}, pass={pass}, rivalry={rivalry}, scavs={scavHostility}, " +
+            $"cultists={cultistHostility}, labs={labsHostility}";
+        Check(group.EnemiesByBackendHostility.SetEquals(enemies), $"Enemies {caseName}");
         Check(group.AlwaysFriendsByBackendHostility.SetEquals(retained), $"Friends {caseName}");
         Check(group.WarnByBackendHostility.SetEquals(retained), $"Warnings {caseName}");
         Check(group.ChancedEnemiesByBackendHostility.Count == retained.Length &&
@@ -64,11 +95,13 @@ foreach (var actor in roles)
             group.BackendSavageBehaviour == EWarnBehaviour.ChancedEnemies && group.BearEnemyChance == 10 &&
             group.UsecEnemyChance == 30 && group.SavageEnemyChance == 95, $"Human player rules {caseName}");
         Check(group.InitialBotRole == actor && group.EnemiesByDefault.SetEquals([pmcBEAR, assault]) &&
-            group.WarnByDefault.SetEquals([pmcUSEC, marksman]) && group.NeutralsByVsRF.SetEquals([123]), $"Native rules {caseName}");
+            group.WarnByDefault.SetEquals([pmcUSEC, marksman, vsRFSniper]) && group.NeutralsByVsRF.SetEquals([123]) &&
+            group.EnemiesByHitVsRF.Count == 1 && group.EnemiesByHitVsRF[456] == 7f, $"Native rules {caseName}");
     }
 }
 
 ModDetection.ProjectFikaLoaded = false;
+SAINPlugin.PmcCultistHostility = SAINPlugin.LabsHostility = false;
 SAINPlugin.PmcScavHostility = SAINPlugin.PmcRivalry = true;
 var sparse = new BotGroupInnerHostilityData(null, null, null, 0) { InitialBotRole = assault, EnemiesByBackendHostility = [] };
 PmcHostilityPatch.Apply(sparse);
@@ -88,25 +121,37 @@ class BotGroupInnerHostilityData
     public WildSpawnType InitialBotRole;
     public HashSet<WildSpawnType> EnemiesByBackendHostility, AlwaysFriendsByBackendHostility, WarnByBackendHostility;
     public Dictionary<WildSpawnType, int> ChancedEnemiesByBackendHostility;
-    public HashSet<WildSpawnType> EnemiesByDefault = [pmcBEAR, assault], WarnByDefault = [pmcUSEC, marksman];
+    public HashSet<WildSpawnType> EnemiesByDefault = [pmcBEAR, assault], WarnByDefault = [pmcUSEC, marksman, vsRFSniper];
     public HashSet<int> NeutralsByVsRF = [123];
+    public Dictionary<int, float> EnemiesByHitVsRF = new() { [456] = 7f };
     public EWarnBehaviour BackendBearBehaviour = EWarnBehaviour.Neutral, BackendUsecBehaviour = EWarnBehaviour.Warn,
         BackendSavageBehaviour = EWarnBehaviour.ChancedEnemies;
     public int BearEnemyChance = 10, UsecEnemyChance = 30, SavageEnemyChance = 95;
 }
 
+namespace Comfort.Common
+{
+    static class Singleton<T> { public static T Instance { get; set; } }
+}
+
 namespace EFT
 {
+    class GameWorld { public string LocationId { get; set; } }
     enum WildSpawnType
     {
         pmcBEAR, pmcUSEC, assault, assaultGroup, marksman, assaultTutorial, cursedAssault, infectedPmc,
-        pmcBot, exUsec, blackDivision, pmcBotBlackDivSeason, vsRF, vsRFSniper, sentry, bossScourgeEventLab, sectantWarrior
+        pmcBot, exUsec, blackDivision, pmcBotBlackDiv, pmcBotBlackDivSeason, vsRF, vsRFSniper, vsRFFight, sentry,
+        bossScourgeEventLab, followerScourgeEventLab, bossWedgeLab, followerWedgeLab, bossBullyBlackDiv, followerBullyBlackDiv,
+        sectantPriest, sectantWarrior, sectactPriestEvent, sectantOni, sectantPrizrak, sectantPredvestnik
     }
 }
 
 namespace SAIN
 {
-    static class SAINPlugin { internal static bool PmcRivalry, PmcScavHostility; }
+    static class SAINPlugin
+    {
+        internal static bool PmcRivalry, PmcScavHostility, PmcCultistHostility, LabsHostility;
+    }
     static class ModDetection
     {
         internal static bool ProjectFikaLoaded;
