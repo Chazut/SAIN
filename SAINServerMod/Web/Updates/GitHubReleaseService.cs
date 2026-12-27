@@ -17,15 +17,8 @@ public sealed class GitHubReleaseService(
     ISptLogger<GitHubReleaseService> logger
 )
 {
-#if SPT5
     private const string ReleasesUrl = "https://api.github.com/repos/Chazut/SAIN/releases?per_page=10";
-
     private static readonly Version _currentVersion = new(SAINVersionInfo.SAINFullVersion);
-#else
-    private const string ReleasesUrl = "https://api.github.com/repos/ArchangelWTF/SAIN/releases?per_page=10";
-
-    private static readonly Version _currentVersion = new(SAINVersionInfo.SAINVersion);
-#endif
     private static readonly TimeSpan _cacheLifetime = TimeSpan.FromHours(1);
     private static readonly TimeSpan _requestTimeout = TimeSpan.FromSeconds(8);
     private static readonly JsonSerializerOptions _serializerOptions = new() { PropertyNameCaseInsensitive = true, WriteIndented = true };

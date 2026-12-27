@@ -1,4 +1,4 @@
-> Historical notes for the original SPT 5 port by Fums. For the integrated RC3 build, see [README.md](README.md).
+> Historical notes for the original SPT 5 port by Fums. For the integrated RC4 build, see [README.md](README.md).
 
 # SAIN on SPT 5.0: changes beyond the port
 

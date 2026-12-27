@@ -24,10 +24,8 @@ public sealed record SAINServermodMetadata : IModMetadata, IModBlazorMetadata
 #endif
     public List<string>? Incompatibilities { get; init; } = [];
     public Dictionary<string, Range>? ModDependencies { get; init; } = [];
-#if SPT5
     public string? Url { get; init; } = "https://github.com/Chazut/SAIN";
-#else
-    public string? Url { get; init; } = "https://github.com/ArchangelWTF/SAIN";
+#if !SPT5
     public bool? IsBundleMod { get; init; } = false;
 #endif
     public string License { get; init; } = "MIT";

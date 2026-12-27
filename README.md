@@ -1,10 +1,10 @@
 # SAIN for SPT 4.1 and 5.0
 
-Both builds of SAIN 5.0.0 RC3 share this source tree. Fums' port provides the IL2CPP implementation for SPT 5. Both targets include Combat Tactics from COMET, the [active preset API](docs/Active-preset.md) and controls for suppressive fire into bushes.
+Both builds of SAIN 5.0.0 RC4 share this source tree. Fums' port provides the IL2CPP implementation for SPT 5. Both targets include Combat Tactics from COMET, the [active preset API](docs/Active-preset.md) and controls for suppressive fire into bushes.
 
 ## Install
 
-1. Choose the package and BigBrain release that match your SPT installation. For SPT 5, use BigBrain 2.0.0 or a compatible later version.
+1. Choose the package and BigBrain release that match your SPT installation. Use BigBrain 1.5.0 or later on SPT 4.1.3+ and BigBrain 2.0.0 or later on SPT 5.
 2. Close the game and server. Back up your settings and remove standalone COMET from both the plugins and server mods directories.
 3. Copy the package's `BepInEx` and `SPT_Runtime` directories into your SPT folder. Keep the client and server on the same build. Only the 4.1 client ships Burst libraries.
 4. Start the server and game. Press **F6** to open the server's preset editor in a browser. Select **Combat tactics** to change the difficulty or choose **Off** to use SAIN without COMET tactics.
