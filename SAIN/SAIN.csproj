@@ -32,8 +32,16 @@
     <None Include="..\References\SAIN.Burst_win_x86_64.dll" Link="SAIN.Burst_win_x86_64.dll" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- A hosted release build uses the official reference assemblies instead of a game installation. -->
+  <ItemGroup Condition="'$(SPTVersion)' == '5.0' And '$(UseSPT5Packages)' == 'true'">
+    <PackageReference Include="BepInEx.Unity.IL2CPP" Version="6.0.0-be.94" PrivateAssets="all" IncludeAssets="compile" />
+    <PackageReference Include="EscapeFromTushonka.GameLibs" Version="1.3.5.1-48982.8" PrivateAssets="all" IncludeAssets="compile" />
+    <PackageReference Include="SPTushonka.Modules" Version="$(SPTTargetVersion)" PrivateAssets="all" IncludeAssets="compile" />
+    <Reference Include="DrakiaXYZ-BigBrain" HintPath="$(SPT5BigBrainPath)" Private="false" />
+  </ItemGroup>
+
   <!-- SPT 5 uses BepInEx 6 and the IL2CPP interop assemblies generated on first launch. -->
-  <ItemGroup Condition="'$(SPTVersion)' == '5.0'">
+  <ItemGroup Condition="'$(SPTVersion)' == '5.0' And '$(UseSPT5Packages)' != 'true'">
     <Reference Include="$(BepInEx)\core\BepInEx.Core.dll" Private="false" />
     <Reference Include="$(BepInEx)\core\BepInEx.Unity.IL2CPP.dll" Private="false" />
     <Reference Include="$(BepInEx)\core\BepInEx.Unity.Common.dll" Private="false" />
@@ -48,7 +56,7 @@
     <Reference Include="$(BepInEx)\interop\*.dll" Private="false" />
   </ItemGroup>
 
-  <Target Name="CheckSPT5Client" BeforeTargets="ResolveAssemblyReferences" Condition="'$(SPTVersion)' == '5.0'">
+  <Target Name="CheckSPT5Client" BeforeTargets="ResolveAssemblyReferences" Condition="'$(SPTVersion)' == '5.0' And '$(UseSPT5Packages)' != 'true'">
     <Error Condition="!Exists('$(BepInEx)\interop\Assembly-CSharp.dll')" Text="Set -p:SPTPath or spt-path.txt to an SPT 5.0 installation started at least once to generate BepInEx interop assemblies." />
     <Error Condition="!Exists('$(BepInEx)\plugins\DrakiaXYZ-BigBrain.dll')" Text="Install BigBrain for SPT 5.0 in $(BepInEx)\plugins." />
   </Target>

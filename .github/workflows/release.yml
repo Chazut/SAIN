@@ -3,19 +3,14 @@ name: Release
 on:
   push:
     tags:
-      # Version tags with a leading "v", e.g. v4.5.0
       - 'v[0-9]+.[0-9]+.[0-9]+'
       - 'v[0-9]+.[0-9]+.[0-9]+-*'
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to build (with or without leading v, e.g. v4.5.0)'
+        description: 'Build and verify both ZIPs only (e.g. v5.0.0-rc4). No tag or release is created.'
         required: true
-
-env:
-  ZIP_PREFIX: SAIN
-  # Hosted runners lack the local game and generated IL2CPP references required for SPT 5.
-  SPT_VERSION: '4.1'
+        type: string
 
 jobs:
   release:
@@ -24,112 +19,44 @@ jobs:
       contents: write
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
-      - name: Determine version
-        id: version
-        shell: bash
-        env:
-          RAW: ${{ inputs.version || github.ref_name }}
-        run: |
-          # Tag is v-prefixed (e.g. v4.5.0); strip the v for the DLL version and zip name
-          VERSION="${RAW#v}"
-          if [[ "${VERSION,,}" == *spt5* ]]; then
-            echo "::error::Build SPT 5 packages locally with -p:SPTVersion=5.0 and -p:SPTPath."
-            exit 1
-          fi
-          PREFIX="${VERSION%%-*}"
-          SUFFIX=""
-          case "$VERSION" in *-*) SUFFIX="${VERSION#*-}" ;; esac
-          {
-            echo "version=$VERSION"
-            echo "prefix=$PREFIX"
-            echo "suffix=$SUFFIX"
-            echo "tag=v$VERSION"
-            echo "prerelease=$([ -n "$SUFFIX" ] && echo true || echo false)"
-          } >> "$GITHUB_OUTPUT"
-          echo "Building version $VERSION (prefix $PREFIX, suffix '${SUFFIX}')"
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: '10.0.x'
 
-      - name: Restore
-        run: dotnet restore -p:SPTVersion="$SPT_VERSION"
+      - name: Test release packaging
+        run: python3 -B -m unittest discover -s Tests/Packaging
 
-      - name: Build (Release)
+      - name: Build and verify SPT 4.1 and 5.0
         env:
-          PREFIX: ${{ steps.version.outputs.prefix }}
-          SUFFIX: ${{ steps.version.outputs.suffix }}
-        run: >
-          dotnet build --configuration Release --no-restore
-          -p:SPTVersion="$SPT_VERSION"
-          -p:VersionPrefix="$PREFIX"
-          -p:VersionSuffix="$SUFFIX"
+          VERSION: ${{ inputs.version || github.ref_name }}
+        run: python3 Tools/package_release.py "$VERSION" --output "$RUNNER_TEMP/packages"
 
-      - name: Package
-        id: package
+      - name: Create one draft for the pushed tag
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          ZIP_NAME="$ZIP_PREFIX.${{ steps.version.outputs.version }}.zip"
-          ( cd "Build/$SPT_VERSION" && zip -r "../../$ZIP_NAME" BepInEx SPT_Runtime )
-          echo "zip_name=$ZIP_NAME" >> "$GITHUB_OUTPUT"
-          echo "PLUGIN_DIR=Build/$SPT_VERSION/BepInEx/plugins/SAIN" >> "$GITHUB_ENV"
-          echo "SERVER_MOD_DIR=Build/$SPT_VERSION/SPT_Runtime/user/mods/Solarint-SAIN-ServerMod" >> "$GITHUB_ENV"
+          version="${GITHUB_REF_NAME#v}"
+          flags=(--verify-tag --draft)
+          if [[ "$version" == *-* ]]; then flags+=(--prerelease); fi
 
-      - name: VirusTotal scan
-        id: vt
-        uses: crazy-max/ghaction-virustotal@v5
-        with:
-          vt_api_key: ${{ secrets.VIRUSTOTAL_API_KEY }}
-          # One path per line. Add more files here and each gets its own link below.
-          files: |
-            ${{ env.PLUGIN_DIR }}/SAIN.dll
-            ${{ env.PLUGIN_DIR }}/SAIN.Preset.Shared.dll
-            ${{ env.PLUGIN_DIR }}/SAIN.Burst.dll
-            ${{ env.PLUGIN_DIR }}/SAIN.Burst_win_x86_64.dll
-            ${{ env.SERVER_MOD_DIR }}/SAIN.ServerInterop.dll
-            ${{ env.SERVER_MOD_DIR }}/SAINServerMod.dll
+          gh release create "$GITHUB_REF_NAME" "${flags[@]}" \
+            --title "SAIN $version for SPT 4.1 and 5.0" \
+            --notes-file - \
+            "$RUNNER_TEMP/packages/SAIN.$version-SPT-4.1.zip" \
+            "$RUNNER_TEMP/packages/SAIN.$version-SPT-5.0.zip" <<'NOTES'
+          <!-- compat: SPT 4.1, SPT 5.0 -->
 
-      - name: Build release notes
-        id: notes
-        shell: bash
-        env:
-          VT_ANALYSIS: ${{ steps.vt.outputs.analysis }}
-        run: |
-          {
-            echo "notes<<EOF"
-            # Read by the mod's own release feed, invisible on the rendered page
-            echo "<!-- compat: SPT $SPT_VERSION -->"
-            echo ""
-            echo "# This release is for SPT $SPT_VERSION"
-            echo ""
-            echo "## SAIN ${{ steps.version.outputs.version }}"
-            echo ""
-            echo "_Changelog goes here._"
-            echo ""
-            echo "### VirusTotal"
-            # The action outputs comma-separated "filepath=url" pairs, one per scanned file
-            IFS=',' read -ra RESULTS <<< "$VT_ANALYSIS"
-            for entry in "${RESULTS[@]}"; do
-              [ -z "$entry" ] && continue
-              name="${entry%%=*}"
-              url="${entry#*=}"
-              echo "- [\`$(basename "$name")\`]($url)"
-            done
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
+          Choose the ZIP for your SPT version. Both builds include Combat Tactics.
 
-      - name: Create draft release
-        uses: softprops/action-gh-release@v3
-        with:
-          draft: true
-          prerelease: ${{ steps.version.outputs.prerelease }}
-          name: ${{ steps.version.outputs.tag }}
-          tag_name: ${{ steps.version.outputs.tag }}
-          body: ${{ steps.notes.outputs.notes }}
-          files: ${{ steps.package.outputs.zip_name }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          - **SPT 4.1.x** requires SPT 4.1.3 or later and BigBrain 1.5.0 or later.
+          - **SPT 5.0.x** requires BigBrain 2.0.0 or later.
+
+          Close the game and server, remove standalone COMET and extract the matching ZIP into your SPT folder.
+          If you use Fika, update all clients and the headless host to the same build.
+          NOTES

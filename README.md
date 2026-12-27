@@ -26,9 +26,15 @@ dotnet build SAIN.slnx -c Release -p:SPTVersion=5.0 -p:SPTPath='D:\Games\SPT5'
 ./Tests/Integration/PackagedEditor/Verify.ps1 -SPTVersion 5.0 -SPTPath 'D:\Games\SPT5'
 ```
 
-The default target is 4.1. Release builds stage their packages in `Build/4.1/` and `Build/5.0/` and leave the game untouched. Debug builds use `Build/Debug/<version>/`. The hosted release workflow packages 4.1. Build SPT 5 locally with the matching game references.
+The default target is 4.1. Release builds stage their packages in `Build/4.1/` and `Build/5.0/` and leave the game untouched. Debug builds use `Build/Debug/<version>/`.
 
 Keep gameplay rules in shared code. Use `#if SPT5` around differences in the engine, native types and server contracts. MSBuild defines the symbol for 5.0. Run both [test suites](Tests/README.md) and check a DEV raid on each platform before distributing a change. The packaged editor test accepts `-FikaCore` for an optional local fixture.
+
+## Building a release
+
+From a clean checkout, run `python Tools/package_release.py v5.0.0-rc4 --output Build/packages` to reproduce the release build locally. Replace the example version with the one you need. The script uses the .NET 10 SDK, official NuGet references and a checksum-verified BigBrain 2.0.0 download. It builds both targets without an installed game. The usual local SPT 5 build still uses your installed DLLs.
+
+Use **Actions > Release > Run workflow** on `dev` for a build check. This checks both ZIPs without creating a tag or release. Pushing a version tag from a commit containing this workflow creates one draft with both ZIPs attached. A tag such as `v5.0.0-rc4` marks the draft as a prerelease. Review the notes and attachments before publishing.
 
 ## Credits
 
