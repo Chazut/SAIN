@@ -83,7 +83,6 @@ def package(stage, target, version, output):
     with zipfile.ZipFile(path) as archive:
         if archive.testzip() or archive.namelist() != sorted(expected):
             raise ValueError(f"Failed to verify {path.name}")
-    print(f"Verified {path.name} ({len(expected)} files)", flush=True)
     return path
 
 
@@ -99,7 +98,8 @@ def main():
         for target in TARGETS:
             stage = root / target
             build(target, args.version, stage, bigbrain)
-            package(stage, target, args.version, args.output)
+            path = package(stage, target, args.version, args.output)
+            print(f"Verified {path.name}", flush=True)
 
 
 if __name__ == "__main__":
