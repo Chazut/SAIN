@@ -82,6 +82,13 @@ namespace EFT
 }
 namespace SAIN.Components
 {
+    // Keep the real job iterator here. The RaidTimings harness covers the profiling wrapper.
+    internal enum RaidPhase { Places }
+    internal static class RaidTimings
+    {
+        internal static IEnumerator Job(IEnumerator job, RaidPhase phase, bool persistent = false) => job;
+    }
+
     public class BotManagerBase(BotManagerComponent controller)
     {
         protected BotManagerComponent BotController => controller;
