@@ -6,7 +6,6 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Chazut/SAIN/releases/tag/v5.0.0-rc4"><strong>SAIN 5.0.0 RC4</strong></a> ·
   <a href="https://github.com/Chazut/SAIN/releases">All releases</a> ·
   <a href="https://discord.com/channels/875684761291599922/1121357894068224031">Discord</a> ·
   <a href="https://github.com/Chazut/SAIN/issues">Report a bug</a>
