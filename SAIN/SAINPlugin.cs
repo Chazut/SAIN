@@ -105,6 +105,9 @@ public partial class SAINPlugin : BaseUnityPlugin
     /// <summary>SPT 5.0 port addition: sidestep while standing to shoot when a squadmate blocks the shot.</summary>
     public static bool FriendlySidestep = true;
 
+    internal static bool PmcRivalry { get; private set; } = true;
+    internal static bool PmcScavHostility { get; private set; } = true;
+
     internal static bool NativeStartupComplete { get; private set; }
     private static SAINPlugin _instance;
 
@@ -189,6 +192,22 @@ public partial class SAINPlugin : BaseUnityPlugin
         BotSpawnController.LoadExclusionList();
         _startupStep = "patches";
 #if SPT5
+        PmcRivalry = Config
+            .Bind(
+                "Combat",
+                "Hostile PMC Groups",
+                true,
+                "Make bots in separate PMC groups hostile to each other, even within the same faction. Disable to use the spawner's rules. Restart required."
+            )
+            .Value;
+        PmcScavHostility = Config
+            .Bind(
+                "Combat",
+                "PMC and Scav Hostility",
+                true,
+                "Make PMC bots and regular Scavs, including sniper Scavs, enemies of each other. Human player rules stay unchanged. Restart required."
+            )
+            .Value;
         EnablePatches();
 
         bool logPatchHits = Config
