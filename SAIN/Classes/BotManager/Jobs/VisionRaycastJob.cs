@@ -42,8 +42,8 @@ public class VisionRaycastJob : BotManagerBase
     public VisionRaycastJob(BotManagerComponent botcontroller)
         : base(botcontroller)
     {
-        botcontroller.StartCoroutine(EnemyVisionJob());
-        botcontroller.StartCoroutine(UpdateEFTVision());
+        botcontroller.StartCoroutine(RaidTimings.Job(EnemyVisionJob(), RaidPhase.Vision, persistent: true));
+        botcontroller.StartCoroutine(RaidTimings.Job(UpdateEFTVision(), RaidPhase.Look, persistent: true));
     }
 
     private IEnumerator EnemyVisionJob()

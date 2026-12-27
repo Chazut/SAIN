@@ -281,7 +281,8 @@ public partial class BotComponent : BotComponentBase, ISPlayer
                 BotActivation.SetInCombat(inCombat);
                 if (inCombat)
                 {
-                    TickClassGroup(_tickWhenCombatClasses, currentTime);
+                    using (RaidTimings.Measure(RaidPhase.Combat))
+                        TickClassGroup(_tickWhenCombatClasses, currentTime);
                 }
 
                 _replay?.Sample();

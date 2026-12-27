@@ -45,6 +45,7 @@ public partial class EnemyDecisionClass : BotBase
 
     public bool GetDecision(out ECombatDecision result, Enemy enemy, EnemyList knownEnemies)
     {
+        using var timing = RaidTimings.Measure(RaidPhase.Decisions);
         BeginProposal();
         ReplayPush = null;
         _selectedLossDestination = null;

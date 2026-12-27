@@ -45,7 +45,7 @@ public abstract class SainJobTemplate(string InName, MonoBehaviour InOwner, bool
                 continue;
             }
 
-            yield return PrimaryFunction();
+            yield return RaidTimings.Job(PrimaryFunction(), RaidPhase.Raycasts);
             yield return Wait;
         }
 #if DEBUG

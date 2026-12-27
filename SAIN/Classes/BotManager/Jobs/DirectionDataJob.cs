@@ -25,7 +25,7 @@ public class DirectionDataJob : BotManagerBase
     public DirectionDataJob(BotManagerComponent botController)
         : base(botController)
     {
-        botController.StartCoroutine(DirectionDataJobLoop());
+        botController.StartCoroutine(RaidTimings.Job(DirectionDataJobLoop(), RaidPhase.Directions, persistent: true));
     }
 
     private IEnumerator DirectionDataJobLoop()

@@ -72,7 +72,7 @@ public class EnemyPlaceRaycastJob : BotManagerBase
     public EnemyPlaceRaycastJob(BotManagerComponent botcontroller)
         : base(botcontroller)
     {
-        botcontroller.StartCoroutine(EnemyPlaceJobLoop());
+        botcontroller.StartCoroutine(RaidTimings.Job(EnemyPlaceJobLoop(), RaidPhase.Places, persistent: true));
     }
 
     private readonly WaitForSeconds _batchWait = new(0.1f);

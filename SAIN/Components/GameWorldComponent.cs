@@ -23,6 +23,7 @@ public class GameWorldComponent : MonoBehaviour
         : base(pointer) { }
 #endif
     private readonly RaidCpuCapture _cpuCapture = new();
+    private RaidTimings _timings;
 
     public TacticalRaidJournal TacticalJournal { get; } = new();
 #if SPT5
@@ -191,11 +192,14 @@ public class GameWorldComponent : MonoBehaviour
 
     public void WorldTick(float deltaTime)
     {
+        RaidTimings.Sync(ref _timings, Logger.DebugEnabled, TacticalJournal.Raid);
+        using var world = RaidTimings.Measure(RaidPhase.World);
         TacticalJournal.UpdateLocation(GameWorld?.LocationId, TacticalJournal.LocalProfile ?? GameWorld?.MainPlayer?.ProfileId);
         _cpuCapture.Tick(SAINPlugin.LoadedPreset?.GlobalSettings.General.CaptureTacticalCpu == true, TacticalJournal.Raid);
         float currentTime = Time.time;
         ManualUpdate(currentTime, deltaTime);
-        SAINBotController.ManualUpdate(currentTime, deltaTime);
+        using (RaidTimings.Measure(RaidPhase.Controller))
+            SAINBotController.ManualUpdate(currentTime, deltaTime);
     }
 
     protected void ManualUpdate(float CurrentTime, float DeltaTime)
@@ -210,6 +214,7 @@ public class GameWorldComponent : MonoBehaviour
             HashSet<PlayerComponent> players = PlayerTracker?.AlivePlayerArray;
             if (players != null && players.Count > 0)
             {
+                using var playerTick = RaidTimings.Measure(RaidPhase.Players);
                 foreach (PlayerComponent Player in players)
                 {
                     if (Player != null)
@@ -218,7 +223,8 @@ public class GameWorldComponent : MonoBehaviour
                     }
                 }
 
-                TickSoundCaches(players, CurrentTime);
+                using (RaidTimings.Measure(RaidPhase.Sound))
+                    TickSoundCaches(players, CurrentTime);
             }
         }
     }
@@ -412,6 +418,7 @@ public class GameWorldComponent : MonoBehaviour
         {
             DisposePart(() => PlayerTracker?.Dispose());
             DisposePart(_cpuCapture.Dispose);
+            DisposePart(() => _timings?.Dispose());
             DisposePart(() => SAIN.SAINComponent.Classes.Decision.CombatEscortIdentities.ClearWorld(this));
             DisposePart(() => Doors?.Dispose());
             DisposePart(() => Location?.Dispose());

@@ -156,7 +156,8 @@ public class BotManagerComponent : MonoBehaviour
             if (BotComponent != null)
 #endif
             {
-                BotComponent.ManualUpdate(currentTime, deltaTime);
+                using (RaidTimings.Measure(RaidPhase.Bots))
+                    BotComponent.ManualUpdate(currentTime, deltaTime);
             }
 #if SPT5
             catch (System.Exception ex)
