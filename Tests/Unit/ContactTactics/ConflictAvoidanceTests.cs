@@ -26,6 +26,13 @@ internal static class ConflictAvoidanceTests
         Check(!ContactHandoff.RemoteReportExpired(170,7,30), "Fresh report from a nearby member");
         Check(!ContactHandoff.RemoteReportExpired(60,40,40), "Nearby contact");
         Check(!ContactHandoff.RemoteReportExpired(170,10,5), "Recent personal contact");
+        Check(ContactHandoff.SupportReporter(8.2f, 0.6f*0.6f, true, 8.2f), "Nearby Customs reporter still searching");
+        Check(ContactHandoff.SupportReporter(15.9f, 30*30, true, 1f), "Active reporter continues to see the target");
+        Check(!ContactHandoff.SupportReporter(16, 1, true, 0), "Support has a hard deadline even under sustained fire");
+        Check(!ContactHandoff.SupportReporter(8, 31*31, true, 1), "Separated squad");
+        Check(!ContactHandoff.SupportReporter(8, 1, false, 1), "Reporter switched targets");
+        Check(!ContactHandoff.SupportReporter(8, 1, true, 12), "No recent personal contact");
+        Check(!ContactHandoff.SupportReporter(8, 1, true, float.MaxValue), "Second-hand reports cannot sustain each other");
         Check(ContactHandoff.Safe(false,1.5f,false,8,8), "Let a contact pass without an extra watch");
         Check(!ContactHandoff.Safe(true,8,false,8,9), "A nearby cover is not a withdrawal");
         Check(ContactHandoff.Safe(true,3,false,8,17), "Actual retreat");

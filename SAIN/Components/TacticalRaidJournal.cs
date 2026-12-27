@@ -145,7 +145,7 @@ public sealed class TacticalRaidJournal : IDisposable
         get { return DiskEnabled && !Settings.QuietLogging && Settings.LogLevel != DiagnosticLogLevel.Warnings; }
     }
 
-    private bool WritesDebug
+    internal bool WritesDebug
     {
         get { return WritesActions && Settings.LogLevel == DiagnosticLogLevel.Debug; }
     }

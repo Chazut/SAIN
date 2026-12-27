@@ -13,6 +13,8 @@ public class EnemyKnownPlaces
     public EnemyPlace LastHeardPlace { get; private set; }
     public EnemyPlace LastSquadSeenPlace { get; private set; }
     public EnemyPlace LastSquadHeardPlace { get; private set; }
+    // A squad place is copied into the recipient's own EnemyPlace. Keep only the reporting member's identity.
+    internal string LastSquadReporterId { get; private set; }
 
     // UpdatePosition clears HasSeenPersonal while refreshing a place. Its identity retains the source.
     public bool LatestIsPersonalSight
@@ -170,6 +172,7 @@ public class EnemyKnownPlaces
         LastHeardPlace = null;
         LastSquadSeenPlace = null;
         LastSquadHeardPlace = null;
+        LastSquadReporterId = null;
         LastKnownPlace = null;
         TimeLastKnownUpdated = -1000f;
     }
@@ -287,7 +290,7 @@ public class EnemyKnownPlaces
             LastSquadSeenPlace.UpdatePosition(memberPlace.Position);
         }
 
-        SetLastKnown(LastSquadSeenPlace, currentTime);
+        SetLastKnown(LastSquadSeenPlace, currentTime, memberPlace.PlaceData.OwnerID);
     }
 
     public EnemyPlace UpdatePersonalHeardPosition(SAINHearingReport report, float currentTime)
@@ -333,10 +336,10 @@ public class EnemyKnownPlaces
             AllEnemyPlaces.Add(LastSquadHeardPlace);
         }
 
-        SetLastKnown(LastSquadHeardPlace, currentTime);
+        SetLastKnown(LastSquadHeardPlace, currentTime, memberPlace.PlaceData.OwnerID);
     }
 
-    private void SetLastKnown(EnemyPlace place, float currentTime)
+    private void SetLastKnown(EnemyPlace place, float currentTime, string reporterId = null)
     {
         if (place == null)
         {
@@ -349,6 +352,7 @@ public class EnemyKnownPlaces
         SearchedAllKnownLocations = false;
         TimeLastKnownUpdated = currentTime;
         LastKnownPlace = place;
+        LastSquadReporterId = reporterId;
         Enemy.Events.LastKnownUpdated(place, currentTime);
     }
 

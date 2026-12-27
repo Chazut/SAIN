@@ -224,6 +224,45 @@ public partial class EnemyDecisionClass
         return true;
     }
 
+    private float _loggedSupportAt = -1f;
+
+    private bool SupportNearbyReporter(Enemy e, float age)
+    {
+        var sender = e.KnownPlaces.LastSquadReporterId;
+        var members = Bot.Squad?.Members;
+        if (
+            age >= ContactHandoff.SupportLimit
+            || !e.EnemyKnown
+            || !e.IsCurrentEnemy
+            || sender == null
+            || members == null
+            || !members.TryGetValue(sender, out var mate)
+            || mate == null
+            || mate == Bot
+            || mate.IsDead
+            || !mate.BotActive
+            || !mate.SAINLayersActive
+            || mate.Decision.CurrentCombatDecision == ECombatDecision.None
+        )
+        {
+            return false;
+        }
+
+        var contact = mate.GoalEnemy;
+        if (contact == null || !contact.EnemyKnown)
+        {
+            return false;
+        }
+
+        float lastPersonal = contact.IsVisible ? 0f : Mathf.Min(
+            contact.Seen ? contact.TimeSinceSeen : float.MaxValue,
+            contact.Heard ? contact.TimeSinceHeard : float.MaxValue
+        );
+        return ContactHandoff.SupportReporter(
+            age, (mate.Position - Bot.Position).sqrMagnitude, contact.EnemyProfileId == e.EnemyProfileId, lastPersonal
+        );
+    }
+
     internal bool LeaveQuietly(Enemy e)
     {
         if (e == null || e.IsVisible || e.LastKnownPosition is not Vector3 known)
@@ -255,7 +294,23 @@ public partial class EnemyDecisionClass
 
         // The squad may have split after receiving a legitimate local report. Do not let a
         // stale second-hand place keep an isolated member searching for the whole memory window.
-        bool remote = expiredReport && ContactHandoff.RemoteReportExpired(distance, e.TimeSinceLastKnownUpdated, quiet);
+        float age = e.TimeSinceLastKnownUpdated;
+        bool remote = expiredReport && ContactHandoff.RemoteReportExpired(distance, age, quiet);
+        if (remote && SupportNearbyReporter(e, age))
+        {
+            // Keep the accepted location and timestamp unchanged. Personal withdrawal and ammo checks still apply.
+            remote = false;
+            if (_loggedSupportAt != places.TimeLastKnownUpdated)
+            {
+                _loggedSupportAt = places.TimeLastKnownUpdated;
+                var journal = SAIN.Components.GameWorldComponent.Instance?.TacticalJournal;
+                if (journal?.WritesDebug == true)
+                {
+                    journal.Record(Bot, "contact-handoff", "held", "nearby-reporter", age, e.EnemyProfileId);
+                }
+            }
+        }
+
         if (!remote && !GlobalSettings.General.TacticalEnvironment.AvoidConflicts)
         {
             return false;
@@ -278,6 +333,16 @@ public partial class EnemyDecisionClass
             if (retreat && _withdrawingFrom != e || !ContactHandoff.Safe(retreat, quiet, false, _startRange, distance))
             {
                 return false;
+            }
+        }
+
+        if (e.EnemyKnown)
+        {
+            var journal = SAIN.Components.GameWorldComponent.Instance?.TacticalJournal;
+            if (journal?.WritesDebug == true)
+            {
+                string reason = remote ? "expired-report" : stale ? "out-of-ammo" : "withdrawal";
+                journal.Record(Bot, "contact-handoff", "released", reason, age, e.EnemyProfileId);
             }
         }
 

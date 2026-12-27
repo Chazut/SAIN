@@ -159,6 +159,14 @@ internal static class ContactHandoff
         return distance > 75f && age >= 8f && personalQuiet >= 12f;
     }
 
+    internal const float SupportLimit = 16f;
+
+    // Support only the original report. Shared searches cannot keep each other alive.
+    internal static bool SupportReporter(float age, float separationSquared, bool fightingSameTarget, float personalContactAgo)
+    {
+        return age < SupportLimit && separationSquared <= 30f * 30f && fightingSameTarget && personalContactAgo < 12f;
+    }
+
     internal static bool Safe(bool retreat, float quiet, bool exposed, float startRange, float currentRange)
     {
         return !exposed && quiet >= (retreat ? 3f : 1.5f) && (!retreat || currentRange >= Math.Max(12f, startRange + 8f));
