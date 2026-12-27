@@ -2,6 +2,8 @@
 
 Both builds of SAIN 5.0.0 RC4 share this source tree. Fums' port provides the IL2CPP implementation for SPT 5. Both targets include Combat Tactics from COMET, the [active preset API](docs/Active-preset.md) and controls for suppressive fire into bushes.
 
+Want to help improve SAIN? See [how to contribute](contribution-rules.md) and the [repository rules](repo-rules.md). New community PRs go to `contributors`.
+
 ## Install
 
 1. Choose the package and BigBrain release that match your SPT installation. Use BigBrain 1.5.0 or later on SPT 4.1.3+ and BigBrain 2.0.0 or later on SPT 5.
