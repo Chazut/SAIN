@@ -6,5 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../../SAIN/Patches/BlockPortalGrenadeRequestPatch.cs" Link="BlockPortalGrenadeRequestPatch.cs" />
+    <Compile Include="../../../SAIN/Patches/Fixes/CachedGrenadeRequestPatch.cs" Link="CachedGrenadeRequestPatch.cs" />
   </ItemGroup>
 </Project>
