@@ -47,6 +47,8 @@ class ReleaseTests(unittest.TestCase):
             command = run.call_args.args[0]
             self.assertIn(f"-p:SPTVersion={target}", command)
             self.assertIn(f"-p:VersionSuffix={suffix}", command)
+            stamped = "5.0.0-" + suffix if suffix else "5.0.0"
+            self.assertIn(f"-p:Version={stamped}", command)
             self.assertEqual("-p:UseSPT5Packages=true" in command, target == "5.0")
 
     def test_installable_archives_and_burst(self):

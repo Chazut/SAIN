@@ -38,8 +38,8 @@ jobs:
 
       - name: Build and verify SPT 4.1 and 5.0
         env:
-          VERSION: ${{ inputs.version || github.ref_name }}
-        run: python3 Tools/package_release.py "$VERSION" --output "$RUNNER_TEMP/packages"
+          SAIN_RELEASE_VERSION: ${{ inputs.version || github.ref_name }}
+        run: python3 Tools/package_release.py "$SAIN_RELEASE_VERSION" --output "$RUNNER_TEMP/packages"
 
       - name: Create one draft for the pushed tag
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')

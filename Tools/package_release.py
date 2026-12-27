@@ -52,8 +52,11 @@ def build(target, version, stage, bigbrain):
         options.extend(["-p:UseSPT5Packages=true", f"-p:SPT5BigBrainPath={bigbrain}"])
         if suffix:
             suffix += ".spt5"
+    # An environment variable named VERSION would otherwise override the SDK default.
+    full_version = f"{prefix}-{suffix}" if suffix else prefix
     subprocess.run(
-        ["dotnet", "build", "SAIN.slnx", "-c", "Release", *options, f"-p:VersionSuffix={suffix}"],
+        ["dotnet", "build", "SAIN.slnx", "-c", "Release", *options,
+         f"-p:VersionSuffix={suffix}", f"-p:Version={full_version}"],
         cwd=ROOT, check=True,
     )
 
