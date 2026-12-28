@@ -51,6 +51,21 @@ Task<string> Field(string path, string value, bool personal, string comparison =
         (await renderer.RenderComponentAsync<TacticalSettingField>(args)).ToHtmlString());
 }
 
+var globals = SAIN.Preset.Shared.GlobalSettings.GlobalSettingsClass.CreateDetached();
+var combat = SainReflection.Members(globals).SingleOrDefault(m => m.Meta.Name == "Combat");
+#if SPT5
+Require(combat?.GetValue() == globals.Combat, "Global Settings exposes Combat");
+var hostility = SainReflection.Categories(globals.Combat).Single(c => c.Name == "Hostility").Members;
+Require(hostility.Count == 5 && hostility.All(m => m.Kind == SainFieldKind.Bool &&
+    m.GetValue() is true && m.ToValue().Default() is true), "Five independent hostility switches default to on");
+hostility.Single(m => m.Meta.Name == "Black Division Hostility").ToValue().Set(false);
+var savedCombat = SAINJsonUtil.Deserialize<SAIN.Preset.Shared.GlobalSettings.GlobalSettingsClass>(SAINJsonUtil.Serialize(globals))!.Combat;
+Require(savedCombat is { BlackDivisionHostility: false, LabsHostility: true, PmcScavHostility: true,
+    PmcRivalry: true, PmcCultistHostility: true }, "Only the edited rule changes");
+#else
+Require(combat == null, "No SPT 5 hostility controls in SPT 4.1");
+#endif
+
 var general = new SAIN.Preset.Shared.GlobalSettings.Categories.General.GeneralSettings();
 var scavOption = SainSearch.Collect(general, "Lighter Scav AI", false, false)
     .Single(hit => hit.Member.Member.Name == nameof(PerformanceSettings.LighterScavAI));

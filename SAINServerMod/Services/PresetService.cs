@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.Json;
 using SAIN.Preset.Shared;
 using SAIN.Preset.Shared.BotSettings.SAINSettings;
 using SAIN.Preset.Shared.Enums;
@@ -21,6 +22,15 @@ public sealed class PresetService(ModHelper modHelper, JsonFileStoreUtil jsonFil
     public event Action? CustomPresetsChanged;
 
     private readonly string _root = Path.Combine(modHelper.GetAbsolutePathToModFolder(Assembly.GetExecutingAssembly()), "Presets");
+
+#if SPT5
+    private readonly JsonSerializerOptions _upgradeOptions = LegacyHostility.ForUpgrade(
+        Path.Combine(AppContext.BaseDirectory, "..", "BepInEx", "config", "me.sol.sain.cfg"),
+        message => logger.Warning(message)
+    );
+#else
+    private readonly JsonSerializerOptions _upgradeOptions = SAINJsonUtil.Indented;
+#endif
 
     private async Task<GeneratedPreset?> TryReadOneAsync(string dir)
     {
@@ -153,7 +163,7 @@ public sealed class PresetService(ModHelper modHelper, JsonFileStoreUtil jsonFil
                 return null;
             }
 
-            var value = SAINJsonUtil.Deserialize<T>(text);
+            var value = JsonSerializer.Deserialize<T>(text, _upgradeOptions);
             if (value == null)
             {
                 return null;
@@ -281,7 +291,7 @@ public sealed class PresetService(ModHelper modHelper, JsonFileStoreUtil jsonFil
             PresetSchemaDiff diff;
             try
             {
-                var bundle = SAINJsonUtil.Deserialize<SAINPresetBundle>(saved);
+                var bundle = JsonSerializer.Deserialize<SAINPresetBundle>(saved, _upgradeOptions);
                 if (bundle == null)
                 {
                     continue;

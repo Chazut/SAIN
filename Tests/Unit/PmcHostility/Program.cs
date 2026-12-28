@@ -4,6 +4,7 @@ using Comfort.Common;
 using EFT;
 using SAIN;
 using SAIN.Patches;
+using SAIN.Preset.Shared.Preset;
 using SPTushonka.Reflection.Patching;
 using static EFT.WildSpawnType;
 
@@ -51,11 +52,12 @@ foreach (var actor in roles)
     Singleton<GameWorld>.Instance = map == null ? null : new() { LocationId = map };
     ModDetection.ProjectFikaLoaded = mode != "solo";
     ModDetection.FikaInterop.Client = mode == "client";
-    SAINPlugin.PmcRivalry = rivalry;
-    SAINPlugin.PmcScavHostility = scavHostility;
-    SAINPlugin.PmcCultistHostility = cultistHostility;
-    SAINPlugin.LabsHostility = labsHostility;
-    SAINPlugin.BlackDivisionHostility = divisionHostility;
+    var combat = SAINPlugin.LoadedPreset.GlobalSettings.Combat;
+    combat.PmcRivalry = rivalry;
+    combat.PmcScavHostility = scavHostility;
+    combat.PmcCultistHostility = cultistHostility;
+    combat.LabsHostility = labsHostility;
+    combat.BlackDivisionHostility = divisionHostility;
 
     // Include conflicting rules and unrelated entries, including roles absent on most maps.
     HashSet<WildSpawnType> baseline = [sentry];
@@ -111,11 +113,16 @@ foreach (var actor in roles)
 }
 
 ModDetection.ProjectFikaLoaded = false;
-SAINPlugin.PmcCultistHostility = SAINPlugin.LabsHostility = false;
-SAINPlugin.PmcScavHostility = SAINPlugin.PmcRivalry = true;
+SAINPlugin.LoadedPreset = null;
 var sparse = new BotGroupInnerHostilityData(null, null, null, 0) { InitialBotRole = assault, EnemiesByBackendHostility = [] };
 PmcHostilityPatch.Apply(sparse);
-Check(sparse.EnemiesByBackendHostility.SetEquals(pmcs), "Missing optional collections");
+Check(sparse.EnemiesByBackendHostility.SetEquals(pmcs), "Defaults before preset load, missing optional collections");
+SAINPlugin.LoadedPreset = new() { GlobalSettings = new() { Combat = new() { PmcScavHostility = false } } };
+var next = new BotGroupInnerHostilityData(null, null, null, 0) { InitialBotRole = assault, EnemiesByBackendHostility = [] };
+PmcHostilityPatch.Apply(next);
+Check(next.EnemiesByBackendHostility.Count == 0 && sparse.EnemiesByBackendHostility.SetEquals(pmcs),
+    "Loading another preset affects new groups only");
+SAINPlugin.LoadedPreset = new() { GlobalSettings = new() };
 var missingEnemies = new BotGroupInnerHostilityData(null, null, null, 0) { InitialBotRole = pmcBEAR, WarnByBackendHostility = [assault] };
 PmcHostilityPatch.Apply(missingEnemies);
 Check(missingEnemies.WarnByBackendHostility.Contains(assault), "Keep existing rules when unable to add an enemy");
@@ -160,7 +167,7 @@ namespace SAIN
 {
     static class SAINPlugin
     {
-        internal static bool PmcRivalry, PmcScavHostility, PmcCultistHostility, LabsHostility, BlackDivisionHostility;
+        internal static SAINPresetBundle LoadedPreset = new() { GlobalSettings = new() };
     }
     static class ModDetection
     {

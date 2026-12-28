@@ -44,6 +44,11 @@ try
     active.Info.IsCustom = true;
     active.BotSettings.Remove(ESainWildSpawnType.pmcBEAR);
     active.GlobalSettings.General.BotsUseGrenades = false;
+#if SPT5
+    active.GlobalSettings.Combat.BlackDivisionHostility = false;
+#else
+    Check(typeof(GlobalSettingsClass).GetField("Combat") == null, "SPT 4.1 has no SPT 5 hostility controls");
+#endif
     active.BotSettings[ESainWildSpawnType.pmcUSEC].DifficultyModifier = 0.73f;
     var json = SAINJsonUtil.Serialize(active);
     await customs.SaveCustomAsync(name, json);
@@ -54,6 +59,9 @@ try
     Check(ReferenceEquals(current, GlobalSettingsClass.Instance), "Read preserves the global instance");
     Check(custom.Info.Name == name && !custom.GlobalSettings.General.BotsUseGrenades, "Changed selection");
     Check(!custom.GlobalSettings.CombatTacticsEnabled, "Tactics off");
+#if SPT5
+    Check(!custom.GlobalSettings.Combat.BlackDivisionHostility, "Saved hostility setting with tactics off");
+#endif
     Check(custom.BotSettings[ESainWildSpawnType.pmcUSEC].DifficultyModifier == 0.73f, "Custom bot settings");
     custom.BotSettings[ESainWildSpawnType.pmcBEAR].Settings.Clear();
     custom.Personalities.Clear();
@@ -63,9 +71,17 @@ try
 
     tactics.Activate("Normal", tactics.Read().Revision);
     active.GlobalSettings.General.BotsUseGrenades = true;
+#if SPT5
+    active.GlobalSettings.Combat.BlackDivisionHostility = true;
+    active.GlobalSettings.Combat.LabsHostility = false;
+#endif
     await customs.SaveCustomAsync(name, SAINJsonUtil.Serialize(active));
     var refreshed = await api.GetActivePresetAsync() ?? throw new Exception("Updated preset unavailable");
     Check(refreshed.GlobalSettings.General.BotsUseGrenades, "Same-name edits are visible");
+#if SPT5
+    Check(refreshed.GlobalSettings.Combat is { BlackDivisionHostility: true, LabsHostility: false },
+        "Active preset sees independent hostility edits with tactics enabled");
+#endif
     Check(refreshed.GlobalSettings.General.TacticalDifficulty.PrefireChance == 45, "Updated tactics");
     Check(refreshed.Personalities.Count > 0 && refreshed.GearStealthValues.Count > 0, "No shared collections");
     server.Config.ForcedPresetName = name + "-missing";
@@ -87,6 +103,7 @@ try
     }
 
 #if SPT5
+    ServerRoundTrip.VerifyLegacyHostility(scratch.FullName);
     await ServerRoundTrip.Verify(server, generation, tactics, api);
 #endif
     Console.WriteLine("Active preset checks passed.");
