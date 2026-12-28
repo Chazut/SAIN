@@ -17,6 +17,35 @@ using SPTushonka.Common.Http;
 
 internal static class ServerRoundTrip
 {
+    internal static void VerifyLegacyHostility(string directory)
+    {
+        var path = Path.Combine(directory, "me.sol.sain.cfg");
+        File.WriteAllText(path, """
+            [Combat]
+            Hostile PMC Groups = false
+            PMC and Scav Hostility = false
+            PMC and Cultist Hostility = false
+            Black Division Hostility = false
+            Labs Scourge Hostility = invalid
+            [Other]
+            Labs Scourge Hostility = false
+            """);
+        var options = LegacyHostility.ForUpgrade(path, message => throw new Exception(message));
+        var legacy = JsonSerializer.Deserialize<GlobalSettingsClass>("{}", options)!;
+        if (legacy.Combat is not { PmcRivalry: false, PmcScavHostility: false, PmcCultistHostility: false,
+                BlackDivisionHostility: false, LabsHostility: true })
+            throw new Exception("Legacy folder settings should only use valid keys in Combat");
+        var partial = JsonSerializer.Deserialize<SAINPresetBundle>(
+            """{"GlobalSettings":{"Combat":{"PmcRivalry":true,"LabsHostility":false}}}""", options)!;
+        if (partial.GlobalSettings.Combat is not { PmcRivalry: true, PmcScavHostility: false, LabsHostility: false })
+            throw new Exception("Explicit preset values must override legacy settings");
+        partial.GlobalSettings.Combat.PmcScavHostility = true;
+        var saved = SAINJsonUtil.Serialize(partial);
+        var reload = JsonSerializer.Deserialize<SAINPresetBundle>(saved, options)!;
+        if (!reload.GlobalSettings.Combat.PmcScavHostility || legacy.Combat.PmcScavHostility)
+            throw new Exception("Saved WebUI changes persist independently of old config and other presets");
+    }
+
     internal static async Task Verify(
         SainServerConfigService server, PresetGenerationService generation, TacticalPresetService tactics, ActivePresetService api)
     {
@@ -45,6 +74,18 @@ internal static class ServerRoundTrip
             Require(bundles.All(b => b.BotSettings[role].Settings.Count == 4), $"SPT 5 role {role}");
 
         var globals = preset.GlobalSettings;
+        Require(bundles.All(b => b.GlobalSettings.Combat is
+            { PmcRivalry: true, PmcScavHostility: true, PmcCultistHostility: true, BlackDivisionHostility: true, LabsHostility: true }),
+            "All built-in presets enable every hostility rule");
+        var old = SAINJson.Deserialize<GlobalSettingsClass>("{}")!;
+        Require(old.Combat is
+            { PmcRivalry: true, PmcScavHostility: true, PmcCultistHostility: true, BlackDivisionHostility: true, LabsHostility: true },
+            "Client defaults for older servers");
+        globals.Combat = new()
+        {
+            PmcRivalry = false, PmcScavHostility = false, PmcCultistHostility = false,
+            BlackDivisionHostility = false, LabsHostility = false
+        };
         GlobalSettingsClass.Instance = globals;
         globals.General.VanillaBots.VanillaRUAF = true;
         globals.General.VanillaBots.VanillaBlackDivision = true;
@@ -52,6 +93,9 @@ internal static class ServerRoundTrip
         globals.Talk.TalkativeBlackDivision = false;
         var exported = SAINJson.Serialize(preset);
         var reloaded = SAINJsonUtil.Deserialize<SAINPresetBundle>(exported)!;
+        Require(reloaded.GlobalSettings.Combat is
+            { PmcRivalry: false, PmcScavHostility: false, PmcCultistHostility: false, BlackDivisionHostility: false, LabsHostility: false },
+            "All five disabled overrides survive export");
         Require(JsonNode.DeepEquals(JsonNode.Parse(exported), JsonNode.Parse(SAINJsonUtil.Serialize(reloaded))),
             "Full preset round trip between SPT 5 client and server");
         Require(ReferenceEquals(globals, GlobalSettingsClass.Instance), "Loading another preset kept the active globals");
@@ -80,6 +124,9 @@ internal static class ServerRoundTrip
             }
             var client = SAINJson.Deserialize<GlobalSettingsClass>(SAINJson.Serialize(globals))!;
             TacticalCatalog.Apply(ServerConfigClient.Tactics!, client);
+            Require(client.Combat is
+                { PmcRivalry: false, PmcScavHostility: false, PmcCultistHostility: false, BlackDivisionHostility: false, LabsHostility: false },
+                $"Combat Tactics leaves hostility choices intact in {mode}");
             var active = await api.GetActivePresetAsync() ?? throw new Exception("No active preset");
             Require(active.GlobalSettings.CombatTacticsEnabled == (mode != "Off")
                 && active.GlobalSettings.CombatTacticsEnabled == client.CombatTacticsEnabled, $"Mode {mode}");

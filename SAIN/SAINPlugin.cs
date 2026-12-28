@@ -105,11 +105,6 @@ public partial class SAINPlugin : BaseUnityPlugin
     /// <summary>SPT 5.0 port addition: sidestep while standing to shoot when a squadmate blocks the shot.</summary>
     public static bool FriendlySidestep = true;
 
-    internal static bool PmcRivalry { get; private set; } = true;
-    internal static bool PmcScavHostility { get; private set; } = true;
-    internal static bool PmcCultistHostility { get; private set; } = true;
-    internal static bool LabsHostility { get; private set; } = true;
-
     internal static bool NativeStartupComplete { get; private set; }
     private static SAINPlugin _instance;
 
@@ -194,13 +189,6 @@ public partial class SAINPlugin : BaseUnityPlugin
         BotSpawnController.LoadExclusionList();
         _startupStep = "patches";
 #if SPT5
-        bool BindHostility(string key, string description) =>
-            Config.Bind("Combat", key, true, description + " Disable to use the spawner's rules. Restart required.").Value;
-
-        PmcRivalry = BindHostility("Hostile PMC Groups", "Make separate PMC groups enemies, even within the same faction.");
-        PmcScavHostility = BindHostility("PMC and Scav Hostility", "Make PMC bots and regular Scavs, including sniper Scavs, enemies of each other.");
-        PmcCultistHostility = BindHostility("PMC and Cultist Hostility", "Make PMC bots and ordinary Cultist priests and warriors enemies of each other.");
-        LabsHostility = BindHostility("Labs Scourge Hostility", "On Labs, make Scourge and his guards enemies of Raiders and the Labs Black Division in both directions.");
         EnablePatches();
 
         bool logPatchHits = Config

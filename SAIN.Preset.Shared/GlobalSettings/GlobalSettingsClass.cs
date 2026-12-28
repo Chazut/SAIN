@@ -64,6 +64,11 @@ public class GlobalSettingsClass : SettingsGroupBase<GlobalSettingsClass>
     [DataMember]
     public GeneralSettings General = new();
 
+#if SPT5
+    [DataMember]
+    public CombatSettings Combat = new();
+#endif
+
     [DataMember]
     public AimSettings Aiming = new();
 
@@ -105,6 +110,9 @@ public class GlobalSettingsClass : SettingsGroupBase<GlobalSettingsClass>
 
         Difficulty.Init(SettingsList);
         General.Init(SettingsList);
+#if SPT5
+        (Combat ??= new()).Init(SettingsList);
+#endif
         Aiming.Init(SettingsList);
         Hearing.Init(SettingsList);
         Location.Init(SettingsList);

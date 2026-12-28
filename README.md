@@ -90,16 +90,19 @@ The SPT 5 build supports the game's **Black Division**, **RUAF**, Shoreline sent
 
 ### Bot hostility
 
-Four rules are on by default on **SPT 5 only**, even with Combat Tactics off. They work in both directions.
+Five rules are on by default on **SPT 5 only**, even with Combat Tactics off. They work in both directions.
 
 | Setting | Who treats whom as hostile |
 | --- | --- |
 | Hostile PMC Groups | Separate PMC groups, including BEAR vs BEAR and USEC vs USEC. Squadmates stay friendly. |
 | PMC and Scav Hostility | PMC bots and regular or sniper Scavs. |
 | PMC and Cultist Hostility | PMC bots and ordinary Cultist priests and warriors. |
+| Black Division Hostility | Black Division against PMC bots and regular or sniper Scavs outside scripted locations. |
 | Labs Scourge Hostility | Scourge and his guards against Raiders and Black Division on Labs. |
 
-These rules affect bots only. They don't spawn anyone or change how bots treat human players. To leave a matchup to the game and your spawner, switch off its [hostility setting](docs/Pmc-hostility.md) under `[Combat]` in `BepInEx/config/me.sol.sain.cfg` and restart the game. With Fika, edit the file on the machine running the AI.
+Open **SAIN > Presets** in the server WebUI, select your preset and go to **Global Settings > Combat > Hostility**. Switch off any [hostility rule](docs/Pmc-hostility.md) to leave that matchup to the game and your spawner. Save the preset and make sure it's active for your next raid.
+
+These rules affect bots only. They don't spawn anyone or change how bots treat human players.
 
 ## SAIN's history
 
