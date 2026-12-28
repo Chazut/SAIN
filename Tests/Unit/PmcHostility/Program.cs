@@ -26,22 +26,26 @@ WildSpawnType[] cultists = [sectantPriest, sectantWarrior];
 WildSpawnType[] raiders = [pmcBot, pmcBotBlackDiv];
 WildSpawnType[] scourge = [bossScourgeEventLab, followerScourgeEventLab];
 WildSpawnType[] ruaf = [vsRF, vsRFSniper];
+WildSpawnType[] division = [blackDivision, pmcBotBlackDiv, pmcBotBlackDivSeason];
 // Expected map gates are independent of the setting switches.
-(string map, bool labs)[] maps =
+(string map, bool labs, bool ordinaryRaid)[] maps =
 [
-    (null, false), ("Woods", false), ("LaBoRaToRy", true),
-    ("laboratory_dark", false), ("laboratory_event", false),
-    ("Terminal", false), ("tErMiNaL_UI", false), ("terminal_event", false),
-    ("Icebreaker", false)
+    (null, false, false), ("", false, false),
+    ("TarkovStreets", false, true), ("Woods", false, true), ("Interchange", false, true),
+    ("Sandbox", false, true), ("sandbox_high", false, true), ("Sandbox_start", false, false),
+    ("LaBoRaToRy", true, true), ("laboratory_dark", false, false), ("laboratory_event", false, false),
+    ("Terminal", false, false), ("tErMiNaL_UI", false, false), ("terminal_event", false, false),
+    ("Icebreaker", false, false)
 ];
 var roles = Enum.GetValues<WildSpawnType>();
 bool[] options = [false, true];
-foreach (var (map, labs) in maps)
+foreach (var (map, labs, ordinaryRaid) in maps)
 foreach (var mode in new[] { "solo", "host", "client" })
 foreach (bool rivalry in options)
 foreach (bool scavHostility in options)
 foreach (bool cultistHostility in options)
 foreach (bool labsHostility in options)
+foreach (bool divisionHostility in options)
 foreach (var actor in roles)
 {
     Singleton<GameWorld>.Instance = map == null ? null : new() { LocationId = map };
@@ -51,6 +55,7 @@ foreach (var actor in roles)
     SAINPlugin.PmcScavHostility = scavHostility;
     SAINPlugin.PmcCultistHostility = cultistHostility;
     SAINPlugin.LabsHostility = labsHostility;
+    SAINPlugin.BlackDivisionHostility = divisionHostility;
 
     // Include conflicting rules and unrelated entries, including roles absent on most maps.
     HashSet<WildSpawnType> baseline = [sentry];
@@ -77,6 +82,11 @@ foreach (var actor in roles)
         if (scavHostility) BothWays(pmcs, scavs, forced);
         if (cultistHostility) BothWays(pmcs, cultists, forced);
         if (labs && labsHostility) BothWays(raiders, scourge, forced);
+        if (ordinaryRaid && divisionHostility)
+        {
+            BothWays(division, pmcs, forced);
+            BothWays(division, scavs, forced);
+        }
     }
 
     var retained = roles.Except(forced).ToArray();
@@ -85,7 +95,7 @@ foreach (var actor in roles)
     {
         PmcHostilityPatch.Apply(group);
         var caseName = $"{map ?? "no world"}, {mode}, {actor}, pass={pass}, rivalry={rivalry}, scavs={scavHostility}, " +
-            $"cultists={cultistHostility}, labs={labsHostility}";
+            $"cultists={cultistHostility}, labs={labsHostility}, division={divisionHostility}";
         Check(group.EnemiesByBackendHostility.SetEquals(enemies), $"Enemies {caseName}");
         Check(group.AlwaysFriendsByBackendHostility.SetEquals(retained), $"Friends {caseName}");
         Check(group.WarnByBackendHostility.SetEquals(retained), $"Warnings {caseName}");
@@ -150,7 +160,7 @@ namespace SAIN
 {
     static class SAINPlugin
     {
-        internal static bool PmcRivalry, PmcScavHostility, PmcCultistHostility, LabsHostility;
+        internal static bool PmcRivalry, PmcScavHostility, PmcCultistHostility, LabsHostility, BlackDivisionHostility;
     }
     static class ModDetection
     {

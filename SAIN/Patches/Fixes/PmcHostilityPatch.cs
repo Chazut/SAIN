@@ -31,6 +31,11 @@ internal sealed class PmcHostilityPatch : ModulePatch
         }
 
         var group = __instance;
+        if (SAINPlugin.BlackDivisionHostility && SupportsBlackDivisionHostility())
+        {
+            ApplyBlackDivisionHostility(group);
+        }
+
         switch (group.InitialBotRole)
         {
             case WildSpawnType.pmcBEAR:
@@ -41,9 +46,7 @@ internal sealed class PmcHostilityPatch : ModulePatch
                 }
                 if (SAINPlugin.PmcScavHostility)
                 {
-                    MakeEnemy(group, WildSpawnType.assault);
-                    MakeEnemy(group, WildSpawnType.assaultGroup);
-                    MakeEnemy(group, WildSpawnType.marksman);
+                    MakeScavsEnemies(group);
                 }
                 if (SAINPlugin.PmcCultistHostility)
                 {
@@ -92,6 +95,49 @@ internal sealed class PmcHostilityPatch : ModulePatch
     // The group can be created before SAIN's first location update.
     private static bool OnLabs() =>
         SAINPlugin.LabsHostility && string.Equals(Singleton<EFT.GameWorld>.Instance?.LocationId, "laboratory", StringComparison.OrdinalIgnoreCase);
+
+    private static bool SupportsBlackDivisionHostility()
+    {
+        var map = Singleton<EFT.GameWorld>.Instance?.LocationId;
+        const StringComparison comparison = StringComparison.OrdinalIgnoreCase;
+        return !string.IsNullOrWhiteSpace(map)
+            && !map.StartsWith("terminal", comparison)
+            && !map.StartsWith("icebreaker", comparison)
+            && !map.StartsWith("laboratory_", comparison)
+            && !map.Equals("sandbox_start", comparison);
+    }
+
+    private static void ApplyBlackDivisionHostility(BotGroupInnerHostilityData group)
+    {
+        // The seasonal role has its own hostility entry even when it shares a preset.
+        // Bully and his event followers keep their scripted relationships.
+        switch (group.InitialBotRole)
+        {
+            case WildSpawnType.blackDivision:
+            case WildSpawnType.pmcBotBlackDiv:
+            case WildSpawnType.pmcBotBlackDivSeason:
+                MakePmcsEnemies(group);
+                MakeScavsEnemies(group);
+                break;
+
+            case WildSpawnType.pmcBEAR:
+            case WildSpawnType.pmcUSEC:
+            case WildSpawnType.assault:
+            case WildSpawnType.assaultGroup:
+            case WildSpawnType.marksman:
+                MakeEnemy(group, WildSpawnType.blackDivision);
+                MakeEnemy(group, WildSpawnType.pmcBotBlackDiv);
+                MakeEnemy(group, WildSpawnType.pmcBotBlackDivSeason);
+                break;
+        }
+    }
+
+    private static void MakeScavsEnemies(BotGroupInnerHostilityData group)
+    {
+        MakeEnemy(group, WildSpawnType.assault);
+        MakeEnemy(group, WildSpawnType.assaultGroup);
+        MakeEnemy(group, WildSpawnType.marksman);
+    }
 
     private static void MakePmcsEnemies(BotGroupInnerHostilityData group)
     {
