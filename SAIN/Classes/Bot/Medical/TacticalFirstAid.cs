@@ -55,9 +55,8 @@ internal sealed class TacticalFirstAid
     }
 
     // A hit cancels the use but leaves _using set. Another round then loses EFT's completion callback.
-    internal static bool Cancelled(BotComponent bot)
+    internal static bool Cancelled(BotMedecine meds)
     {
-        var meds = bot.BotOwner.Medecine;
         return (meds.FirstAid is { _using: true, _lastIsCanceled: true } || meds.SurgicalKit is { _using: true, _lastIsCanceled: true })
             && !meds.FirstAid.Using
             && !meds.SurgicalKit.Using

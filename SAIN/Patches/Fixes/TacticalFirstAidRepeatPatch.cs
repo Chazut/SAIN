@@ -47,14 +47,24 @@ public sealed class TacticalFirstAidRepeatPatch : ModulePatch
             return;
         }
 
+        // EFT can tear down the bot's medicine before its last hands callback runs.
+        if (
+            bot == null
+            || bot.BotOwner == null
+            || bot.BotOwner.Medecine is not { FirstAid: not null, SurgicalKit: not null, Stimulators: not null } meds
+        )
+        {
+            return;
+        }
+
         // A hit cancelled this treatment, so let EFT finish it. This applies with combat tactics off too.
-        if (TacticalFirstAid.Cancelled(bot))
+        if (TacticalFirstAid.Cancelled(meds))
         {
             __result = false;
             return;
         }
 
-        if (!TacticalFirstAid.Scoped(bot) || bot.BotOwner.Medecine.FirstAid.Using != true)
+        if (!TacticalFirstAid.Scoped(bot) || !meds.FirstAid.Using)
         {
             return;
         }

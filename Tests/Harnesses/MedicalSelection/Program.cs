@@ -187,6 +187,13 @@ if (!care.TryInterrupt(bot,56) || hands.CurrentOperation.Cancels != 2)
         if ((bool)args[1] != expected) wrong.Add($"{name}: another round = {args[1]}, expected {expected}");
     }
     void Hit(FirstAid use) { use.Using = true; use._lastIsCanceled = true; }
+    Repeat("owner removed during teardown", true, a => a.BotOwner = null);
+    Repeat("medicine removed during teardown", true, a => a.BotOwner.Medecine = null);
+    Repeat("first aid removed during teardown", true, a => a.BotOwner.Medecine.FirstAid = null);
+    Repeat("surgery removed during teardown", true,
+        a => { Hit(a.BotOwner.Medecine.FirstAid); a.BotOwner.Medecine.SurgicalKit = null; });
+    Repeat("stimulators removed during teardown", true,
+        a => { Hit(a.BotOwner.Medecine.FirstAid); a.BotOwner.Medecine.Stimulators = null; });
     Repeat("hit-cancelled first aid", false, a => Hit(a.BotOwner.Medecine.FirstAid));
     Repeat("hit-cancelled surgery", false, a => Hit(a.BotOwner.Medecine.SurgicalKit));
     Repeat("live first aid", true, a => a.BotOwner.Medecine.FirstAid.Using = true);
@@ -282,13 +289,13 @@ namespace SAIN.Components {
 #if !SPT5
     class Inventory { public List<Meds> Items=[]; public void GetAcceptableItemsNonAlloc<T>(EquipmentSlot[] slots,List<Meds> dest)=>dest.AddRange(Items); }
 #endif
-    class BotOwner { public Medecine Medecine=new(); public Settings Settings=new(); public Weapons WeaponManager=new(); }
+    class BotOwner { public BotMedecine Medecine=new(); public Settings Settings=new(); public Weapons WeaponManager=new(); }
     class Weapons { public WeaponState Grenades=new(), Reload=new(); }
     class WeaponState { public bool Reloading,ThrowindNow; }
     class Settings { public Files FileSettings=new(); }
     class Files { public Mind Mind=new(); }
     class Mind { public float PART_PERCENT_TO_HEAL=.9f; public bool MEDS_ONLY_SAFE_CONTAINER; }
-    class Medecine { public FirstAid FirstAid=new(), SurgicalKit=new(), Stimulators=new(); public bool Using; }
+    class BotMedecine { public FirstAid FirstAid=new(), SurgicalKit=new(), Stimulators=new(); public bool Using; }
     class FirstAid {
         // Same as the game's BotAbstractMeds: a cancelled use keeps _using set but no longer reports Using.
         public bool _using, _lastIsCanceled;
