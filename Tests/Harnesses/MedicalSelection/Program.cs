@@ -170,12 +170,62 @@ if (!care.TryInterrupt(bot,56) || hands.CurrentOperation.Cancels != 2)
     aid.Damaged = aid.HaveSmth2Use = true;
     if (!rule.Needed(hurt,0) || aid.Searches != 1) throw new Exception("Other bots follow the game's own check");
 }
+{
+    var check = typeof(SAIN.Patches.TacticalFirstAidRepeatPatch)
+        .GetMethod("CheckRepeat", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+    List<string> wrong = [];
+    void Repeat(string name, bool expected, Action<BotComponent> setup, Meds item = null)
+    {
+        var actor = new BotComponent();
+        var controller = new Player.MedsController { Item = item ?? new Meds(EDamageEffectType.Fracture,10,50), _player = actor.Player };
+        actor.Player.HandsController = controller;
+        SAIN.SAINEnableClass.Registered = actor;
+        setup(actor);
+        object[] args = [new Player.MedsController.MedsInHandsOperation { _controller = controller }, true];
+        try { check.Invoke(null, args); }
+        catch (System.Reflection.TargetInvocationException e) { wrong.Add($"{name}: threw {e.InnerException.GetType().Name}"); return; }
+        if ((bool)args[1] != expected) wrong.Add($"{name}: another round = {args[1]}, expected {expected}");
+    }
+    void Hit(FirstAid use) { use.Using = true; use._lastIsCanceled = true; }
+    Repeat("hit-cancelled first aid", false, a => Hit(a.BotOwner.Medecine.FirstAid));
+    Repeat("hit-cancelled surgery", false, a => Hit(a.BotOwner.Medecine.SurgicalKit));
+    Repeat("live first aid", true, a => a.BotOwner.Medecine.FirstAid.Using = true);
+    Repeat("live surgery", true, a => a.BotOwner.Medecine.SurgicalKit.Using = true);
+    Repeat("live stimulator", true, a => a.BotOwner.Medecine.Stimulators.Using = true, new Stimulator());
+    Repeat("stale cancelled first aid, live surgery", true,
+        a => { Hit(a.BotOwner.Medecine.FirstAid); a.BotOwner.Medecine.SurgicalKit.Using = true; });
+    Repeat("stale cancelled surgery, live first aid", true,
+        a => { Hit(a.BotOwner.Medecine.SurgicalKit); a.BotOwner.Medecine.FirstAid.Using = true; });
+    Repeat("stale cancelled first aid, live stimulator use", true,
+        a => { Hit(a.BotOwner.Medecine.FirstAid); a.BotOwner.Medecine.Stimulators.Using = true; });
+    Repeat("live first aid, cover lost", false, a => { a.BotOwner.Medecine.FirstAid.Using = true; a.Cover.Safe = false; });
+    SAIN.SAINPlugin.LoadedPreset.GlobalSettings.General.UseTacticalFirstAid = false;
+    Repeat("tactics off, hit-cancelled first aid", false, a => Hit(a.BotOwner.Medecine.FirstAid));
+    Repeat("tactics off, live first aid", true, a => { a.BotOwner.Medecine.FirstAid.Using = true; a.Cover.Safe = false; });
+    SAIN.SAINPlugin.LoadedPreset.GlobalSettings.General.UseTacticalFirstAid = true;
+    Repeat("human player", true, a => { Hit(a.BotOwner.Medecine.FirstAid); a.Player.IsAI = false; });
+    if (wrong.Count != 0) throw new Exception("Cancelled treatment repeat:\n" + string.Join("\n", wrong));
+}
+Console.WriteLine("Cancelled first aid and surgery start no further round; live treatments are unchanged.");
 Console.WriteLine("Factory first aid: close contacts, protection, scope, ownership and recovery passed.");
 Console.WriteLine("R62/R110: native health and item boundaries, spent/replaced supplies, post-combat probe, fracture resolution and new limb passed.");
 
 namespace EFT {
     enum EBodyPart { Common,Head,Chest,LeftArm,LeftLeg,RightArm,RightLeg,Stomach }
     enum EDamageEffectType { Fracture,LightBleeding,HeavyBleeding }
+    class Player {
+#if SPT5
+        public EFT.HealthSystem.Health HealthController=new(); public EFT.InventoryLogic.InventoryController InventoryController=new();
+#else
+        public EFT.HealthSystem.Health HealthController=new(); public SAIN.Components.Inventory InventoryController=new();
+#endif
+        public object HandsController; public bool IsAI=true; public string ProfileId="bot";
+        public class MedsController {
+            public EFT.InventoryLogic.Meds Item; public Operation CurrentOperation=new(); public Player _player;
+            public class MedsInHandsOperation { public MedsController _controller; public Queue<EBodyPart> _bodyPartQueue=new(); }
+        }
+        public class Operation { public bool _finished; public int Cancels; public void Remove() => Cancels++; }
+    }
 }
 namespace EFT.HealthSystem {
     interface IFracture { EBodyPart BodyPart {get;} }
@@ -198,7 +248,11 @@ namespace EFT.InventoryLogic {
     class Spec { public float Cost; }
     class Effects { public Dictionary<EDamageEffectType,Spec> DamageEffects = new(); }
     class Kit { public float HpResourceRate=25, HpResource; }
+#if SPT5
+    class Item : Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase { public int StackObjectsCount = 1; }
+#else
     class Item { public int StackObjectsCount = 1; }
+#endif
     class Meds : Item {
         public Kit MedKitComponent=new(); public Effects HealthEffectsComponent=new();
         public Meds(EDamageEffectType e,float cost,float stock) { HealthEffectsComponent.DamageEffects.Add(e,new(){Cost=cost}); MedKitComponent.HpResource=stock; }
@@ -220,18 +274,11 @@ namespace EFT.InventoryLogic {
     class Stimulator():Meds(EDamageEffectType.Fracture,0,0) {}
 }
 namespace SAIN.Components {
-    class BotComponent { public Player Player=new(); public BotOwner BotOwner=new(); public bool Allowed=true; public Enemies EnemyController=new(); }
+    class BotComponent { public EFT.Player Player=new(); public BotOwner BotOwner=new(); public bool Allowed=true; public Enemies EnemyController=new();
+        public Cover Cover=new(); public AfterContact AfterContact=new(); }
+    class Cover { public bool Safe=true; public bool CanStartTreatmentHere(object lastContact=null,bool firstAid=false)=>Safe; }
+    class AfterContact { public object TreatmentContact; }
     class Enemies { public Enemy GoalEnemy; public List<Enemy> VisibleEnemies = []; }
-    class Player {
-#if SPT5
-        public Health HealthController=new(); public InventoryController InventoryController=new();
-#else
-        public Health HealthController=new(); public Inventory InventoryController=new();
-#endif
-        public object HandsController;
-        public class MedsController { public Meds Item; public Operation CurrentOperation=new(); }
-        public class Operation { public bool _finished; public int Cancels; public void Remove() => Cancels++; }
-    }
 #if !SPT5
     class Inventory { public List<Meds> Items=[]; public void GetAcceptableItemsNonAlloc<T>(EquipmentSlot[] slots,List<Meds> dest)=>dest.AddRange(Items); }
 #endif
@@ -242,7 +289,10 @@ namespace SAIN.Components {
     class Files { public Mind Mind=new(); }
     class Mind { public float PART_PERCENT_TO_HEAL=.9f; public bool MEDS_ONLY_SAFE_CONTAINER; }
     class Medecine { public FirstAid FirstAid=new(), SurgicalKit=new(), Stimulators=new(); public bool Using; }
-    class FirstAid { public bool Using;
+    class FirstAid {
+        // Same as the game's BotAbstractMeds: a cancelled use keeps _using set but no longer reports Using.
+        public bool _using, _lastIsCanceled;
+        public bool Using { get => _using && !_lastIsCanceled; set { _using = value; if (value) _lastIsCanceled = false; } }
         public bool Native, IsBleeding;
 #if SPT5
         public Il2CppSystem.Nullable<EBodyPart> _bodyPartToHeal;
@@ -259,7 +309,26 @@ namespace SAIN.SAINComponent.Classes.EnemyClasses {
     class Enemy { public bool IsVisible, CanShoot, Valid=true, Eligible=true; public float RealDistance;
         public bool CheckValid()=>Valid; public string EnemyProfileId=>"contact"; public bool EnemyPlayer=>Eligible; }
 }
+namespace HarmonyLib {
+    static class AccessTools { public static System.Reflection.MethodBase Method(Type type, string name) => type.GetMethod(name); }
+}
+#if SPT5
+namespace SPTushonka.Reflection.Patching {
+#else
+namespace SPT.Reflection.Patching {
+#endif
+    public abstract class ModulePatch { protected abstract System.Reflection.MethodBase GetTargetMethod(); }
+    sealed class PatchPostfixAttribute : Attribute;
+}
 namespace SAIN {
+    static class SAINEnableClass
+    {
+        public static SAIN.Components.BotComponent Registered;
+        public static bool GetSAIN(EFT.Player player, out SAIN.Components.BotComponent bot)
+            => (bot = Registered)?.Player == player;
+        public static bool GetSAIN(string profileId, out SAIN.Components.BotComponent bot)
+            => (bot = Registered)?.Player.ProfileId == profileId;
+    }
     static class SAINPlugin { public static Preset LoadedPreset=new(); }
     class Preset { public Global GlobalSettings=new(); }
     class Global { public General General=new(); }
