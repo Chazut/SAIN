@@ -42,9 +42,19 @@ public sealed class TacticalFirstAidRepeatPatch : ModulePatch
             || med is Stimulator
             || !SAINEnableClass.GetSAIN(player.ProfileId, out var bot)
 #endif
-            || !TacticalFirstAid.Scoped(bot)
-            || bot.BotOwner.Medecine.FirstAid.Using != true
         )
+        {
+            return;
+        }
+
+        // A hit cancelled this treatment, so let EFT finish it. This applies with combat tactics off too.
+        if (TacticalFirstAid.Cancelled(bot))
+        {
+            __result = false;
+            return;
+        }
+
+        if (!TacticalFirstAid.Scoped(bot) || bot.BotOwner.Medecine.FirstAid.Using != true)
         {
             return;
         }
