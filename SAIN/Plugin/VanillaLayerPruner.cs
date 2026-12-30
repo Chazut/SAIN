@@ -26,6 +26,8 @@ public static class VanillaLayerPruner
 
     public static int TotalRemoved { get; private set; }
 
+    internal static void InvalidateCache() => _cachedCount = -1;
+
     /// <summary>Called from BotComponent.ManualUpdate; does work at most every few seconds per bot.</summary>
     public static void Tick(BotOwner owner, ref float nextTime)
     {
