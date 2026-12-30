@@ -71,12 +71,20 @@ public class BotShootPatch : ModulePatch
             __instance.LastTriggerPressd = Time.time;
             __instance.ShootController.IsInLauncherMode();
 #if SPT5
-            if (!SingleShotRecovery.Check(bot, GameIdentity.Cast<Player.FirearmController>(bot.Player.HandsController), true))
+            var gun = GameIdentity.Cast<Player.FirearmController>(bot.Player.HandsController);
 #else
-            if (!SingleShotRecovery.Check(bot, bot.Player.HandsController as Player.FirearmController, true))
+            var gun = bot.Player.HandsController as Player.FirearmController;
 #endif
+            if (!SingleShotRecovery.Check(bot, gun, true))
             {
                 __instance.ShootController.SetTriggerPressed(true);
+                if (!underbarrelLauncherController.IsActive && PressIgnored(gun))
+                {
+                    // Nothing was fired, so don't wait out the pause between bursts.
+                    __instance.Shooting = false;
+                    __instance.nextFingerDownCan = Time.time + IGNORED_PRESS_RETRY;
+                    return false;
+                }
             }
             botOwner.AimingManager.CurrentAiming.TriggerPressedDone();
             __result = true;
@@ -84,5 +92,21 @@ public class BotShootPatch : ModulePatch
         }
 
         return false;
+    }
+
+    private const float IGNORED_PRESS_RETRY = 0.1f;
+
+    // The game drops a trigger press without a word while the bot gets up, leaves a sprint, climbs, or has its hands on a gun check.
+    private static bool PressIgnored(Player.FirearmController gun)
+    {
+        if (gun == null || gun.IsTriggerPressed)
+        {
+            return false;
+        }
+#if SPT5
+        return gun.CurrentOperation?.TryCast<Player.FirearmController.FireOperationBase>() == null;
+#else
+        return gun.CurrentOperation is not Player.FirearmController.FireOperationBase;
+#endif
     }
 }

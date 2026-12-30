@@ -3,6 +3,7 @@ using SAIN.Components;
 using SAIN.Preset.Shared.GlobalSettings;
 using SAIN.Preset.Shared.GlobalSettings.Categories.Look.VisionSpeed;
 using UnityEngine;
+using SAIN.Helpers;
 
 namespace SAIN.SAINComponent.Classes.EnemyClasses;
 
@@ -343,8 +344,8 @@ public static class EnemyGainSightClass
             return 1f;
         }
 
-        float max = 1f + baseModifier;
-        float min = 1f;
+        // baseModifier already starts at 1
+        float max = baseModifier;
         float maxDist = usingNVGS ? TIME_MAX_DIST_CLAMP_NVGS : TIME_MAX_DIST_CLAMP;
         float minDist = usingNVGS ? TIME_MIN_DIST_CLAMP_NVGS : TIME_MIN_DIST_CLAMP;
 
@@ -355,21 +356,7 @@ public static class EnemyGainSightClass
             max += 1f;
         }
 
-        if (enemyDist >= maxDist)
-        {
-            return max;
-        }
-
-        if (enemyDist < minDist)
-        {
-            return min;
-        }
-
-        float num = maxDist - minDist;
-        float num2 = enemyDist - minDist;
-        float ratio = num2 / num;
-        float result = Mathf.Lerp(min, max, ratio);
-        return result;
+        return CombatModifiers.DistanceScaledPenalty(max, enemyDist, minDist, maxDist);
     }
 
     private static bool EnemyUsingLight(out float modifier, Enemy Enemy)
@@ -433,36 +420,20 @@ public static class EnemyGainSightClass
             return 1f;
         }
 
-        float max = 1f + baseModifier;
-        float min = 1f;
         float maxDist = 200f;
         float minDist = 30f;
         float enemyDist = Enemy.RealDistance;
 
-        if (enemyDist >= maxDist)
+        if (enemyDist >= minDist && enemyDist < maxDist && EnemyUsingLight(out _, Enemy))
         {
-            return max;
-        }
-
-        if (enemyDist < minDist)
-        {
-            return min;
-        }
-
-        if (EnemyUsingLight(out _, Enemy))
-        {
-            return min;
+            return 1f;
         }
 
         //bool moving = Enemy.Vision.EnemyVelocity > 0.1f;
         //if (!moving)
         //    max += 1f;
 
-        float num = maxDist - minDist;
-        float num2 = enemyDist - minDist;
-        float ratio = num2 / num;
-        float result = Mathf.Lerp(min, max, ratio);
-        return result;
+        return CombatModifiers.DistanceScaledPenalty(baseModifier, enemyDist, minDist, maxDist);
     }
 
     private static float BaseWeatherMod(bool flareEnabled, Enemy Enemy)

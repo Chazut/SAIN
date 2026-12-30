@@ -288,7 +288,7 @@ public sealed class CoverFeintPolicy
 
     public static bool MateEngaging(string target, string mateTarget, bool visible, double sightAge)
     {
-        return mateTarget == target && (visible || sightAge < 5);
+        return mateTarget == target && (visible || sightAge >= 0 && sightAge < 5);
     }
 
     private static bool CanPeek(CoverFeintFrame f, CoverFeintConfig c)

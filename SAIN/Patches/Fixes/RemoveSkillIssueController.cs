@@ -4,18 +4,14 @@ using HarmonyLib;
 #if SPT5
 using SPTushonka.Reflection.Patching;
 #else
-using System.Collections.Generic;
-using System.Reflection.Emit;
 using SPT.Reflection.Patching;
 #endif
 
 namespace SAIN.Patches.Fixes;
 
 /// <summary>
-/// This patch was added because BSG added a method that checks if people are headshot within a certain distance for certain bots
-/// And if so, will stop that damage entirely.
-/// SPT 5.0: the game is IL2CPP, so Harmony can't transpile the native body (and SPTushonka has no PatchTranspiler).
-/// A prefix that always returns true does the same thing.
+/// The game cancels some bots' shots at the player entirely: hits to the head, and hits right after a sprint or a map transition.
+/// SAIN tunes the aim of its own bots, so their hits always count. Bots SAIN doesn't run keep the game's rule unless the preset turns it off.
 /// </summary>
 public class RemoveSkillIssueController : ModulePatch
 {
@@ -28,18 +24,33 @@ public class RemoveSkillIssueController : ModulePatch
     }
 
     [PatchPrefix]
-    public static bool PatchPrefix(ref bool __result)
+    internal static bool Patch(BotEnemiesMissController __instance, ref bool __result)
     {
-        __result = true;
-        return false;
+        return UseGameRule(__instance._owner, ref __result);
+    }
 #else
         return AccessTools.Method(typeof(BotOwner), nameof(BotOwner.ShouldApplyDamage));
     }
 
-    [PatchTranspiler]
-    public static IEnumerable<CodeInstruction> Transpile()
+    [PatchPrefix]
+    internal static bool Patch(BotOwner __instance, ref bool __result)
     {
-        return [new CodeInstruction(OpCodes.Ldc_I4_1), new CodeInstruction(OpCodes.Ret)];
+        return UseGameRule(__instance, ref __result);
+    }
 #endif
+
+    private static bool UseGameRule(BotOwner owner, ref bool result)
+    {
+        if (
+            owner != null
+            && SAINPlugin.LoadedPreset?.GlobalSettings?.General?.VanillaBots?.VanillaBotsKeepMissRule != false
+            && SAINEnableClass.IsBotExcluded(owner.ProfileId)
+        )
+        {
+            return true;
+        }
+
+        result = true;
+        return false;
     }
 }

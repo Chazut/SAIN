@@ -49,9 +49,7 @@ public class FlashLightDazzleClass : BotBase
             if (LineOfSightClear(enemy))
             {
                 float gainSight = 1.33f;
-                float dazzlemodifier = dist < MaxDazzleRange ? GetDazzleModifier(enemy) : 1f;
-
-                ApplyDazzle(dazzlemodifier, gainSight);
+                ApplyDazzle(GetDazzleStrength(enemy), gainSight);
             }
 
             return true;
@@ -79,8 +77,7 @@ public class FlashLightDazzleClass : BotBase
             if (LineOfSightClear(enemy))
             {
                 float gainSight = 1.33f;
-                float dazzlemodifier = dist < MaxDazzleRange ? GetDazzleModifier(enemy) : 1f;
-                ApplyDazzle(dazzlemodifier, gainSight);
+                ApplyDazzle(GetDazzleStrength(enemy), gainSight);
             }
 
             return true;
@@ -99,13 +96,15 @@ public class FlashLightDazzleClass : BotBase
         get { return SAINPlugin.LoadedPreset.GlobalSettings.General.Flashlight.DazzleEffectiveness; }
     }
 
-    public void ApplyDazzle(float dazzleModif, float gainSightModif)
+    // strength: 1 is a light in the face, 0 is too far away to dazzle.
+    private void ApplyDazzle(float strength, float gainSightModif)
     {
-        Modifiers.Modifiers.PrecicingSpeedCoef = Mathf.Clamp(dazzleModif, 1f, 5f) * Effectiveness;
-        Modifiers.Modifiers.AccuratySpeedCoef = Mathf.Clamp(dazzleModif, 1f, 5f) * Effectiveness;
+        float coef = CombatModifiers.DazzleCoef(strength, Effectiveness);
+        Modifiers.Modifiers.PrecicingSpeedCoef = coef;
+        Modifiers.Modifiers.AccuratySpeedCoef = coef;
         Modifiers.Modifiers.RuntimeVisionEffectK = gainSightModif;
-        Modifiers.Modifiers.ScatteringCoef = Mathf.Clamp(dazzleModif, 1f, 5f) * Effectiveness * 3;
-        Modifiers.Modifiers.PriorityScatteringCoef = Mathf.Clamp(dazzleModif, 1f, 2.5f) * Effectiveness;
+        Modifiers.Modifiers.ScatteringCoef = CombatModifiers.DazzleCoef(strength, Effectiveness * 3f);
+        Modifiers.Modifiers.PriorityScatteringCoef = coef;
 
         BotOwner.Settings.Current.Apply(Modifiers.Modifiers, 0.1f);
     }
@@ -130,24 +129,13 @@ public class FlashLightDazzleClass : BotBase
         return enemylookatme;
     }
 
-    private float GetDazzleModifier(Enemy enemy)
+    private float GetDazzleStrength(Enemy enemy)
     {
-        float max = MaxDazzleRange;
-        float min = max / 2f;
-
-        float num = max - min;
-        float num2 = enemy.RealDistance - num;
-        float ratio = (num2 / num);
-        float result = Mathf.InverseLerp(1f, 2f, ratio);
-
-        if (
-            BotOwner.NightVision.UsingNow
-            && (enemy.EnemyPlayerComponent.Flashlight.WhiteLight || enemy.EnemyPlayerComponent.Flashlight.Laser)
-        )
-        {
-            result *= 1.5f;
-        }
-
-        return result;
+        var light = enemy.EnemyPlayerComponent.Flashlight;
+        return CombatModifiers.DazzleStrength(
+            enemy.RealDistance,
+            MaxDazzleRange,
+            BotOwner.NightVision.UsingNow && (light.WhiteLight || light.Laser)
+        );
     }
 }

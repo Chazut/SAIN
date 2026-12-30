@@ -47,6 +47,14 @@ paths.Enemy.KnownPlaces.LastKnownPosition = Vector3.UnitZ;
 Require(paths.ShallCalcNewPath(10), "unmanaged actor can acquire new path");
 paths.Enemy.KnownPlaces.LastKnownPosition = Vector3.UnitY;
 Require(!paths.ShallCalcNewPath(10.2f) && !paths.ShallCalcNewPath(12), "legacy throttle for unmanaged actor");
+paths.SetPath(Vector3.UnitZ);
+Require(paths.TryUseSearchPath(Vector3.UnitZ), "search accepts the calculated destination");
+Require(!paths.TryUseSearchPath(Vector3.UnitY), "search rejects a position cached without a path update");
+Require(paths.ShallCalcNewPath(12), "a pending search requests the missed path even for a stationary actor");
+paths.SetPath(Vector3.UnitY);
+Require(paths.TryUseSearchPath(Vector3.UnitY), "search resumes on the refreshed path");
+paths.Clear();
+Require(!paths.TryUseSearchPath(Vector3.UnitY), "cleared corners are never usable");
 
 var ray = Rays.Create(new(1,1,1), new(1,4,5));
 Require(ray.Range == 5 && Math.Abs(ray.Direction.Length()-1)<0.0001f, "full normalized path segment");
@@ -145,6 +153,8 @@ internal partial class Paths
     internal Target Enemy = new();
     internal Actor Bot = new();
     private Vector3? _enemyLastPosChecked;
+    private Vector3 _pathDestination;
+    public void SetPath(Vector3 destination) { _pathDestination = destination; PathCornerCount = 2; }
     private Vector3 _botLastPosChecked;
     private float _calcPathTime, PathLength, DistanceToEnemyPositionFromLastCorner;
     private int PathCornerCount;

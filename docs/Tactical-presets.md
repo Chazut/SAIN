@@ -9,6 +9,8 @@ Press **F6** in game or open **SAIN → Presets** in the SPT server web interfac
 
 The server saves the selection in `ServerConfig.json`. On upgrade it keeps an existing server choice or imports a common choice from the previous per-player file. If the players chose different presets, it selects the available standard **Default** preset, falling back to the first available preset. Tactical profiles are stored in `config/TacticalPresets.json`. A new tactical library starts on **Hard**.
 
+**Match the SAIN preset** is on by default: Baby Bots plays with Easy tactics, Less Difficult with Normal, every other preset with Hard. A custom SAIN preset goes by the preset it was made from. Picking a profile yourself turns this off, and that profile is then used with every SAIN preset.
+
 **Easy**, **Normal** and **Hard** are protected templates. Click a difficulty card to apply that profile. The header shows both active presets.
 
 The editor opens in **Bot roles** with the options folded. A chevron beside a tactic's name means it has more settings. Click the name to open or close them. The On/Off switch works independently. Searching or filtering reveals matching options, and clearing the filter restores the sections you opened. Each setting explains what it changes during a raid. Switching a tactic off dims its parameters. You can still prepare values for the next time you enable it. Tables put each personality in a separate column so you can compare or edit the same setting across bots. A shared column edits a value used by both named personalities.

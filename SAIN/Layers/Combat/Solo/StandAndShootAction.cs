@@ -2,6 +2,7 @@
 using EFT;
 using SAIN.Helpers;
 using SAIN.Models.PlayerData;
+using SAIN.Preset.Shared.GlobalSettings;
 using SAIN.SAINComponent.Classes;
 using SAIN.SAINComponent.Classes.EnemyClasses;
 using SAIN.SAINComponent.Classes.Mover;
@@ -24,6 +25,7 @@ public class StandAndShootAction(BotOwner bot) : BotAction(bot, nameof(StandAndS
         //{
         Bot.Mover.Pose.SetPoseToCover(enemy);
         //}
+        UpdateLongRangeSidestep(enemy);
 #if SPT5
         if (SAINPlugin.FriendlySidestep)
         {
@@ -33,6 +35,117 @@ public class StandAndShootAction(BotOwner bot) : BotAction(bot, nameof(StandAndS
     }
 
     private bool shallMoveShoot = false;
+
+    private readonly LongRangeSidestep _longRange = new();
+
+    // Some bots are calmer than others.
+    private readonly float _longRangeHabit = Random.Range(0.75f, 1.25f);
+
+    private float LongRangePause
+    {
+        get { return GlobalSettingsClass.Instance.Move.LONG_RANGE_SIDESTEP_PAUSE * _longRangeHabit; }
+    }
+
+    // Past 50 m a bot used to stop dead for as long as it could see its enemy.
+    private void UpdateLongRangeSidestep(Enemy enemy)
+    {
+        float now = Time.time;
+        if (_longRange.Moving)
+        {
+            if (_longRange.Finish(now, Bot.Mover.Moving, LongRangePause, enemy?.RealDistance ?? 0f, Random.value) && Bot.Mover.Moving)
+            {
+                Bot.Mover.Stop();
+            }
+
+            return;
+        }
+
+        if (
+            enemy == null
+            || !Bot.Info.Profile.IsPMC
+            || !GlobalSettingsClass.Instance.Move.LONG_RANGE_SIDESTEP_TOGGLE
+            || enemy.RealDistance < LongRangeSidestep.MIN_DISTANCE
+            || !enemy.IsVisible
+            || Bot.Player.IsInPronePose
+            || Bot.Mover.Moving
+            || !Bot.Transform.NavData.IsOnNavMesh
+            || !_longRange.Due(now, Bot.BotOwner.ShootData.Shooting)
+        )
+        {
+            return;
+        }
+
+        // Something to hide behind is worth more than moving about.
+        if (Bot.Mover.Pose.ObjectInFront || Bot.Cover.CheckLimbsForCover(enemy))
+        {
+            _longRange.Blocked(now);
+            return;
+        }
+
+        float distance = enemy.RealDistance;
+        if (_longRange.Skip(now, LongRangePause, distance, Random.value, Random.value))
+        {
+            return;
+        }
+
+        int side = _longRange.Side(Random.value);
+        float length = LongRangeSidestep.Length(distance, Random.value);
+        if (!StepAside(enemy, side, length))
+        {
+            side = -side;
+            if (!StepAside(enemy, side, length))
+            {
+                _longRange.Blocked(now);
+                return;
+            }
+        }
+
+        _longRange.Moved(now, side);
+        float hold = LongRangeSidestep.HoldFire(length, Random.value);
+        if (hold > 0f)
+        {
+            Bot.BotOwner.ShootData.BlockFor(hold);
+        }
+    }
+
+    private bool StepAside(Enemy enemy, int side, float length)
+    {
+        Vector3 from = Bot.Transform.NavData.Position;
+        Vector3 toEnemy = enemy.EnemyPosition - from;
+        toEnemy.y = 0f;
+        Vector3 forward = toEnemy.normalized;
+        Vector3 right = new(forward.z, 0f, -forward.x);
+        // Not on a ruler: up to a third of the step goes towards the enemy or away from it.
+        Vector3 wanted = from + (right * side + forward * Random.Range(-0.35f, 0.35f)).normalized * length;
+        if (!NavMesh.SamplePosition(wanted, out var hit, 0.75f, -1) || Mathf.Abs(hit.position.y - from.y) > 1f)
+        {
+            return false;
+        }
+
+        Vector3 to = hit.position;
+#if SPT5
+        if (SAIN.Helpers.NavMeshCompat.Raycast(Bot.Mover.PathOrigin(from), to, out _, -1))
+#else
+        if (NavMesh.Raycast(Bot.Mover.PathOrigin(from), to, out _, -1))
+#endif
+        {
+            return false;
+        }
+
+        // From there it has to be able to go on shooting.
+        Vector3 eyes = to + (Bot.Transform.EyePosition - Bot.Position);
+        if (Physics.Linecast(eyes, enemy.EnemyPosition + Vector3.up * 1.2f, LayersMaskController.HighPolyWithTerrainMask))
+        {
+            return false;
+        }
+
+        if (TacticalRoleScope.Supports(Bot) && TacticalIntegration.Allows(Bot) && !DoorPanelClearance.IsClear(to))
+        {
+            return false;
+        }
+
+        return Bot.Mover.WalkToPoint(to);
+    }
 
 #if SPT5
     // SPT 5.0 port addition (friendly sidestep). A squadmate in the line of fire stops the shot (SAIN's friendly-fire
@@ -165,6 +278,7 @@ public class StandAndShootAction(BotOwner bot) : BotAction(bot, nameof(StandAndS
             Bot.Mover.Stop();
         }
 
+        _longRange.Start(Time.time, LongRangePause, Bot.GoalEnemy?.RealDistance ?? 0f, Random.value);
         Bot.Mover.Lean.HoldLean(STAND_AND_SHOOT_HOLDLEAN_DURATION);
     }
 

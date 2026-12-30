@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../SAIN.Preset.Shared/SAIN.Preset.Shared.csproj" />
+    <Compile Include="../../../SAIN/Helpers/EnumValues.cs" Link="EnumValues.cs" />
+    <Compile Include="../../../SAINServerMod/Generators/DefaultBotTypes.cs" Link="DefaultBotTypes.cs" />
+  </ItemGroup>
+</Project>

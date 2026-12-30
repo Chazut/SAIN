@@ -47,7 +47,7 @@ public class SAINSettingsGroupClass
         "How much to improve this bot type's recoil handling, fire-rate, and full auto burst length, reaction time, general stats that are used in SAIN."
     )]
     [DefaultValue(0.5f)]
-    [MinMax(0.01f, 1f)]
+    [MinMax(0.01f, 3f)]
     public float DifficultyModifier = 0.5f;
 
     [DataMember]

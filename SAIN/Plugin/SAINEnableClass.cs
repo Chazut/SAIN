@@ -259,10 +259,15 @@ public static class SAINEnableClass
     /// <returns></returns>
     public static bool IsBotInCombat(IPlayer player)
     {
+        return IsBotInCombat(player, out _);
+    }
+
+    public static bool IsBotInCombat(IPlayer player, out BotComponent bot)
+    {
 #if SPT5
-        return GetSAIN(player, out var bot) && bot.SAINLayersActive;
+        return GetSAIN(player, out bot) && bot.SAINLayersActive;
 #else
-        GetSAIN(player.ProfileId, out var bot);
+        GetSAIN(player.ProfileId, out bot);
         return bot != null && bot.SAINLayersActive;
 #endif
     }

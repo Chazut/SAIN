@@ -28,6 +28,7 @@ internal static class Mathf
     internal static float Min(float a, float b) => MathF.Min(a, b);
     internal static float Max(float a, float b) => MathF.Max(a, b);
     internal static float Clamp01(float value) => Math.Clamp(value, 0, 1);
+    internal static float Clamp(float value, float min, float max) => Math.Clamp(value, min, max);
     internal static float Sqrt(float value) => MathF.Sqrt(value);
     internal static float Cos(float value) => MathF.Cos(value);
 }

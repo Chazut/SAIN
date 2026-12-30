@@ -11,6 +11,7 @@ using SAINServerMod.Ws;
 using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.Models.Eft.Common;
 using SPTarkov.Server.Core.Models.Spt.Servers;
+using SPTarkov.Server.Core.Servers;
 using SPTarkov.Server.Core.Utils;
 
 namespace SAINServerMod.Callbacks;
@@ -25,7 +26,8 @@ public sealed class SAINCallbacks(
     SAINPresetWebSocketHandler presetSync,
     SainServerConfigService serverConfig,
     TacticalPresetService tactics,
-    SainPresetEditService presetEditor
+    SainPresetEditService presetEditor,
+    SaveServer? saveServer
 )
 {
     public ValueTask<StreamedJsonBody> GetClientConfig(string url, EmptyRequestData info, string sessionID)
@@ -37,6 +39,8 @@ public sealed class SAINCallbacks(
             EditingAllowed = serverConfig.IsEditingAllowed(sessionID),
             Tactics = tactics.Active(out bool humanOpponentsOnly),
             HumanOpponentsOnly = humanOpponentsOnly,
+            SaveDebugZips = config.SaveDebugZips,
+            ProfileName = saveServer?.GetProfiles().GetValueOrDefault(sessionID)?.CharacterData?.PmcData?.Info?.Nickname,
         };
         return new ValueTask<StreamedJsonBody>(
             SAINJsonUtil.StreamRaw(

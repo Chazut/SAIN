@@ -190,6 +190,30 @@ public sealed class PresetService(ModHelper modHelper, JsonFileStoreUtil jsonFil
         return await jsonFileStore.ReadTextAsync(CustomPathFor(name));
     }
 
+    private sealed record PresetHeader(SAINPresetDefinition? Info);
+
+    // The synchronous tactics API also runs on the Blazor dispatcher. Read just the
+    // metadata without waiting on a task or constructing a second set of bot settings.
+    internal SAINDifficulty? CustomDifficulty(string name)
+    {
+        string path = CustomPathFor(name);
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var stream = File.OpenRead(path);
+            return JsonSerializer.Deserialize<PresetHeader>(stream, SAINJsonUtil.Indented)?.Info?.BaseSAINDifficulty
+                ?? SAINDifficulty.hard;
+        }
+        catch (JsonException)
+        {
+            return SAINDifficulty.hard;
+        }
+    }
+
     public async Task SaveCustomAsync(string name, string presetJson)
     {
         await jsonFileStore.WriteTextAsync(CustomPathFor(name), presetJson);

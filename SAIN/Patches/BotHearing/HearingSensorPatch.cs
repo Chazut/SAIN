@@ -11,6 +11,7 @@ namespace SAIN.Patches.BotHearing;
 /// <summary>
 /// This patch is used to disable BSG's bot hearing for a bot when using SAIN
 /// </summary>
+// The game announces every sound to all bots, gunshots too. SAIN's own bots have SAIN's hearing instead; bots left to the game keep this one.
 public class HearingSensorPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()

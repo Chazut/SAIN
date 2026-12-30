@@ -47,8 +47,8 @@ public class ShootSettings : SAINSettingsBase<ShootSettings>, ISAINSettings
     [Name("Global Recoil Multiplier")]
     [Description("Higher = more recoil. Modifies SAIN's recoil scatter feature. 1.5 = 1.5x more recoilfrom a single gunshot")]
     [Category("Bot Recoil")]
-    [MinMax(0.01f, 3f, 100f)]
-    public float BOT_RECOIL_COEF = 0.5f;
+    [MinMax(0f, 6f, 100f)]
+    public float BOT_RECOIL_COEF = 1f;
 
     [DataMember]
     [Name("Add or Subtract Recoil")]

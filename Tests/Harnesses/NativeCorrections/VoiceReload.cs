@@ -18,6 +18,9 @@ internal partial class VoiceReload
     {
         public bool CanFakeDeathRare, CanBegForLife, CanTaunt, BotTaunts, CanRespondToEnemyVoice;
         public float FakeDeathChance, TauntMaxDistance, TauntFrequency;
+        public VoiceState Info => this;
+        public VoiceState Profile => this;
+        public bool IsPMC = true, IsPlayerScav;
         public VoiceState Mind => this;
         public VoiceState Talk => this;
         public VoiceState GroupTalk => this;
@@ -27,6 +30,7 @@ internal partial class VoiceReload
     private VoiceState Bot = new();
     private VoiceState PersonalitySettings => Bot;
     private VoiceState FileSettings => Bot;
+    private bool ShallBeChatty() => true;
     private static class TacticalRoleScope { public static bool OwnsNativeCorrections(VoiceState b)=>true; }
     private static class Logger { public static void LogAndNotifyError(string message)=>throw new Exception(message); }
     private bool CanFakeDeath,CanBegForLife,CanTaunt,_canRespondToEnemy;
@@ -49,6 +53,13 @@ internal partial class VoiceReload
                 check(voice.Bot.Applied.Last()==preset && voice.FakeDeathChance==n/2 && voice._friendlyResponseChance==n,
                     "Existing group, own voice and new preset share the same reload");
             }
+            voice.Bot.BotTaunts=true;
+            PresetHandler.Reload(new());
+            check(!voice.CanTaunt,"A PMC whose personality does not taunt stays quiet");
+            voice.Bot.IsPMC=false;
+            PresetHandler.Reload(new());
+            check(voice.CanTaunt,"A talkative scav taunts whatever its personality");
+            voice.Bot.Applied.RemoveRange(3,2);
         }
         finally { voice.Dispose(); }
         PresetHandler.Reload(new());

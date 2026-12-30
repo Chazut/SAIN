@@ -151,7 +151,8 @@ public class PlayerMovementController
     {
         var settings = GlobalSettingsClass.Instance.Steering;
         loopTime += deltaTime;
-        float t = (loopTime % settings.RANDOMSWAY_LOOP_DURATION) / settings.RANDOMSWAY_LOOP_DURATION; // 0 to 1 looping
+        float duration = Mathf.Max(0.1f, settings.RANDOMSWAY_LOOP_DURATION);
+        float t = (loopTime % duration) / duration; // 0 to 1 looping
 
         // Base circular loop
         float angle = t * Mathf.PI * 2f;
@@ -406,78 +407,5 @@ public class PlayerMovementController
         }
 
         return settings.SMOOTHING_BY_STATE[EBotLookMode.Peace];
-    }
-
-    public static class Util
-    {
-        public static Vector3 CalculateBallisticOffset(
-            Vector3 weaponRoot,
-            Vector3 targetPosition,
-            Vector3 playerVelocity,
-            float muzzleVelocity,
-            float gravity = 9.81f
-        )
-        {
-            // Basic vector from shooter to target
-            Vector3 displacement = targetPosition - weaponRoot;
-            float horizontalDistance = new Vector3(displacement.x, 0, displacement.z).magnitude;
-
-            // Target is directly above/below, no ballistic correction needed
-            Vector3 bulletDropOffset =
-                horizontalDistance < 0.01f ? Vector3.zero : CalculateSimpleBallisticOffset(displacement, muzzleVelocity, gravity);
-            Vector3 leadOffset = playerVelocity * (displacement.magnitude / muzzleVelocity);
-            //DebugGizmos.DrawLine(targetPosition, targetPosition + playerVelocity, Color.blue, 0.015f, 5f);
-            //DebugGizmos.DrawLine(targetPosition, targetPosition + leadOffset, Color.green, 0.015f, 5f);
-            DebugGizmos.DrawLine(targetPosition, targetPosition + leadOffset + bulletDropOffset, Color.green, 0.015f, 5f);
-            return bulletDropOffset + leadOffset;
-        }
-
-        private static Vector3 CalculateSimpleBallisticOffset(Vector3 displacement, float muzzleVelocity, float gravity)
-        {
-            var horizontalDistance = new Vector3(displacement.x, 0, displacement.z).magnitude;
-            var heightDifference = displacement.y;
-
-            // Calculate time of flight using quadratic formula
-            var timeOfFlight = CalculateTimeOfFlight(horizontalDistance, heightDifference, muzzleVelocity, gravity);
-
-            if (timeOfFlight <= 0)
-            {
-                // No valid solution (target too far or velocity too low)
-                return Vector3.zero;
-            }
-
-            // Calculate vertical drop
-            var verticalDrop = 0.5f * gravity * timeOfFlight * timeOfFlight;
-
-            // Return the upward offset needed to compensate for drop
-            return new Vector3(0, verticalDrop, 0);
-        }
-
-        private static float CalculateTimeOfFlight(float horizontalDistance, float heightDifference, float muzzleVelocity, float gravity)
-        {
-            // For a given horizontal distance and height difference,
-            // solve for the time using the kinematic equation
-
-            // We assume optimal launch angle for maximum range
-            var discriminant =
-                muzzleVelocity * muzzleVelocity * muzzleVelocity * muzzleVelocity
-                - gravity * (gravity * horizontalDistance * horizontalDistance + 2 * heightDifference * muzzleVelocity * muzzleVelocity);
-
-            if (discriminant < 0)
-            {
-                // No real solution - target is unreachable
-                return -1f;
-            }
-
-            // Calculate the optimal launch angle
-            var tanTheta = (muzzleVelocity * muzzleVelocity - Mathf.Sqrt(discriminant)) / (gravity * horizontalDistance);
-            var launchAngle = Mathf.Atan(tanTheta);
-
-            // Calculate horizontal velocity component
-            var horizontalVelocity = muzzleVelocity * Mathf.Cos(launchAngle);
-
-            // Time of flight
-            return horizontalDistance / horizontalVelocity;
-        }
     }
 }

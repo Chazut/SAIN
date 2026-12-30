@@ -228,8 +228,11 @@ public class CoverFinderComponent : BotComponentBase
                     var point = colliderData.CoverPoint;
                     if (point != null && !point.ShallUpdate(enemy.EnemyProfileId))
                     {
-                        point.CoverData.IsBad = false;
-                        candidates.Add(point);
+                        // Checked a moment ago: a point that was turned down stays out until it's due again.
+                        if (!point.CoverData.IsBad)
+                        {
+                            candidates.Add(point);
+                        }
                     }
                     else
                     {

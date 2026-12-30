@@ -9,10 +9,13 @@ public sealed class TacticalLibrary
     public long Revision { get; set; }
     public bool HumanOpponentsOnly { get; set; }
     public string Active { get; set; } = "Hard";
+
+    /// <summary>The tactics follow the SAIN preset's difficulty. On until somebody picks tactics on the page.</summary>
+    public bool MatchPreset { get; set; }
     public List<TacticalProfile> Profiles { get; set; } = [];
 }
 
-public sealed class TacticalPresetStore(string path)
+public sealed class TacticalPresetStore(string path, Func<string>? presetTactics = null)
 {
     private readonly object _gate = new();
     private static readonly JsonSerializerOptions _json = new() { WriteIndented = true };
@@ -36,7 +39,7 @@ public sealed class TacticalPresetStore(string path)
 
         if (!File.Exists(path))
         {
-            return _cached = new TacticalLibrary();
+            return _cached = new TacticalLibrary { MatchPreset = presetTactics != null };
         }
 
         using var input = File.OpenRead(path);
@@ -78,6 +81,11 @@ public sealed class TacticalPresetStore(string path)
         return _cached = state;
     }
 
+    private string ActiveName(TacticalLibrary data)
+    {
+        return data.MatchPreset && presetTactics != null ? presetTactics() : data.Active;
+    }
+
     private static TacticalLibrary Copy(TacticalLibrary current)
     {
         return new()
@@ -85,17 +93,27 @@ public sealed class TacticalPresetStore(string path)
             Version = current.Version,
             Revision = current.Revision,
             Active = current.Active,
+            MatchPreset = current.MatchPreset,
             HumanOpponentsOnly = current.HumanOpponentsOnly,
             Profiles = current.Profiles.Select(p => p.Copy()).ToList(),
         };
     }
 
-    public TacticalLibrary Read()
+    // Writers always publish a new library. Keep this snapshot while resolving the
+    // active SAIN preset so reading a custom file never holds the tactics lock.
+    private TacticalLibrary Snapshot()
     {
         lock (_gate)
         {
-            return Copy(Load());
+            return Load();
         }
+    }
+
+    public TacticalLibrary Read()
+    {
+        var copy = Copy(Snapshot());
+        copy.Active = ActiveName(copy);
+        return copy;
     }
 
     public TacticalProfile Active()
@@ -105,12 +123,9 @@ public sealed class TacticalPresetStore(string path)
 
     public TacticalProfile Active(out bool humanOpponentsOnly)
     {
-        lock (_gate)
-        {
-            var current = Load();
-            humanOpponentsOnly = current.HumanOpponentsOnly;
-            return Select(current, current.Active);
-        }
+        var current = Snapshot();
+        humanOpponentsOnly = current.HumanOpponentsOnly;
+        return Select(current, ActiveName(current));
     }
 
     public void SetHumanOpponentsOnly(bool enabled, long revision)
@@ -189,7 +204,28 @@ public sealed class TacticalPresetStore(string path)
 
     public void Activate(string name, long revision)
     {
-        Change(revision, state => state.Active = Select(state, name).Name);
+        Change(
+            revision,
+            state =>
+            {
+                state.Active = Select(state, name).Name;
+                state.MatchPreset = false;
+            }
+        );
+    }
+
+    /// <summary>Turning it off keeps the tactics that were in use.</summary>
+    public void SetMatchPreset(bool enabled, long revision)
+    {
+        string? keep = enabled ? null : ActiveName(Snapshot());
+        Change(
+            revision,
+            state =>
+            {
+                state.Active = keep ?? state.Active;
+                state.MatchPreset = enabled;
+            }
+        );
     }
 
     private void Change(long revision, Action<TacticalLibrary> edit)

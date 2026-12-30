@@ -1,6 +1,7 @@
 using EFT;
 using SAIN.Preset.Shared.BotSettings.SAINSettings;
 using SAIN.Preset.Shared.BotSettings.SAINSettings.Categories;
+using SAIN.Preset.Shared.GlobalSettings;
 
 namespace SAIN.Extensions;
 
@@ -14,7 +15,10 @@ internal static class SainSettingsExtensions
         settings.Aiming.TIME_COEF_IF_MOVE = s.TIME_COEF_IF_MOVE;
         settings.Aiming.MAX_AIM_TIME = s.MAX_AIM_TIME;
         settings.Aiming.AIMING_TYPE = s.AIMING_TYPE;
-        settings.Aiming.DAMAGE_TO_DISCARD_AIM_0_100 = s.DAMAGE_TO_DISCARD_AIM_0_100;
+        // SAIN's own hit effect always knocks the aim, so the game's other outcome (added aim time) must not come on top.
+        settings.Aiming.DAMAGE_TO_DISCARD_AIM_0_100 = GlobalSettingsClass.Instance.Aiming.HitEffects.HIT_REACTION_TOGGLE
+            ? 100f
+            : s.DAMAGE_TO_DISCARD_AIM_0_100;
         settings.Aiming.BASE_HIT_AFFECTION_DELAY_SEC = s.BASE_HIT_AFFECTION_DELAY_SEC;
         settings.Aiming.MIN_TIME_DISCARD_AIM_SEC = s.MIN_TIME_DISCARD_AIM_SEC;
         settings.Aiming.MAX_TIME_DISCARD_AIM_SEC = s.MAX_TIME_DISCARD_AIM_SEC;

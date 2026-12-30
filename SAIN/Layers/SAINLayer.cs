@@ -3,6 +3,7 @@ using DrakiaXYZ.BigBrain.Brains;
 using EFT;
 using SAIN.Components;
 using SAIN.Components.BotController;
+using SAIN.Layers.Combat.Solo.Cover;
 using SAIN.Models.Enums;
 using SAIN.Preset.Shared.Enums;
 using SAIN.SAINComponent.Classes.EnemyClasses;
@@ -67,6 +68,18 @@ public abstract class SAINLayer : CustomLayer
         BotComponent bot
     )
     {
+        bool sameAction = combatDecision == _lastCombatDecision && squadDecision == _lastSquadDecision;
+        _lastCombatDecision = combatDecision;
+        _lastSquadDecision = squadDecision;
+
+        // A restart drops the cover the bot is in or running to. A reload, a heal or a new target is no reason for that.
+        if (sameAction && Bot.CurrentAction is SeekCoverAction)
+        {
+            // Start() won't run again, so tell the tactics here that the action is running
+            Bot.Decision.EnemyDecisions.ObserveStartedAction(Bot.CurrentAction);
+            return;
+        }
+
         if (_wasActive)
         {
             _actionReset = true;
@@ -74,6 +87,8 @@ public abstract class SAINLayer : CustomLayer
     }
 
     private bool _actionReset = false;
+    private ECombatDecision _lastCombatDecision;
+    private ESquadDecision _lastSquadDecision;
 
     private readonly string LayerName;
     private readonly ESAINLayer ELayer;

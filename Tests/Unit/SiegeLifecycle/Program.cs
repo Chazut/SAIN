@@ -322,5 +322,24 @@ Console.WriteLine($"{checks} room watch lifecycle checks passed.");
     checker.TickEnemy(123, 200, false);
     Check(!contact.EnemyKnown, "release an unobserved, distant non-threat");
 }
+
+// Letting go clears the enemy's places. What is learned of it afterwards must not bring it straight back.
+{
+    var (_, observer, _) = Setup();
+    var contact = observer.GoalEnemy;
+    var checker = new EnemyKnownChecker(new() { Enemy = contact });
+    contact.RealDistance = 150;
+    checker.TickEnemy(1, 200, false);
+    checker.TickEnemy(62, 200, false);
+    Check(!contact.EnemyKnown && checker.FarGivenUp, "a far contact is let go");
+    var place = contact.KnownPlaces.LastSeenPlace;
+    contact.KnownPlaces.LastSeenPlace = null;
+    for (int second = 63; second < 70; second++) checker.TickEnemy(second, 200, false);
+    Check(checker.FarGivenUp, "a contact without places is still let go");
+    contact.KnownPlaces.LastSeenPlace = place;
+    contact.RealDistance = 60;
+    checker.TickEnemy(70, 200, false);
+    Check(contact.EnemyKnown && !checker.FarGivenUp, "a contact that comes closer is known again at once");
+}
 Console.WriteLine($"{checks} total siege and contact lifecycle checks passed.");
 #endif

@@ -1,5 +1,6 @@
 using EFT;
 using SAIN.Components;
+using SAIN.Helpers;
 using SAIN.Preset.Shared.Enums;
 using UnityEngine;
 #if SPT5
@@ -111,7 +112,9 @@ public partial class SAINFriendlyFireClass : BotComponentClassBase
         BotComponent bot
     )
     {
-        int count = SphereCastNonAlloc(weaponFirePort, distance, weaponPointDirection);
+        weaponPointDirection = weaponPointDirection.normalized;
+        float reach = FireLane.BarrelReach(bot.Position, weaponFirePort, weaponPointDirection);
+        int count = SphereCastNonAlloc(weaponFirePort - weaponPointDirection * reach, distance + reach, weaponPointDirection);
         if (count == 0)
         {
             return FriendlyFireStatus.None;
@@ -177,7 +180,9 @@ public partial class SAINFriendlyFireClass : BotComponentClassBase
 
         direction.Normalize();
         var settings = GlobalSettings.General;
-        float radiusSquared = settings.SquadCrossingRadius * settings.SquadCrossingRadius;
+        float reach = FireLane.BarrelReach(bot.Position, origin, direction);
+        origin -= direction * reach;
+        distance += reach;
         foreach (var mate in bot.Squad.Members.Values)
         {
             if (mate == null || mate == bot || mate.IsDead || mate.Player == null)
@@ -189,8 +194,7 @@ public partial class SAINFriendlyFireClass : BotComponentClassBase
             for (int height = 1; height <= 3; height++)
             {
                 var point = offset + Vector3.up * (.5f * height);
-                float along = Vector3.Dot(point, direction);
-                if (along >= .3f && along <= distance && (point - along * direction).sqrMagnitude < radiusSquared)
+                if (FireLane.Blocks(point, direction, distance, reach, settings.SquadCrossingRadius))
                 {
                     return true;
                 }

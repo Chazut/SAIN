@@ -151,7 +151,7 @@ public class SearchClass : BotComponentClassBase
     private void SwitchSearchModes(bool shallSprint, Enemy enemy)
     {
         EnemyPlace targetPlace = PathFinder.TargetPlace;
-        if (targetPlace == null)
+        if (targetPlace == null || PathFinder.WaitingForPath)
         {
             //Logger.LogWarning($"{BotOwner.name}'s targetPlace is null, cannot search!");
             return;

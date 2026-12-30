@@ -97,7 +97,8 @@ internal class AvoidGrenadeAction(BotOwner bot) : BotAction(bot, "Avoid Grenade"
             CoverPoint point = Bot.Cover.FindPointInDirection(-escapeDirection, COVER_DOT_THRESHOLD, minDistance);
             if (
                 point != null
-                && (!separate || Farther(point.Position) && !reactions.SharesDestination(point.Position))
+                && Farther(point.Position)
+                && (!separate || !reactions.SharesDestination(point.Position))
                 && Bot.Mover.GoToCoverPoint(point, sprint, sprint ? ESprintUrgency.High : ESprintUrgency.Low)
             )
             {
@@ -131,7 +132,7 @@ internal class AvoidGrenadeAction(BotOwner bot) : BotAction(bot, "Avoid Grenade"
                     continue;
                 }
 
-                if (separate && !Farther(sampled.Value))
+                if (!Farther(sampled.Value))
                 {
                     continue;
                 }

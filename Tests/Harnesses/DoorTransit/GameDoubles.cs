@@ -179,7 +179,7 @@ namespace SAIN.SAINComponent.Classes.Mover
         public Actor PersonalitySettings => this;
         public Actor General => this;
         public bool KickOpenAllDoors, InLineOfSight;
-        public float? TimeSinceSeen;
+        public bool Seen = true; public float? TimeSinceSeen;
     }
     public class TacticDouble { public bool Active; }
     public static class DoorSwingSpace

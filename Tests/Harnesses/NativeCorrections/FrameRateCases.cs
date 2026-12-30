@@ -63,7 +63,7 @@ internal static class FrameRateCases
     {
         foreach (float delay in new[] { .27f, 1f, 2f })
         {
-            Expect(InitialSight.AdjustDelay(delay, true, false, false), delay * 2.5f, "unaware PMC");
+            Expect(InitialSight.AdjustDelay(delay, true, false, false), delay / .4f, "unaware PMC");
             Expect(InitialSight.AdjustDelay(delay, true, true, false), delay, "PMC reacquisition");
             Expect(InitialSight.AdjustDelay(delay, true, false, true), delay, "alerted PMC");
             Expect(InitialSight.AdjustDelay(delay, false, false, false), delay, "non-PMC first sight");

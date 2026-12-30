@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="UnityEngine.Random" Alias="Random" />
+    <Compile Include="../../Shared/UnityMath.cs" />
+    <Compile Include="../../../SAIN/Models/Enums/ESAINLayer.cs" />
+    <Compile Include="../../../SAIN.Preset.Shared/Enums/SAINEnum.cs" />
+    <Compile Include="../../../SAIN/Layers/BotAction.cs" />
+    <Compile Include="../../../SAIN/Layers/SAINLayer.cs" />
+    <Compile Include="../../../SAIN/Layers/Combat/Solo/CombatSoloLayer.cs" />
+    <Compile Include="../../../SAIN/Layers/Combat/Solo/Cover/SeekCoverAction.cs" />
+  </ItemGroup>
+</Project>

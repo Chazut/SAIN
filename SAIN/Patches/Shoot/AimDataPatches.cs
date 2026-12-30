@@ -9,6 +9,7 @@ using SAIN.Helpers;
 using SAIN.Preset.Shared.BotSettings.SAINSettings.Categories;
 using SAIN.Preset.Shared.GlobalSettings;
 using SAIN.SAINComponent.Classes.EnemyClasses;
+using SAIN.SAINComponent.Classes.WeaponFunction;
 using SAIN.SAINComponent.SubComponents.CoverFinder;
 using UnityEngine;
 #if SPT5
@@ -196,10 +197,22 @@ internal class AimOffsetPatch : ModulePatch
         return AccessTools.Method(typeof(BotAimingData), nameof(BotAimingData.CheckDistAndRecalc));
     }
 
+    internal static bool Restarted;
+
+    [PatchPrefix]
+    public static void BeforeCheck()
+    {
+        Restarted = false;
+    }
+
     [PatchPostfix]
     public static void PatchPostfix(BotAimingData __instance)
     {
-        PatchPrefix(__instance);
+        // The game either starts a new aim here or moves the end point, never both.
+        if (!Restarted)
+        {
+            PatchPrefix(__instance);
+        }
     }
 
 #else
@@ -210,7 +223,7 @@ internal class AimOffsetPatch : ModulePatch
 #endif
     public static bool PatchPrefix(BotAimingData __instance)
     {
-        if (!SAINEnableClass.IsBotInCombat(__instance._owner))
+        if (!SAINEnableClass.IsBotInCombat(__instance._owner, out BotComponent bot))
         {
             return true;
         }
@@ -219,9 +232,19 @@ internal class AimOffsetPatch : ModulePatch
         // Default Setup :: Vector3 finalTarget = __instance.RealTargetPoint + badShootOffset + (AimUpgradeByTime * (AimOffset + ___botOwner_0.RecoilData.RecoilOffset));
 
         float aimUpgradeByTime = __instance._timeCoef;
-        Vector3 aimOffset = __instance._offsetStandart;
+        Vector3 aimOffset = bot.Aim.AimError(__instance._offsetStandart);
         Vector3 realTargetPoint = __instance.RealTargetPoint;
         Vector3 result = realTargetPoint + (aimOffset * aimUpgradeByTime);
+
+        // The game counts how many of the first shots at an enemy have to go wide, more of them further away. It leaves its last value
+        // standing when an enemy is too close for any aim error.
+        if (
+            FirstShotMiss.Applies(bot.Info.FileSettings.Aiming.FirstShotsMiss, Time.time - bot.PlayerComponent.TimeLastShot)
+            && __instance.LastDist2Target > __instance.AimingSettings.DIST_TO_SHOOT_NO_OFFSET
+        )
+        {
+            result += __instance._offsetBadShoots;
+        }
 
         __instance.EndTargetPoint = result;
 
@@ -238,6 +261,22 @@ internal class AimOffsetPatch : ModulePatch
     }
 }
 
+#if SPT5
+internal class AimRestartPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(BotAimingData), nameof(BotAimingData.RecalcTarget));
+    }
+
+    [PatchPrefix]
+    public static void Patch()
+    {
+        AimOffsetPatch.Restarted = true;
+    }
+}
+
+#endif
 public partial class AimTimePatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
@@ -342,8 +381,8 @@ public partial class AimTimePatch : ModulePatch
     {
         if (moving)
         {
-            timeToAimResult *= fileSettings.Aiming.COEF_IF_MOVE;
-            stringBuilder?.AppendLine($"Moving [{timeToAimResult}] : Moving Coef [{fileSettings.Aiming.COEF_IF_MOVE}]");
+            timeToAimResult *= fileSettings.Aiming.TIME_COEF_IF_MOVE;
+            stringBuilder?.AppendLine($"Moving [{timeToAimResult}] : Moving Coef [{fileSettings.Aiming.TIME_COEF_IF_MOVE}]");
         }
 
         return timeToAimResult;
@@ -396,7 +435,8 @@ public partial class AimTimePatch : ModulePatch
         {
             float ratio = distance / aimSettings.FasterCQBReactionsDistance;
             float fasterTime = aimTimeResult * ratio;
-            fasterTime = Mathf.Clamp(fasterTime, aimSettings.FasterCQBReactionsMinimum, aimTimeResult);
+            // The minimum must not slow down a bot that already aims quicker than it.
+            fasterTime = CombatModifiers.FasterAim(fasterTime, aimSettings.FasterCQBReactionsMinimum, aimTimeResult);
             stringBuilder?.AppendLine(
                 $"Faster CQB Aim Time: Result [{fasterTime}] : Original [{aimTimeResult}] : At Distance [{distance}] with maxDist [{aimSettings.FasterCQBReactionsDistance}]"
             );

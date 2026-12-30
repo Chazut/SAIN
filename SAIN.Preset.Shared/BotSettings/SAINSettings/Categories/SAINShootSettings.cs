@@ -13,8 +13,8 @@ public class SAINShootSettings : SAINSettingsBase<SAINShootSettings>, ISAINSetti
         "Recoil Scatter Multiplier",
         "Modifies how much recoil a bot gets from firing their weapon. " + "Higher = more recoil, more kick. 1.5 = 1.5x more recoil"
     )]
-    [MinMax(0.25f, 3f, 100f)]
-    public float RecoilMultiplier = 1f;
+    [MinMax(0f, 3f, 100f)]
+    public float RecoilMultiplier = 0.35f;
 
     [DataMember]
     [Category("Firerate")]
@@ -22,7 +22,7 @@ public class SAINShootSettings : SAINSettingsBase<SAINShootSettings>, ISAINSetti
         "Burst Length Multiplier",
         "Modifies how long bots shoot a burst during full auto fire. " + "Higher = longer full auto time. 1.5 = 1.5x longer bursts"
     )]
-    [MinMax(0.25f, 3f, 100f)]
+    [MinMax(0.25f, 6f, 100f)]
     public float BurstMulti = 1.5f;
 
     [DataMember]
@@ -31,7 +31,7 @@ public class SAINShootSettings : SAINSettingsBase<SAINShootSettings>, ISAINSetti
         "Semiauto Firerate Multiplier",
         "Modifies the time a bot waits between semiauto fire. " + "Higher = faster firerate. 1.5 = 1.5x more shots per second"
     )]
-    [MinMax(0.25f, 3f, 100f)]
+    [MinMax(0.25f, 6f, 100f)]
     public float FireratMulti = 1.5f;
 
     [DataMember]

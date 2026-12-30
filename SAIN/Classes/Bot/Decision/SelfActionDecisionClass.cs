@@ -21,6 +21,7 @@ public class SelfActionDecisionClass : BotBase
     private const float AID_USE_LIMIT = 30f;
     private const float COVER_WAIT = 6f;
     private const float COVER_WAIT_BLEEDING = 2.5f;
+    private const float STIM_LIMIT = 3f;
 
     private const float NEAR_ENEMY_DISTANCE = 10f;
     private const float NEAR_ENEMY_QUIET_TIME = 20f;
@@ -578,7 +579,7 @@ public class SelfActionDecisionClass : BotBase
                 return true;
             }
 
-            if (Bot.Medical.Surgery.CheckCanStartUsingKit())
+            if (Bot.Medical.Surgery.CheckAreaClearForSurgery())
             {
                 Decision = ESelfActionType.Surgery;
                 return true;
@@ -783,7 +784,7 @@ public class SelfActionDecisionClass : BotBase
                 return checkContinueSurgery(out Decision);
 
             case ESelfActionType.Stims:
-                return checkContinueStims(_timeSinceChangeDecision, out Decision);
+                return checkContinueStims(out Decision);
 
             default:
                 Decision = ESelfActionType.None;
@@ -988,7 +989,7 @@ public class SelfActionDecisionClass : BotBase
         UpdateAidWish();
     }
 
-    private bool checkContinueStims(float timeSinceChange, out ESelfActionType Decision)
+    private bool checkContinueStims(out ESelfActionType Decision)
     {
         if (BotOwner?.Medecine == null)
         {
@@ -996,8 +997,23 @@ public class SelfActionDecisionClass : BotBase
             return false;
         }
 
-        if (timeSinceChange > 3f)
+        float now = Time.time;
+        if (!_aidUsedOnPart && BotOwner.Medecine.Stimulators?.Using == true)
         {
+            _aidUsedOnPart = true;
+            _aidPartStart = now;
+        }
+
+        // Until the stim starts the bot may still be waiting to get behind cover
+        float limit = _aidUsedOnPart ? STIM_LIMIT : CoverWaitLimit + STIM_LIMIT;
+        if (now - _aidPartStart > limit)
+        {
+            if (!_aidUsedOnPart)
+            {
+                _nextCheckHealTime = now + 2f;
+            }
+
+            _timedSelfAction = ESelfActionType.None;
             Bot.Medical.TryCancelHeal();
             //TryFixBusyHands();
             Decision = ESelfActionType.None;
@@ -1162,8 +1178,8 @@ public class SelfActionDecisionClass : BotBase
                 EPathDistance.VeryClose => timeSinceLastKnownUpdated > 20f && (!enemy.Seen || enemy.TimeSinceSeen > 20f),
                 EPathDistance.Close => timeSinceLastKnownUpdated > 15f && (!enemy.Seen || enemy.TimeSinceSeen > 15f),
                 EPathDistance.Mid => enemy.TimeSinceSeen > 8f && (!enemy.Seen || enemy.TimeSinceSeen > 8f),
-                EPathDistance.Far => enemy.TimeSinceSeen > 5f && (!enemy.Seen || enemy.TimeSinceSeen > 5f),
-                EPathDistance.VeryFar => enemy.TimeSinceSeen > 3f && (!enemy.Seen || enemy.TimeSinceSeen > 3f),
+                EPathDistance.Far => enemy.TimeSinceSeenOrKnown > 5f,
+                EPathDistance.VeryFar => enemy.TimeSinceSeenOrKnown > 3f,
                 _ => false,
             },
             ETagStatus.BadlyInjured => enemy.EPathDistance switch
@@ -1221,7 +1237,7 @@ public class SelfActionDecisionClass : BotBase
             return false;
         }
 
-        float timeSinceSeen = enemy.TimeSinceSeen;
+        float timeSinceSeen = enemy.TimeSinceSeenOrKnown;
 
         EPathDistance distance = enemy.EPathDistance;
 

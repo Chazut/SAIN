@@ -1,4 +1,7 @@
+using System.Collections.Concurrent;
+using System.Globalization;
 using System.Reflection;
+using System.Text.Json.Serialization;
 using SAIN.Preset.Shared.Attributes;
 
 namespace SAINServerMod.Utils;
@@ -12,27 +15,31 @@ public static class SettingsCopier
         return field.GetCustomAttribute<CopyValueAttribute>() != null;
     }
 
-    public static void CopyValues(object source, object target, Func<FieldInfo, bool>? shouldCopyField = null)
+    /// <summary>
+    /// Copies the matching values from the server's bot settings. Fields that no server member matches, by C# name or JSON name,
+    /// or whose value can't be converted, are added to <paramref name="unmatched"/>.
+    /// </summary>
+    public static void CopyValues(
+        object source,
+        object target,
+        Func<FieldInfo, bool>? shouldCopyField = null,
+        ISet<string>? unmatched = null
+    )
     {
         foreach (FieldInfo targetCategory in target.GetType().GetFields(Flags))
         {
-#if SPT5
-            if (!TryGetMemberValue(source, targetCategory.Name, out object? sourceCategory) || sourceCategory == null)
-#else
-            if (!TryGetMemberValue(source, targetCategory.Name, out object sourceCategory) || sourceCategory == null)
-#endif
+            MemberInfo? categoryMember = FindMember(source.GetType(), targetCategory.Name);
+            object? sourceCategory = categoryMember == null ? null : GetValue(categoryMember, source);
+            if (categoryMember != null && sourceCategory == null)
             {
+                // This bot type has no values for the category: keep SAIN's defaults.
                 continue;
             }
 
-#if SPT5
             if (targetCategory.GetValue(target) is not { } targetCategoryObj)
             {
                 continue;
             }
-#else
-            object targetCategoryObj = targetCategory.GetValue(target);
-#endif
 
             foreach (FieldInfo targetVar in targetCategory.FieldType.GetFields(Flags))
             {
@@ -41,52 +48,90 @@ public static class SettingsCopier
                     continue;
                 }
 
-#if SPT5
-                if (!TryGetMemberValue(sourceCategory, targetVar.Name, out object? value) || value == null)
-#else
-                if (!TryGetMemberValue(sourceCategory, targetVar.Name, out object value) || value == null)
-#endif
+                MemberInfo? member = sourceCategory == null ? null : FindMember(sourceCategory.GetType(), targetVar.Name);
+                if (member == null)
                 {
-                    // Not present, or an unset nullable on the server: keep SAIN's default.
+                    unmatched?.Add($"{targetCategory.Name}.{targetVar.Name}");
                     continue;
                 }
 
-                targetVar.SetValue(targetCategoryObj, value);
+                object? value = GetValue(member, sourceCategory!);
+                if (value == null)
+                {
+                    // An unset nullable on the server: keep SAIN's default.
+                    continue;
+                }
+
+                if (TryConvert(value, targetVar.FieldType, out object? converted))
+                {
+                    targetVar.SetValue(targetCategoryObj, converted);
+                }
+                else
+                {
+                    unmatched?.Add($"{targetCategory.Name}.{targetVar.Name}");
+                }
             }
         }
     }
 
-#if SPT5
-    private static bool TryGetMemberValue(object obj, string name, out object? value)
-#else
-    private static bool TryGetMemberValue(object obj, string name, out object value)
-#endif
+    // The same few names are looked up for every bot type and difficulty.
+    private static readonly ConcurrentDictionary<(Type, string), MemberInfo?> _members = new();
+
+    // SPT's server names some members in C# style and keeps the game's name (MAX_AIM_TIME) as the JSON name.
+    private static MemberInfo? FindMember(Type type, string name)
     {
-        Type type = obj.GetType();
+        return _members.GetOrAdd(
+            (type, name),
+            static key =>
+                (MemberInfo?)key.Item1.GetField(key.Item2, Flags)
+                ?? ReadableProperty(key.Item1.GetProperty(key.Item2, Flags))
+                ?? key.Item1.GetMembers(Flags)
+                    .FirstOrDefault(member =>
+                        (member is FieldInfo || (member is PropertyInfo property && ReadableProperty(property) != null))
+                        && member.GetCustomAttribute<JsonPropertyNameAttribute>()?.Name == key.Item2
+                    )
+        );
+    }
 
-#if SPT5
-        FieldInfo? field = type.GetField(name, Flags);
-#else
-        FieldInfo field = type.GetField(name, Flags);
-#endif
-        if (field != null)
+    private static PropertyInfo? ReadableProperty(PropertyInfo? property)
+    {
+        return property is { CanRead: true } ? property : null;
+    }
+
+    private static object? GetValue(MemberInfo member, object obj)
+    {
+        return member is FieldInfo field ? field.GetValue(obj) : ((PropertyInfo)member).GetValue(obj);
+    }
+
+    // A boxed nullable is already its plain value, so only the number type can differ.
+    private static bool TryConvert(object value, Type type, out object? converted)
+    {
+        type = Nullable.GetUnderlyingType(type) ?? type;
+        if (type.IsInstanceOfType(value))
         {
-            value = field.GetValue(obj);
+            converted = value;
             return true;
         }
 
-#if SPT5
-        PropertyInfo? property = type.GetProperty(name, Flags);
-#else
-        PropertyInfo property = type.GetProperty(name, Flags);
-#endif
-        if (property != null && property.CanRead)
+        converted = null;
+        if (!IsNumber(value.GetType()) || !IsNumber(type))
         {
-            value = property.GetValue(obj);
-            return true;
+            return false;
         }
 
-        value = null;
-        return false;
+        try
+        {
+            converted = Convert.ChangeType(value, type, CultureInfo.InvariantCulture);
+            return true;
+        }
+        catch (OverflowException)
+        {
+            return false;
+        }
+    }
+
+    private static bool IsNumber(Type type)
+    {
+        return !type.IsEnum && Type.GetTypeCode(type) is >= TypeCode.SByte and <= TypeCode.Decimal;
     }
 }

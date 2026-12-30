@@ -13,22 +13,46 @@ else
 {
     foreach (var block in Blocks)
     {
-        if (block.IsHeading)
+        switch (block.Kind)
         {
-            <p class="sain-release-heading">@RenderInline(block.Lines[0])</p>
-        }
-        else if (block.IsList)
-        {
-            <ul class="sain-release-list">
-                @foreach (var line in block.Lines)
-                {
-                    <li>@RenderInline(line)</li>
-                }
-            </ul>
-        }
-        else
-        {
-            <p class="sain-release-text">@RenderInline(string.Join(' ', block.Lines))</p>
+            case ReleaseBlockKind.Heading:
+                <p class="sain-release-heading">@RenderInline(block.Lines[0])</p>
+                break;
+            case ReleaseBlockKind.List:
+                <ul class="sain-release-list">
+                    @foreach (var line in block.Lines)
+                    {
+                        <li>@RenderInline(line)</li>
+                    }
+                </ul>
+                break;
+            case ReleaseBlockKind.NumberedList:
+                <ol class="sain-release-list sain-release-steps">
+                    @foreach (var line in block.Lines)
+                    {
+                        <li>@RenderInline(line)</li>
+                    }
+                </ol>
+                break;
+            case ReleaseBlockKind.Table:
+                <div class="sain-release-table">
+                    <table>
+                        @foreach (var row in block.Rows.Take(1))
+                        {
+                            <thead><tr>@foreach (var cell in row) { <th>@RenderInline(cell)</th> }</tr></thead>
+                        }
+                        <tbody>
+                            @foreach (var row in block.Rows.Skip(1))
+                            {
+                                <tr>@foreach (var cell in row) { <td>@RenderInline(cell)</td> }</tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                break;
+            default:
+                <p class="sain-release-text">@RenderInline(string.Join(' ', block.Lines))</p>
+                break;
         }
     }
 }
@@ -36,13 +60,9 @@ else
 @code {
     [Parameter] public string? Body { get; set; }
 
-    [Parameter] public int MaxBlocks { get; set; } = 12;
-
-    private sealed record Block(bool IsHeading, bool IsList, List<string> Lines);
-
     private sealed record Segment(string Text, string? Href = null, string? Title = null);
 
-    private List<Block> Blocks = [];
+    private List<ReleaseBlock> Blocks = [];
 
     private static readonly Regex InlinePattern = new(
         @"\[(?<label>[^\]]+)\]\((?<target>[^\s)]+)\)"
@@ -63,7 +83,7 @@ else
 
     protected override void OnParametersSet()
     {
-        Blocks = Parse(ReleaseDirectives.Strip(Body), MaxBlocks);
+        Blocks = ReleaseNotesParser.Parse(ReleaseDirectives.Strip(Body));
     }
 
     private RenderFragment RenderInline(string line)
@@ -162,61 +182,6 @@ else
         }
 
         return trimmed.Length > 52 ? $"{trimmed[..49]}..." : trimmed;
-    }
-
-    private static List<Block> Parse(string? body, int maxBlocks)
-    {
-        if (string.IsNullOrWhiteSpace(body))
-        {
-            return [];
-        }
-
-        List<Block> blocks = [];
-        Block? current = null;
-
-        foreach (var rawLine in body.Replace("\r\n", "\n").Split('\n'))
-        {
-            var line = rawLine.Trim();
-
-            if (line.Length == 0)
-            {
-                current = null;
-                continue;
-            }
-
-            if (line.StartsWith('#'))
-            {
-                blocks.Add(new Block(true, false, [line.TrimStart('#').Trim()]));
-                current = null;
-            }
-            else if (line.StartsWith("- ") || line.StartsWith("* ") || line.StartsWith("+ "))
-            {
-                if (current is not { IsList: true })
-                {
-                    current = new Block(false, true, []);
-                    blocks.Add(current);
-                }
-
-                current.Lines.Add(line[2..].Trim());
-            }
-            else
-            {
-                if (current is null || current.IsList)
-                {
-                    current = new Block(false, false, []);
-                    blocks.Add(current);
-                }
-
-                current.Lines.Add(line);
-            }
-
-            if (blocks.Count > maxBlocks)
-            {
-                break;
-            }
-        }
-
-        return blocks.Take(maxBlocks).ToList();
     }
 
     private static string Clean(string text)

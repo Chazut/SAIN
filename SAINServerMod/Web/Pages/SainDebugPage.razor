@@ -1,0 +1,136 @@
+@page "/sain/debug"
+@attribute [Authorize(Policy = "Administrator")]
+@implements IDisposable
+@layout BaseMudBlazorLayout
+@using SAIN.Preset.Shared.Models
+@using SAIN.Preset.Shared.Models.WS
+@using SAINServerMod.Ws
+@inject DebugZipStore Zips
+@inject SainServerConfigService ServerConfig
+@inject SAINPresetWebSocketHandler PresetSync
+@inject ISnackbar Snackbar
+
+<PageTitle>SAIN Debug report</PageTitle>
+<HeadContent>
+    <link rel="stylesheet" href="/SAIN/css/sain.css" />
+</HeadContent>
+
+<div class="spt-page">
+    <MudContainer MaxWidth="MaxWidth.False" Class="sain-container pa-4">
+        <SainNav Current="debug" />
+        <MudPaper Elevation="0" Class="spt-panel sain-hero pa-4 mb-4">
+            <MudStack Row AlignItems="AlignItems.Center" Spacing="3">
+                <div class="sain-hero-icon">
+                    <MudIcon Icon="@Icons.Material.Filled.BugReport" Color="Color.Warning" Size="Size.Large" />
+                </div>
+                <div>
+                    <MudText Typo="Typo.h5" Class="spt-title">Debug report</MudText>
+                    <MudText Typo="Typo.caption" Class="spt-muted">Did a bot feel wrong? Download the zip of that raid and attach it to your report.</MudText>
+                </div>
+            </MudStack>
+        </MudPaper>
+
+        <div class="sain-settings-grid">
+            <MudPaper Elevation="0" Class="spt-panel pa-4">
+                <MudText Typo="Typo.subtitle1" Class="spt-title mb-1">Your last raids</MudText>
+                @if (_zips.Length == 0)
+                {
+                    <div class="sain-empty-inline">
+                        <MudText Typo="Typo.body2" Class="spt-muted">
+                            @(ServerConfig.Config.SaveDebugZips ? "Nothing here yet. Play a raid, the zip shows up when it ends." : "Saving is turned off.")
+                        </MudText>
+                    </div>
+                }
+                else
+                {
+                    <div class="sain-toggle-list">
+                        @foreach (var zip in _zips)
+                        {
+                            <div class="sain-toggle-row">
+                                <div style="min-width:0; overflow-wrap:anywhere">
+                                    <MudText Typo="Typo.body2">@DebugZips.MapOf(zip.Name), @Ago(zip.LastWriteTimeUtc), hosted by @DebugZips.HostOf(zip.Name)</MudText>
+                                    <MudText Typo="Typo.caption" Class="spt-mono spt-muted">@zip.Name, @Math.Max(1, zip.Length / 1000) KB</MudText>
+                                </div>
+                                @if (Uri(zip.Name) is { } uri)
+                                {
+                                    <MudButton Href="@uri" download="@zip.Name" Variant="@(zip == _zips[0] ? Variant.Filled : Variant.Outlined)"
+                                               Color="Color.Warning" Class="flex-shrink-0" StartIcon="@Icons.Material.Filled.Download">Download</MudButton>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+            </MudPaper>
+
+            <MudPaper Elevation="0" Class="spt-panel pa-4">
+                <MudText Typo="Typo.subtitle1" Class="spt-title mb-1">What's in it</MudText>
+                <MudText Typo="Typo.body2" Class="mb-3">
+                    Who shot whom and how fast, your preset's numbers, your frame rate and your client mods. The only name in it is the SPT profile name of whoever hosted the raid. You can open it and read all of it.
+                </MudText>
+                <MudText Typo="Typo.body2" Class="mb-3">
+                    With your report, say which bot it was and roughly when. "The scav at the crossroads, 10 minutes in" is enough.
+                </MudText>
+                <MudDivider Class="mb-3" />
+                <MudSwitch T="bool" Value="@ServerConfig.Config.SaveDebugZips" ValueChanged="SetSaving" Color="Color.Primary" Label="Save a debug zip after each raid" />
+                <MudText Typo="Typo.caption" Class="spt-muted">Keeps the last @DebugZips.KeepFiles, never more than 5 MB. Counts from the next raid.</MudText>
+            </MudPaper>
+        </div>
+    </MudContainer>
+</div>
+
+@code {
+    private FileInfo[] _zips = [];
+    private readonly Dictionary<string, string> _uris = [];
+
+    protected override void OnInitialized()
+    {
+        Zips.Changed += OnChanged;
+        _zips = Zips.List();
+    }
+
+    public void Dispose()
+    {
+        Zips.Changed -= OnChanged;
+    }
+
+    private void OnChanged()
+    {
+        _ = InvokeAsync(() =>
+        {
+            _zips = Zips.List();
+            StateHasChanged();
+        });
+    }
+
+    private string? Uri(string name)
+    {
+        if (!_uris.TryGetValue(name, out var uri) && Zips.Read(name) is { } bytes)
+        {
+            _uris[name] = uri = "data:application/zip;base64," + Convert.ToBase64String(bytes);
+        }
+
+        return uri;
+    }
+
+    private static string Ago(DateTime utc)
+    {
+        int minutes = (int)Math.Max(0, (DateTime.UtcNow - utc).TotalMinutes);
+        return minutes switch
+        {
+            < 1 => "just now",
+            1 => "1 minute ago",
+            < 60 => minutes + " minutes ago",
+            < 120 => "1 hour ago",
+            < 2880 => minutes / 60 + " hours ago",
+            _ => minutes / 1440 + " days ago",
+        };
+    }
+
+    private async Task SetSaving(bool on)
+    {
+        ServerConfig.Config.SaveDebugZips = on;
+        await ServerConfig.SaveAsync();
+        await PresetSync.BroadcastPresetChanged(string.Empty, EPresetSyncChange.ConfigChanged);
+        Snackbar.Add(on ? "Debug zips are on from the next raid." : "Debug zips are off from the next raid.", Severity.Success);
+    }
+}

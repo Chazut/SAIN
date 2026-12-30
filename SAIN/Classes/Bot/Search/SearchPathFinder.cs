@@ -14,6 +14,7 @@ public class SearchPathFinder : BotSubClass<SearchClass>
     }
 
     public bool FinishedPeeking { get; set; }
+    internal bool WaitingForPath { get; private set; }
 
     public SearchPathFinder(SearchClass searchClass)
         : base(searchClass) { }
@@ -25,6 +26,7 @@ public class SearchPathFinder : BotSubClass<SearchClass>
 
     public void UpdateSearchDestination(Enemy enemy)
     {
+        CheckNewerPlace(enemy);
         if (!SearchedTargetPosition)
         {
             checkFinishedSearch(enemy);
@@ -34,6 +36,19 @@ public class SearchPathFinder : BotSubClass<SearchClass>
         {
             _nextCheckPosTime = Time.time + 4f;
         }
+    }
+
+    // A new sound or sighting moves a running search there, it doesn't end it
+    private void CheckNewerPlace(Enemy enemy)
+    {
+        EnemyPlace lastKnown = enemy.KnownPlaces.LastKnownPlace;
+        if (lastKnown == null || lastKnown == TargetPlace || lastKnown.HasArrivedPersonal || lastKnown.HasArrivedSquad)
+        {
+            return;
+        }
+
+        TargetPlace = lastKnown;
+        FinishedPeeking = false;
     }
 
     private void checkFinishedSearch(Enemy enemy)
@@ -57,9 +72,9 @@ public class SearchPathFinder : BotSubClass<SearchClass>
         }
 
         EnemyPlace targetPlace = TargetPlace;
-        if (targetPlace == null || targetPlace != lastKnown)
+        WaitingForPath = !enemy.Path.TryUseSearchPath(targetPlace.Position);
+        if (WaitingForPath)
         {
-            Reset();
             return;
         }
 
@@ -100,6 +115,7 @@ public class SearchPathFinder : BotSubClass<SearchClass>
     {
         TargetPlace = null;
         FinishedPeeking = false;
+        WaitingForPath = false;
     }
 
     public bool CheckEnemyPath(Enemy enemy, out string failReason)
@@ -115,6 +131,12 @@ public class SearchPathFinder : BotSubClass<SearchClass>
         if (path == null || path.status == NavMeshPathStatus.PathInvalid)
         {
             failReason = "path Invalid";
+            return false;
+        }
+
+        if (!enemy.Path.TryUseSearchPath(lastKnownPlace.Position))
+        {
+            failReason = "path pending";
             return false;
         }
 

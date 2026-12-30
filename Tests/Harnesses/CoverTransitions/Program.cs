@@ -21,14 +21,17 @@ object shift=new object();Time.frameCount++;c.BindShift(shift);b.CurrentAction=s
 Check(ReferenceEquals(c.TakeShiftOrigin(shift),origin) && c.TakeShiftOrigin(shift)==null,"seek origin consumed once");
 foreach(var change in new[]{"target","action","time","external","end"})
 {
-    b.CurrentAction=seek;c.CoverInUse=origin;b.Allowed=true;c.RememberShift(seek);c.CoverInUse=null;
+    b.CurrentAction=seek;c.CoverInUse=origin;b.Authority=true;c.RememberShift(seek);c.CoverInUse=null;
     if(change=="target")b.GoalEnemy=new();
     if(change=="action")b.CurrentAction=new object();
     if(change=="time")Time.frameCount+=2;
-    if(change=="external")b.Allowed=false;
+    if(change=="external")b.Authority=false;
     c.BindShift(shift);b.CurrentAction=shift;if(change=="end")c.ClearShift();
     Check(c.TakeShiftOrigin(shift)==null,"reject stale shift "+change);
 }
+b.Authority=true;b.Allowed=b.Supported=false;b.CurrentAction=seek;c.CoverInUse=origin;c.RememberShift(seek);c.CoverInUse=null;
+c.BindShift(shift);b.CurrentAction=shift;
+Check(ReferenceEquals(c.TakeShiftOrigin(shift),origin),"a bot without Combat Tactics can still shift from its cover");
 b.Supported=b.Allowed=true;var foe=b.GoalEnemy=new Enemy {LastKnownPosition=new(0,0,8)};b.Enemies["threat"]=foe;
 var hit=new DamageInfo { Player=new(){ProfileId="threat"},Direction=Vector3.forward };
 void Arm(){
@@ -136,6 +139,6 @@ patient.TimeSinceShot=5;patient.GoalEnemy=null;medic.CoverPoint_MovingTo=null;
 Check(!medic.CanStartTreatmentHere(new(-18,0,0)), "exposed after combat without a selected enemy");
 Check(medic.CanStartTreatmentHere(new(18,0,0)), "physical shelter after handoff");
 Check(medic.CanStartTreatmentHere(), "peaceful treatment with no known threat");
-patient.Allowed=false;
+patient.Authority=false;
 Check(medic.CanStartTreatmentHere(new(-18,0,0)), "unowned bots retain baseline behaviour");
 Console.WriteLine($"{checks} native seek/shift ownership, alternate cover, protected routes and exposure expiry checks passed.");

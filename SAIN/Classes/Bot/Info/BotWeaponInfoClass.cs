@@ -231,8 +231,9 @@ public partial class BotWeaponInfoClass : BotBase
 
         float WeaponClassModifier = getWeaponShootability(EWeaponClass).Scale0to1(_shootSettings.WeaponClassScaling).Round100();
 
-        float ProficiencyModifier = Bot
-            .Info.FileSettings.Mind.WeaponProficiency.Scale0to1(_shootSettings.WeaponProficiencyScaling)
+        // Lower is easier to shoot, so a proficient bot needs the small end of the scale.
+        float ProficiencyModifier = (1f - Bot.Info.FileSettings.Mind.WeaponProficiency)
+            .Scale0to1(_shootSettings.WeaponProficiencyScaling)
             .Round100();
 
         var weapon = weapInfo.CurrentWeapon;

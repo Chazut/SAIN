@@ -18,6 +18,12 @@ public sealed class GitHubReleaseService(
 )
 {
     private const string ReleasesUrl = "https://api.github.com/repos/Chazut/SAIN/releases?per_page=10";
+#if SPT5
+    // Not releases.json: older builds kept only the SPT 5.0 releases in there.
+    private const string CacheFile = "release-history.json";
+#else
+    private const string CacheFile = "releases.json";
+#endif
     private static readonly Version _currentVersion = new(SAINVersionInfo.SAINFullVersion);
     private static readonly TimeSpan _cacheLifetime = TimeSpan.FromHours(1);
     private static readonly TimeSpan _requestTimeout = TimeSpan.FromSeconds(8);
@@ -40,15 +46,12 @@ public sealed class GitHubReleaseService(
     /// <summary>The newest stable release that runs on this server, which the running version is compared against.</summary>
     public GitHubRelease? LatestStable
     {
-#if SPT5
-        get { return Releases.FirstOrDefault(release => !release.Prerelease); }
-    }
-
-    // The repository also hosts 4.x builds. Only offer downloads explicitly marked for the running SPT version.
-#else
         get { return Releases.FirstOrDefault(release => !release.Draft && !release.Prerelease && IsCompatible(release)); }
     }
 
+#if SPT5
+    // The repository also hosts 4.x builds. Only offer downloads explicitly marked for the running SPT version.
+#else
     // A release with no versioned SPT tag tells us nothing either way, so it stays eligible.
 #endif
     public static bool IsCompatible(GitHubRelease release)
@@ -82,7 +85,31 @@ public sealed class GitHubReleaseService(
 
     private string CachePath
     {
-        get { return Path.Combine(configService.ModPath, "cache", "releases.json"); }
+        get { return Path.Combine(configService.ModPath, "cache", CacheFile); }
+    }
+
+    // Notes of a build that isn't on GitHub yet. Only test servers have this file, no release ships it.
+    private string UnreleasedPath
+    {
+        get { return Path.Combine(configService.ModPath, "unreleased.md"); }
+    }
+
+    private List<GitHubRelease> Shown(List<GitHubRelease> releases)
+    {
+#if SPT5
+        List<GitHubRelease> shown = ReleaseHistory.SinceLastFullRelease(releases, IsCompatible);
+#else
+        List<GitHubRelease> shown = releases;
+#endif
+        try
+        {
+            return File.Exists(UnreleasedPath) ? ReleaseHistory.WithUnreleased(shown, File.ReadAllText(UnreleasedPath)) : shown;
+        }
+        catch (Exception ex)
+        {
+            logger.Debug($"[SAIN] Could not read the unreleased notes: {ex.Message}");
+            return shown;
+        }
     }
 
     public async Task EnsureLoadedAsync(CancellationToken cancellationToken = default)
@@ -117,11 +144,7 @@ public sealed class GitHubReleaseService(
 
                 if (cached is not null)
                 {
-#if SPT5
-                    Releases = cached.Releases.Where(IsCompatible).ToList();
-#else
-                    Releases = cached.Releases;
-#endif
+                    Releases = Shown(cached.Releases);
                     _fetchedAt = cached.FetchedAt;
                     SetState(ReleaseFeedState.Loaded);
 
@@ -136,19 +159,20 @@ public sealed class GitHubReleaseService(
 
             if (fetched is null)
             {
+                if (Releases.Count == 0)
+                {
+                    Releases = Shown([]);
+                }
+
                 SetState(Releases.Count > 0 ? ReleaseFeedState.Loaded : ReleaseFeedState.Unavailable);
                 return;
             }
 
-#if SPT5
-            Releases = fetched.Where(IsCompatible).ToList();
-#else
-            Releases = fetched;
-#endif
+            Releases = Shown(fetched);
             _fetchedAt = DateTimeOffset.Now;
             SetState(ReleaseFeedState.Loaded);
 
-            await WriteCacheAsync(cancellationToken);
+            await WriteCacheAsync(fetched, cancellationToken);
         }
         finally
         {
@@ -212,13 +236,13 @@ public sealed class GitHubReleaseService(
         }
     }
 
-    private async Task WriteCacheAsync(CancellationToken cancellationToken)
+    private async Task WriteCacheAsync(List<GitHubRelease> releases, CancellationToken cancellationToken)
     {
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(CachePath)!);
 
-            var payload = new CachedReleases { FetchedAt = _fetchedAt, Releases = [.. Releases] };
+            var payload = new CachedReleases { FetchedAt = _fetchedAt, Releases = releases };
 
             await File.WriteAllTextAsync(CachePath, JsonSerializer.Serialize(payload, _serializerOptions), cancellationToken);
         }

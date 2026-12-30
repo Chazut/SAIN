@@ -24,6 +24,7 @@ public class GameWorldComponent : MonoBehaviour
 #endif
     private readonly RaidCpuCapture _cpuCapture = new();
     private RaidTimings _timings;
+    internal FightRecorder FightRecorder { get; private set; }
 
     public TacticalRaidJournal TacticalJournal { get; } = new();
 #if SPT5
@@ -82,7 +83,6 @@ public class GameWorldComponent : MonoBehaviour
 
     private IEnumerator TrackBullet(PlayerComponent Player, Shot Bullet)
     {
-        //Vector3 LastPosition = Bullet.StartPosition;
         var OtherPlayerData = Player.OtherPlayersData.DataDictionary;
         Vector3 PlayerLookDir = Player.LookDirection;
 
@@ -101,13 +101,24 @@ public class GameWorldComponent : MonoBehaviour
             }
         }
 
-        const float MaxFlyByDistSqr = 10 * 10;
+        const float MaxFlyByDist = 10f;
 
         if (PlayersToCheck.Count > 0)
         {
-            while (!Bullet.IsShotFinished && Player?.IsActive == true && PlayersToCheck.Count > 0)
+            // A bullet covers many meters a frame, so check the whole stretch travelled since the last one.
+            Vector3 StartPosition = Bullet.StartPosition;
+            Vector3 LastPosition = StartPosition;
+            // Shots are pooled: a new start position means this one was recycled for another round.
+            while (Player?.IsActive == true && PlayersToCheck.Count > 0 && Bullet.StartPosition == StartPosition)
             {
-                Vector3 BulletPosition = Bullet.CurrentPosition;
+                // Read before checking, so the last stretch of a finished shot (the one that hit) still counts.
+                bool Finished = Bullet.IsShotFinished;
+                Vector3 BulletPosition = BulletFlyBy.EndOfStretch(
+                    Finished,
+                    Bullet.HasAchievedTarget,
+                    Bullet.HitPoint,
+                    Bullet.CurrentPosition
+                );
                 //DebugGizmos.Sphere(BulletPosition, 0.3f, Color.red, true, 3.0f);
                 //DebugGizmos.Line(BulletPosition, LastPosition, Color.red, 0.05f, true, 3, true);
 
@@ -120,17 +131,24 @@ public class GameWorldComponent : MonoBehaviour
                         continue;
                     }
 
-                    Vector3 PlayerPosition = Data.DistanceData.Position;
-                    float BulletDistSqr = (PlayerPosition - BulletPosition).sqrMagnitude;
-                    if (BulletDistSqr < MaxFlyByDistSqr)
+                    Vector3 HeadPosition = Data.OtherPlayerComponent.Transform.HeadData.HeadPosition;
+                    if (
+                        BulletFlyBy.TryGetMiss(LastPosition, BulletPosition, HeadPosition, Finished, out float MissDistance)
+                        && MissDistance < MaxFlyByDist
+                    )
                     {
-                        Data.OtherPlayerComponent.RegisterFlyBy(Player, Bullet);
+                        Data.OtherPlayerComponent.RegisterFlyBy(Player, Bullet, MissDistance);
                         PlayersToCheck.RemoveAt(i);
                         continue;
                     }
                 }
 
-                //LastPosition = BulletPosition;
+                if (Finished)
+                {
+                    break;
+                }
+
+                LastPosition = BulletPosition;
                 yield return null;
             }
         }
@@ -194,6 +212,7 @@ public class GameWorldComponent : MonoBehaviour
     {
         RaidTimings.Sync(ref _timings, Logger.DebugEnabled, TacticalJournal.Raid);
         using var world = RaidTimings.Measure(RaidPhase.World);
+        FightRecorder?.Frame();
         TacticalJournal.UpdateLocation(GameWorld?.LocationId, TacticalJournal.LocalProfile ?? GameWorld?.MainPlayer?.ProfileId);
         _cpuCapture.Tick(SAINPlugin.LoadedPreset?.GlobalSettings.General.CaptureTacticalCpu == true, TacticalJournal.Raid);
         float currentTime = Time.time;
@@ -365,6 +384,7 @@ public class GameWorldComponent : MonoBehaviour
         }
 
         TacticalJournal.UpdateLocation(gameWorld.LocationId, gameWorld.MainPlayer?.ProfileId);
+        FightRecorder = SAIN.Preset.Server.ServerConfigClient.SaveDebugZips ? new FightRecorder() : null;
         SAINBotController = sainBotController;
         PlayerTracker = new PlayerSpawnTracker(this);
         Doors = new DoorHandler(this);
@@ -395,6 +415,8 @@ public class GameWorldComponent : MonoBehaviour
         }
 
         _disposing = true;
+        FightRecorder?.Finish(this);
+        FightRecorder = null;
         if (ReferenceEquals(Instance, this))
         {
             SAINComponent.Classes.Tactics.SquadCombatClass.ClearStatic();

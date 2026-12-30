@@ -32,6 +32,15 @@ public class SAINAimingSettings : SAINSettingsBase<SAINAimingSettings>, ISAINSet
     public float AimForHeadChance = 33f;
 
     [DataMember]
+    [Category("Aim Target")]
+    [Name("First Shots Miss")]
+    [Description(
+        "The game makes a bot's first shot or shots at an enemy go wide on purpose: about 1 up close, 2 at 50 meters and 3 at 100 meters. "
+            + "On: SAIN keeps that, so you don't get killed by the first bullet out of nowhere. Off: the first shot can hit like any other."
+    )]
+    public bool FirstShotsMiss = true;
+
+    [DataMember]
     [Category("Time to Aim")]
     [Name("Distance Aim Time Multiplier")]
     [Description(
@@ -75,7 +84,7 @@ public class SAINAimingSettings : SAINSettingsBase<SAINAimingSettings>, ISAINSet
     [Category("Time to Aim")]
     [Name("Faster CQB Reactions Minimum Speed")]
     [Description("Absolute minimum speed (in seconds) that bot can react and shoot")]
-    [MinMax(0.05f, 0.75f, 100f)]
+    [MinMax(0.05f, 1.5f, 100f)]
     public float FasterCQBReactionsMinimum = 0.33f;
 
     //[Name("Accuracy Spread Multiplier")]
@@ -89,7 +98,7 @@ public class SAINAimingSettings : SAINSettingsBase<SAINAimingSettings>, ISAINSet
     [Description(
         "VANILLA EFT CONFIG VALUE : Lower = Better. How much to cap this bots aim improvement based on time. 0.25 means they will be able to multiply their aim offset by 0.25x when aiming. Making their shots more accurate"
     )]
-    [MinMax(0.01f, 0.99f, 100f)]
+    [MinMax(0.001f, 0.99f, 1000f)]
     [Advanced]
     [CopyValue]
     public float MAX_AIMING_UPGRADE_BY_TIME = 0.25f;
@@ -134,8 +143,10 @@ public class SAINAimingSettings : SAINSettingsBase<SAINAimingSettings>, ISAINSet
     //[Advanced]
     //public float SHPERE_FRIENDY_FIRE_SIZE = 0.15f;
 
+    // Chance in % that a hit knocks the aim off for BASE_HIT_AFFECTION_DELAY_SEC. Otherwise the hit adds MIN to MAX_TIME_DISCARD_AIM_SEC of aim time.
     [DataMember]
     [Hidden]
+    [CopyValue]
     public float DAMAGE_TO_DISCARD_AIM_0_100 = 100;
 
     [DataMember]
@@ -144,22 +155,25 @@ public class SAINAimingSettings : SAINSettingsBase<SAINAimingSettings>, ISAINSet
         "VANILLA EFT CONFIG VALUE : Hit Reaction Recovery Time",
         "How much time it takes to recover a bot's aim when they get hit by a bullet"
     )]
-    [MinMax(0.1f, 0.99f, 100f)]
+    [MinMax(0.01f, 2f, 100f)]
     [Advanced]
+    [CopyValue]
     public float BASE_HIT_AFFECTION_DELAY_SEC = 0.65f;
 
     [DataMember]
     [Category("Time to Aim")]
     [Name("VANILLA EFT CONFIG VALUE : Hit Aim Time Penalty Seconds - Min")]
-    [MinMax(0f, 1f, 100f)]
+    [MinMax(0f, 4f, 100f)]
     [Advanced]
+    [CopyValue]
     public float MIN_TIME_DISCARD_AIM_SEC = 0.5f;
 
     [DataMember]
     [Category("Time to Aim")]
     [Name("VANILLA EFT CONFIG VALUE : Hit Aim Time Penalty Seconds - Max")]
-    [MinMax(0f, 2f, 100f)]
+    [MinMax(0f, 4f, 100f)]
     [Advanced]
+    [CopyValue]
     public float MAX_TIME_DISCARD_AIM_SEC = 1.5f;
 
     [Hidden]
@@ -169,7 +183,7 @@ public class SAINAimingSettings : SAINSettingsBase<SAINAimingSettings>, ISAINSet
     [DataMember]
     [Category("Time to Aim")]
     [Name("VANILLA EFT CONFIG VALUE : Enemy First Contact Reaction Delay")]
-    [MinMax(0f, 1f, 100f)]
+    [MinMax(0f, 2f, 100f)]
     [Advanced]
     public float FIRST_CONTACT_ADD_SEC = 0.2f;
 

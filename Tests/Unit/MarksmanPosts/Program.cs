@@ -1,4 +1,3 @@
-using SAIN.Classes;
 using SAIN.Preset.Shared.Enums;
 using SAIN.SAINComponent.Classes.Decision;
 using SAIN.SAINComponent.Classes.EnemyClasses;
@@ -156,16 +155,21 @@ foreach (float range in ranges)
     var target = muzzle + new Vector3(MathF.Sqrt(range*range - 400f),20,0);
     foreach (float speed in new[] { 315f, 385f, 880f })
     {
-        Check(ContactAimPoint.Calculate(muzzle, target, default, speed, true) == target, "do not lift a stationary marksman opening");
+        Check(ContactAimPoint.Calculate(muzzle, target, default, speed) == target, "do not lift a stationary marksman opening");
         var motion = new Vector3(0,0,2);
-        var lead = ContactAimPoint.Calculate(muzzle, target, motion, speed, true);
+        var lead = ContactAimPoint.Calculate(muzzle, target, motion, speed);
         Check((lead - target - motion*(range/speed)).magnitude < 0.0001f, "retain lead without extra rise");
-        var normal = ContactAimPoint.Calculate(muzzle, target, motion, speed, false);
-        Check(normal == target + PlayerMovementController.Util.CalculateBallisticOffset(muzzle, target, motion, speed),
-            "unchanged native solution for other contacts, including an alerted sniper");
     }
 }
 foreach (float speed in new[] { 0f, -1f, float.NaN, float.PositiveInfinity })
-    Check(ContactAimPoint.Calculate(muzzle, e.Position, Vector3.forward, speed, true) == e.Position, "unknown muzzle speed");
+    Check(ContactAimPoint.Calculate(muzzle, e.Position, Vector3.forward, speed) == e.Position, "unknown muzzle speed");
 
+var motionTarget = new object();
+var motion2 = new TargetMotion();
+var run = new Vector3(5, 0, 0);
+Check(motion2.Velocity(motionTarget, default, run, 1f) == run, "a new target keeps its speed");
+Check(motion2.Velocity(motionTarget, new Vector3(0.5f, 0, 0), run, 1.3f) == run, "a running target keeps its speed");
+Check(motion2.Velocity(motionTarget, new Vector3(0.5f, 0, 0), run, 1.6f) == Vector3.zero, "a standing target has none");
+Check(motion2.Velocity(motionTarget, new Vector3(1f, 0, 0), run, 1.7f) == run, "until it moves again");
+Check(motion2.Velocity(new object(), new Vector3(1f, 0, 0), run, 5f) == run, "each target on its own");
 Console.WriteLine($"{checks} marksman aim, route and interrupt checks passed.");

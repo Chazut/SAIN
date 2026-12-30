@@ -1,3 +1,4 @@
+using SAIN.Helpers;
 using SAIN.Preset.Shared.GlobalSettings.Categories;
 using UnityEngine;
 
@@ -33,7 +34,7 @@ public class EnemyAim : EnemyBase
 
     private float InjuryFactor
     {
-        get { return Bot.Info.WeaponInfo.Recoil.ArmInjuryModifier; }
+        get { return CombatModifiers.InjuryAim(Bot.Info.WeaponInfo.Recoil.ArmInjuryModifier); }
     }
 
     private static AimSettings AimSettings
@@ -104,25 +105,17 @@ public class EnemyAim : EnemyBase
         }
     }
 
-    private float PoseLevel
-    {
-        get { return EnemyPlayer.PoseLevel; }
-    }
-
     private float PoseFactor
     {
         get
         {
-            if (EnemyPlayer.IsInPronePose)
-            {
-                return AimSettings.ScatterMulti_Prone;
-            }
-
-            float min = AimSettings.ScatterMulti_PoseLevel;
-            float max = 1f;
-            float result = Mathf.Lerp(min, max, PoseLevel);
-
-            return result;
+            // The bot's own stance, not the target's.
+            return CombatModifiers.PoseAim(
+                Player.IsInPronePose,
+                Player.PoseLevel,
+                AimSettings.ScatterMulti_Prone,
+                AimSettings.ScatterMulti_PoseLevel
+            );
         }
     }
 

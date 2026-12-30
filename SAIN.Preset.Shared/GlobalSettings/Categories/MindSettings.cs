@@ -221,7 +221,7 @@ public class MindSettings : SAINSettingsBase<MindSettings>, ISAINSettings
     )]
     [MinMax(0.01f, 5f, 100f)]
     [Category("Suppression")]
-    public float SUPP_AMOUNT_MULTI = 1f;
+    public float SUPP_AMOUNT_MULTI = 0.45f;
 
     [DataMember]
     [Name("Strength Multiplier")]

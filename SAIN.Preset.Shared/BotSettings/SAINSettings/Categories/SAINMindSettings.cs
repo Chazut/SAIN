@@ -23,7 +23,7 @@ public class SAINMindSettings : SAINSettingsBase<SAINMindSettings>, ISAINSetting
     [Description(
         "How Well this bot can fire any weapon type, affects recoil, fire-rate, and burst length. Higher number equals harder bots."
     )]
-    [Percentage01to99]
+    [MinMax(0.01f, 1f, 100f)]
     public float WeaponProficiency = 0.5f;
 
     [DataMember]
@@ -67,6 +67,12 @@ public class SAINMindSettings : SAINSettingsBase<SAINMindSettings>, ISAINSetting
     [Name("Squad Leader Talk Frequency. Higher = More Delay between Talking.")]
     [MinMax(0f, 60f)]
     public float SquadLeadTalkFreq = 3f;
+
+    [DataMember]
+    [Category("Squad")]
+    [Name("Push and Search as a Squad")]
+    [Description("On: these bots push a suppressed enemy and go looking for you together with their squad. Off: each decides for itself.")]
+    public bool SquadPush = true;
 
     [DataMember]
     [Category("Extract")]

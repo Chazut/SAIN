@@ -132,6 +132,12 @@ public class Firemode
     {
         if (currentEnemy == null)
         {
+            // The timers start at zero, so every bot used to check its gun the moment it spawned and couldn't shoot meanwhile.
+            if (NextCheckTimer <= 0f)
+            {
+                NextCheckTimer = Time.time + Random.Range(30f, 180f);
+            }
+
 #if SPT5
             bool due = NextCheckTimer < Time.time && (CheckMagTimer < Time.time || CheckChamberTimer < Time.time);
             // SPT 5.0: a check started in patrol stance never completes (see SAINMoverClass.ReadyForWeaponCheck).

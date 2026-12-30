@@ -19,12 +19,12 @@ SAIN replaces the combat AI of most bots in SPT. How a fight plays out depends o
 
 ## Install
 
-**SAIN 5.0.0 RC4** is a prerelease for both versions of SPT. Pick **one ZIP** for your game. You can install it from scratch or update an existing installation without resetting your presets.
+**SAIN 5.0.0 RC5** is a prerelease for both versions of SPT. Pick **one ZIP** for your game. You can install it from scratch or update an existing installation without resetting your presets.
 
 | Your SPT version | Download | Required mods |
 | --- | --- | --- |
-| **SPT 5.0.x** | [RC4 for SPT 5.0](https://github.com/Chazut/SAIN/releases/download/v5.0.0-rc4/SAIN.5.0.0-rc4-SPT-5.0.zip) | [BigBrain 2.0.0+](https://sp-mod.com/mod/902/bigbrain) |
-| **SPT 4.1.x** from 4.1.3 | [RC4 for SPT 4.1](https://github.com/Chazut/SAIN/releases/download/v5.0.0-rc4/SAIN.5.0.0-rc4-SPT-4.1.zip) | [BigBrain 1.5.0+](https://sp-mod.com/mod/902/bigbrain) and [Waypoints](https://sp-mod.com/mod/827/waypoints-expanded-navmesh) |
+| **SPT 5.0.x** | [RC5 for SPT 5.0](https://github.com/Chazut/SAIN/releases/download/v5.0.0-rc5/SAIN.5.0.0-rc5-SPT-5.0.zip) | [BigBrain 2.0.0+](https://sp-mod.com/mod/902/bigbrain) |
+| **SPT 4.1.x** from 4.1.3 | [RC5 for SPT 4.1](https://github.com/Chazut/SAIN/releases/download/v5.0.0-rc5/SAIN.5.0.0-rc5-SPT-4.1.zip) | [BigBrain 1.5.0+](https://sp-mod.com/mod/902/bigbrain) and [Waypoints](https://sp-mod.com/mod/827/waypoints-expanded-navmesh) |
 
 1. Close the game and server. If you're updating, back up `SPT_Runtime/user/mods/Solarint-SAIN-ServerMod`.
 2. Install the dependencies for your SPT version. **Waypoints is only required on SPT 4.1.**
@@ -79,8 +79,11 @@ Press **F6** or open **SAIN > Presets** in the SPT server's web interface. Both 
 | Give the whole raid a tougher baseline | Try **I Like Pain** or **Death Wish**. |
 | Keep your preferred aim settings but see fewer tactical pushes | Keep your SAIN preset and lower the difficulty under **Combat tactics**. |
 | Keep vanilla behavior for a particular group | Search for **Vanilla** in the preset editor, choose the group and restart the game. |
+| Make every headshot count, even from bots SAIN doesn't control | Turn off **Headshot Protection from Vanilla Bots**. The game cancels headshots on you from Sniper Scavs, and SAIN leaves that alone by default. Hits from SAIN bots always count. |
 
 For a first raid, try **Default** and change one setting at a time. Editing a built-in tactical profile creates a personal copy. Save it and select it under **Custom profiles**. You can also import your old COMET profile as a draft.
+
+Does a bot feel wrong? SAIN saves a small debug zip after each raid, [here's how to send it](docs/Debug-zip.md).
 
 [Preset and Combat Tactics guide](docs/Tactical-presets.md) · [Changes to older settings](docs/Legacy-settings.md)
 

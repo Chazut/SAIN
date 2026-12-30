@@ -164,6 +164,23 @@ try
                 $"Restart preserves opponent filter {enabled} with {name}");
         }
     }
+    string level="Easy", matchFile=Path.Combine(folder.FullName,"match.json");
+    var match=new TacticalPresetStore(matchFile,()=>level);
+    Require(match.Active().Name=="Easy" && match.Read().Active=="Easy" && match.Read().MatchPreset,"tactics follow the SAIN preset by default");
+    level="Normal";
+    Require(match.Active().Name=="Normal","tactics follow a preset change");
+    match.SetHumanOpponentsOnly(true,0);
+    level="Hard";
+    Require(new TacticalPresetStore(matchFile,()=>level).Active().Name=="Hard","opponent choice doesn't pin the tactics");
+    match.Activate("Easy",1);
+    Require(new TacticalPresetStore(matchFile,()=>level).Active().Name=="Easy" && !match.Read().MatchPreset,"a chosen profile stays with every preset");
+    match.SetMatchPreset(true,2);
+    Require(match.Active().Name=="Hard","back to following the preset");
+    match.SetMatchPreset(false,3); level="Easy";
+    Require(match.Active().Name=="Hard","switching it off keeps the tactics in use");
+    File.WriteAllText(matchFile,"""{"Version":1,"Active":"Normal","Profiles":[]}""");
+    Require(new TacticalPresetStore(matchFile,()=>"Easy").Active().Name=="Normal","an earlier choice survives the update");
+
     var store=new TacticalPresetStore(file);
     Require(store.Active().Name=="Hard"&&!File.Exists(file),"default");
     Reject(()=>store.Save(TacticalCatalog.BuiltIn("Hard"),0),"protected");

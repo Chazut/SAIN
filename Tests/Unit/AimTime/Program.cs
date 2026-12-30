@@ -26,7 +26,13 @@ if (!AimTimePatch.PatchPrefix(vanilla, 10f, 20f, ref sentinel)
 {
     throw new Exception("Leave both the pending delay and the result to EFT for unmanaged bots.");
 }
-Console.WriteLine("Aim delay consumption, capped results, independent bots and vanilla pass-through passed.");
+
+// Only a bot that panics right now gets the penalty. _aimingOnWay is a roll at spawn and has nothing to do with it.
+Panic(aimingOnWay: true, panic: false, expected: 0.5f);
+Panic(aimingOnWay: false, panic: true, expected: 0.75f);
+static void Panic(bool aimingOnWay, bool panic, float expected) => Check(new BotAimingData { _aimingOnWay = aimingOnWay, IsPanic = panic }, expected);
+
+Console.WriteLine("Panic penalty, aim delay consumption, capped results, independent bots and vanilla pass-through passed.");
 
 static void Check(BotAimingData data, float expected)
 {
@@ -45,6 +51,7 @@ namespace EFT
     {
         public readonly Owner _owner = new();
         public bool _lastFrameMove, _aimingOnWay;
+        public bool IsPanic { get; set; }
         public float LastAimTime { get; set; }
 #if SPT5
         public float _nextAimingDelay { get; set; }
@@ -84,7 +91,7 @@ namespace SAIN.Patches.Shoot.Aim
     {
         // Keep the prefix under test independent of Unity animation curves and weapon systems.
         private static float CalculateAim(Owner bot, float distance, float angle, bool moving, bool panicking, float delay)
-            => Math.Min(bot.Cap, 0.5f + delay);
+            => Math.Min(bot.Cap, 0.5f + delay + (panicking ? 0.25f : 0f));
     }
 }
 

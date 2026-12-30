@@ -25,13 +25,13 @@ namespace UnityEngine
 namespace UnityEngine.AI { public enum NavMeshPathStatus { PathComplete,PathPartial } }
 namespace SAIN.Preset.Shared.Enums
 {
-    public enum ECombatDecision { None,Freeze,Search,Retreat }
+    public enum ECombatDecision { None,Freeze,Search,Retreat,SeekCover,DoorTactic,SquadTactic }
     public enum ESquadDecision
     {
         None,PushSuppressedEnemy,HoldPositions,CoverSquadThrow,WatchBuildingExit,
         GroupSearch,Suppress,Help,Search,Regroup
     }
-    public enum ESelfActionType { None,FirstAid }
+    public enum ESelfActionType { None,Reload,FirstAid,Stims,Surgery }
 }
 namespace SAIN.Preset.Shared.Models.Preset.Personalities { public enum EPersonality { Normal,Custom,None } }
 namespace SAIN.Layers.Combat.Solo { internal class RushEnemyAction {} internal class FreezeAction {} }
@@ -88,7 +88,11 @@ namespace SAIN.Components
         public BotComponent Rush=>this;
         public bool HasEarPiece,CanRushEnemyReloadHeal=true,CanSprintPlayer=true;
         public bool HasEnemy=>GoalEnemy!=null;
-        public float AmmoRatio=>1;
+        public float AmmoRatio=1;
+        public BotComponent General=>this;
+        public BotComponent Suppression=>this;
+        public bool TARGET_SUPPRESS_TOGGLE=true,MaySuppress=true;
+        public bool CanSuppressEnemy(Enemy enemy)=>MaySuppress;
         public EFT.ETagStatus HealthStatus;
         public Enemy SafePass;
         public bool WithholdShot(Enemy enemy)=>enemy!=null && enemy==SafePass && !IsUnderFire;
@@ -98,7 +102,7 @@ namespace SAIN.Components
         public ESelfActionType CurrentSelfDecision; public EPersonality Personality;
         public Enemy GoalEnemy=new(); public List<Enemy> KnownEnemies=new(); public Vector3 Position;
         public BotComponent EnemyController=>this; public BotComponent Decision=>this; public BotComponent SquadDecisions=>this;
-        public BotComponent EnemyDecisions=>this; public BotComponent SelfActionDecisions=>this; public BotComponent Info=>this;
+        public BotComponent EnemyDecisions=>this; public BotComponent SelfActionDecisions=>this; public BotComponent Info=>this; public BotComponent FileSettings=>this; public BotComponent Mind=>this; public bool SquadPush=true;
         public BotComponent BotOwner=>this; public BotComponent Memory=>this; public BotComponent Grenade=>this;
         public BotComponent WeaponManager=>this; public BotComponent Reload=>this; public BotComponent BotActivation=>this;
         public bool LowOnAmmo(float threshold)=>Low;

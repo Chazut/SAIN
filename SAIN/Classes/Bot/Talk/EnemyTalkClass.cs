@@ -75,6 +75,8 @@ public class EnemyTalk : BotBase
     {
         base.ManualUpdate();
         float time = Time.time;
+        ShoutOnContact(time);
+        ChatterAtPeace(time);
         if (_nextCheckTime < time)
         {
             if (ShallBegForLife())
@@ -110,6 +112,78 @@ public class EnemyTalk : BotBase
             _nextCheckTime = time + 0.1f;
         }
     }
+
+    // The game's own bots call out on every contact, which SAIN mutes. Squads have their calls in GroupTalk, this is for everybody, alone or not.
+    private void ShoutOnContact(float time)
+    {
+        Enemy enemy = Bot?.GoalEnemy;
+        if (enemy == null)
+        {
+            return;
+        }
+
+        EContactShout shout = _contactShout.Check(time, enemy.IsVisible, enemy.Vision.TimeFirstSeen);
+        if (shout == EContactShout.None)
+        {
+            return;
+        }
+
+        float chance = ContactShoutChance();
+        if (shout == EContactShout.Repeat)
+        {
+            chance *= 0.5f;
+        }
+
+        if (chance > 0f && EFTMath.RandomBool(chance))
+        {
+            Bot.Talk.Say(
+                shout == EContactShout.First ? EPhraseTrigger.OnFirstContact : EPhraseTrigger.OnRepeatedContact,
+                ETagStatus.Combat,
+                true
+            );
+        }
+    }
+
+    private ContactShout _contactShout;
+
+    private float ContactShoutChance()
+    {
+        var settings = SAINPlugin.LoadedPreset.GlobalSettings.Talk;
+        var profile = Bot.Info.Profile;
+        if (profile.IsPMC || profile.IsPlayerScav)
+        {
+            return settings.ContactShoutChancePMCs;
+        }
+
+        // Cultists sneak up on you, in the live game too.
+        if (profile.WildSpawnType.IsSectant())
+        {
+            return 0f;
+        }
+
+        return profile.IsScav ? settings.ContactShoutChanceScavs : settings.ContactShoutChanceOthers;
+    }
+
+    private void ChatterAtPeace(float time)
+    {
+        if (_nextChatterTime > time)
+        {
+            return;
+        }
+
+        bool first = _nextChatterTime <= 0f;
+        _nextChatterTime = time + Random.Range(CHATTER_INTERVAL_MIN, CHATTER_INTERVAL_MAX);
+        if (first || !BotOwner.Memory.IsPeace || !ShallBeChatty() || Bot.Squad.BotInGroup && !FileSettings.Mind.SquadTalk)
+        {
+            return;
+        }
+
+        Bot.Talk.Say(EPhraseTrigger.MumblePhrase, null);
+    }
+
+    private const float CHATTER_INTERVAL_MIN = 30f;
+    private const float CHATTER_INTERVAL_MAX = 120f;
+    private float _nextChatterTime;
 
     private float _nextCheckTime;
     private float _randomizationFactor = 1f;
@@ -160,7 +234,9 @@ public class EnemyTalk : BotBase
             CanFakeDeath = PersonalitySettings.CanFakeDeathRare;
             FakeDeathChance = PersonalitySettings.FakeDeathChance;
             CanBegForLife = PersonalitySettings.CanBegForLife;
-            CanTaunt = PersonalitySettings.CanTaunt && FileSettings.Mind.BotTaunts;
+            // Talkative types taunt whatever their personality, like in the live game. PMCs go by personality.
+            bool talkative = !Bot.Info.Profile.IsPMC && !Bot.Info.Profile.IsPlayerScav && ShallBeChatty();
+            CanTaunt = (PersonalitySettings.CanTaunt || talkative) && FileSettings.Mind.BotTaunts;
             TauntDist = PersonalitySettings.TauntMaxDistance * _randomizationFactor;
             TauntFreq = PersonalitySettings.TauntFrequency * _randomizationFactor;
             bool ownsSettings = TacticalRoleScope.OwnsNativeCorrections(Bot);
@@ -364,7 +440,7 @@ public class EnemyTalk : BotBase
             tauntEnemy = EFTMath.RandomBool(50);
         }
 
-        if (!tauntEnemy && (enemy.IsVisible || enemy.TimeSinceSeen < 15f))
+        if (!tauntEnemy && (enemy.IsVisible || enemy.Seen && enemy.TimeSinceSeen < 15f))
         {
             tauntEnemy = enemy.EnemyLookingAtMe || Bot.Info.PersonalitySettings.Talk.FrequentTaunt;
         }
@@ -668,17 +744,22 @@ public class EnemyTalk : BotBase
 
     public bool ShallBeChatty()
     {
+        if (Bot.Info.Profile.IsPMC || Bot.Info.Profile.IsPlayerScav)
+        {
+            return SAINPlugin.LoadedPreset.GlobalSettings.Talk.TalkativePMCs;
+        }
+
         if (Bot.Info.Profile.IsScav)
         {
             return SAINPlugin.LoadedPreset.GlobalSettings.Talk.TalkativeScavs;
         }
 
-        if (Bot.Info.Profile.IsPMC)
+        var role = Bot.Info.Profile.WildSpawnType;
+        if (role.IsSectant())
         {
-            return SAINPlugin.LoadedPreset.GlobalSettings.Talk.TalkativePMCs;
+            return false;
         }
 
-        var role = Bot.Info.Profile.WildSpawnType;
         if ((Bot.Info.Profile.IsBoss || Bot.Info.Profile.IsFollower))
         {
             if ((role == WildSpawnType.bossKnight || role == WildSpawnType.followerBirdEye || role == WildSpawnType.followerBigPipe))

@@ -1,5 +1,7 @@
 # Tactical logging
 
+Reporting a bot that felt wrong? You want the [debug zip](Debug-zip.md), not this.
+
 Open **Presets > Global Settings > General > Diagnostics** for the selected SAIN preset. Enable **Write tactical observations to a per-raid journal** to save JSONL under `BepInEx/SAIN/TacticalJournal`. Each raid gets its own file.
 
 | Quiet mode | Log level | Data in the local journal |
