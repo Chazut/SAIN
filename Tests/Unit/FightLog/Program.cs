@@ -51,6 +51,26 @@ try
     log.Death("w", "sixth", 28f, 1, 8, 60f);
     Check(twice.Hits == 1 && twice.Parts[1] == 1, "the killing bullet counts once");
 
+    // The same pair can meet again after a quiet spell. Only the second encounter was fatal.
+    var repeated = new FightLog();
+    var missed = repeated.Open("scav", "player", 1f)!;
+    FightLog.Shot(missed, 2f, 40f, true);
+    var second = FightLog.Current(missed, 31f) ?? repeated.Open("scav", "player", 31f)!;
+    FightLog.Shot(second, 32f, 40f, true);
+    repeated.Death("player", "scav", 32.1f, 0, 2, 90f);
+    Check(missed.Result == "lost" && missed.End == 2f && missed.Hits == 0, "an older miss stays a miss");
+    Check(second.Result == "killed, headshot" && second.Hits == 1 && second.Parts[0] == 1, "one fatal hit after reacquisition");
+    Check(repeated.Csv().Split("killed, headshot").Length == 2, "one kill in the CSV");
+
+    // Bleeding can finish the previous fight even if the attacker saw the victim again.
+    var wound = repeated.Open("pmc", "target", 40f)!;
+    FightLog.Shot(wound, 41f, 30f, true);
+    FightLog.Hit(wound, 41.1f, 5, 9, 30f);
+    var sighting = repeated.Open("pmc", "target", 65f)!;
+    repeated.Death("target", "pmc", 66f, 5, 9, 30f);
+    Check(wound.Result == "killed" && wound.Hits == 1 && wound.End == 66f, "late bleed keeps the original hit");
+    Check(sighting.Hits == 0 && !sighting.Result.StartsWith("killed"), "no phantom shot on reacquisition");
+
     // Someone else's kill, and a death long after the fight.
     var c = log.Open("third", "x", 30f)!;
     log.Death("x", "fourth", 31f, 1, 1, 50f);

@@ -151,6 +151,8 @@ internal sealed class FightLog
 
     internal void Death(string victim, string? killer, float now, int part, int fire, float damage)
     {
+        BotFight? fatal = null;
+        bool hitRecorded = false;
         for (int i = Fights.Count - 1; i >= 0; i--)
         {
             var fight = Fights[i];
@@ -172,19 +174,35 @@ internal sealed class FightLog
             }
             else if (fight.BotId == killer)
             {
-                fight.Result = part == 0 ? "killed, headshot" : "killed";
-                // The game reports the death before the hit that caused it. When somebody bleeds out it hands over the last hit again, and that one is counted.
-                if (fight.LastFire != fire || Math.Abs(fight.LastDamage - damage) > 0.01f)
+                // Prefer the latest encounter, unless a bleed-out repeats a hit from an earlier one.
+                bool sameHit = fight.Hits > 0 && fight.LastFire == fire && Math.Abs(fight.LastDamage - damage) <= 0.01f;
+                if (fatal == null || (!hitRecorded && sameHit))
                 {
-                    Hit(fight, now, part, fire, damage);
+                    fatal = fight;
+                    hitRecorded = sameHit;
                 }
+
+                fight.Result = "lost";
+                fight.End = fight.Last;
+                continue;
             }
             else
             {
                 fight.Result = recent ? "enemy died to someone else" : "lost";
             }
 
-            fight.End = recent || mine && fight.BotId == killer ? now : fight.Last;
+            fight.End = recent ? now : fight.Last;
+        }
+
+        if (fatal != null)
+        {
+            fatal.Result = part == 0 ? "killed, headshot" : "killed";
+            fatal.End = now;
+            // The death event can arrive before the hit event for the killing bullet.
+            if (!hitRecorded)
+            {
+                Hit(fatal, now, part, fire, damage);
+            }
         }
     }
 
