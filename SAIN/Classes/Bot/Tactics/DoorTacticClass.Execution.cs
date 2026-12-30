@@ -846,7 +846,7 @@ public partial class DoorTacticClass
                 continue;
             }
 
-            data.GrenadeType = null;
+            DoorClearNativePlan.ClearGrenadeType(data);
             grenades.SetThrowParams(nade);
             if (!DoorClearNativePlan.Install(grenades, data))
             {

@@ -64,4 +64,12 @@ manager.ThrowindNow = true;
 Require(!DoorClearNativePlan.CanPrepare(manager, false), "An existing throw retains ownership.");
 manager.ThrowindNow = false; manager.HaveGrenade = false;
 Require(!DoorClearNativePlan.CanPrepare(manager, false) && !DoorClearNativePlan.CanPrepare(null, false), "An empty or absent controller cannot prepare.");
+var grenadePlan = new AIGreanageThrowData();
+Require(grenadePlan.GrenadeType != null && grenadePlan.GrenadeType.HasValue, "A newly built throw plan starts with a grenade type filter.");
+DoorClearNativePlan.ClearGrenadeType(grenadePlan);
+#if SPT5
+Require(grenadePlan.GrenadeType != null && !grenadePlan.GrenadeType.HasValue, "SPT 5.0 clears GrenadeType with an empty Il2CppSystem.Nullable.");
+#else
+Require(grenadePlan.GrenadeType == null, "SPT 4.1 clears GrenadeType to null.");
+#endif
 Console.WriteLine($"{passed} D07/D08 native projectile checks passed");
