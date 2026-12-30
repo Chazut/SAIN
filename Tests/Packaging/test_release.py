@@ -33,6 +33,7 @@ class ReleaseTests(unittest.TestCase):
 
     def test_tag_and_manual_inputs(self):
         self.assertEqual(release.parse_version("v5.0.0-rc4"), "5.0.0-rc4")
+        self.assertEqual(release.parse_version("v5.0.0-rc5.1"), "5.0.0-rc5.1")
         self.assertEqual(release.parse_version("5.0.0"), "5.0.0")
         for invalid in ("v5.0", "v5.0.0-rc4.spt5", "5.0.0-../other", "v5.0.0-rc4\n"):
             with self.subTest(version=invalid), self.assertRaises(ValueError):
@@ -42,6 +43,8 @@ class ReleaseTests(unittest.TestCase):
     def test_version_and_reference_selection(self, run):
         for target, version, suffix in (("4.1", "5.0.0-rc4", "rc4"),
                                         ("5.0", "5.0.0-rc4", "rc4.spt5"),
+                                        ("4.1", "5.0.0-rc5.1", "rc5.1"),
+                                        ("5.0", "5.0.0-rc5.1", "rc5.1.spt5"),
                                         ("5.0", "5.0.0", "")):
             release.build(target, version, self.stage, self.root / "BigBrain.dll")
             command = run.call_args.args[0]
