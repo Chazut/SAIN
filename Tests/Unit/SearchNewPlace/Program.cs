@@ -42,6 +42,31 @@ void Check(bool ok, string what)
     Check(heard.HasArrivedPersonal && finder.TargetPlace == null, "search ends at the new place");
 }
 
+// The bot is 1.8 m from an old partial path's end when it hears a noise 30 m away.
+// EnemyKnownPlaces can also update a place in place.
+foreach (bool reusePlace in new[] { false, true })
+{
+    var (finder, enemy, old) = Start();
+    enemy.PathToEnemy.status = NavMeshPathStatus.PathPartial;
+    enemy.WalkTo(new Vector3(1.8f, 0, 0));
+    var heard = enemy.LastKnownPlace = reusePlace ? old : new EnemyPlace();
+    heard.Position = new(0, 0, 30);
+    heard.DistanceToBot = 30;
+    for (int tick = 0; tick < 3; tick++)
+    {
+        finder.UpdateSearchDestination(enemy);
+        Check(finder.WaitingForPath && finder.TargetPlace == heard && !heard.HasArrivedPersonal, "old endpoint cannot complete a new search");
+    }
+
+    Check(!finder.HasPathToSearchTarget(enemy, out _), "a new search cannot start on stale corners");
+    enemy.WalkTo(new Vector3(0, 0, 12));
+    finder.UpdateSearchDestination(enemy);
+    Check(!finder.WaitingForPath && finder.TargetPlace == heard && !heard.HasArrivedPersonal, "the current partial path is usable");
+    enemy.WalkTo(new Vector3(0, 0, 1.8f));
+    finder.UpdateSearchDestination(enemy);
+    Check(heard.HasArrivedPersonal && finder.TargetPlace == null, "the current partial endpoint completes the search");
+}
+
 // The old place is already searched when the new one comes in
 {
     var (finder, enemy, seen) = Start();
@@ -130,6 +155,12 @@ namespace SAIN.SAINComponent.Classes.EnemyClasses
         public NavMeshPathStatus PathToEnemyStatus => PathToEnemy.status;
         public Vector3[] PathCorners;
         public int PathCornerCount => PathCorners.Length;
-        public void WalkTo(Vector3 end) => PathCorners = [Vector3.zero, end];
+        private Vector3 _destination;
+        public bool TryUseSearchPath(Vector3 destination) => PathCornerCount > 0 && (_destination - destination).sqrMagnitude < .1f;
+        public void WalkTo(Vector3 end)
+        {
+            _destination = LastKnownPlace.Position;
+            PathCorners = [Vector3.zero, end];
+        }
     }
 }

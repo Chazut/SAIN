@@ -39,6 +39,7 @@ $methods = @(
     (Read-Method $path 'private void CacheCorners')
     '}'
     'internal partial class Paths {'
+    (Read-Method $path 'internal bool TryUseSearchPath')
     (Read-Method $path 'public bool ShallCalcNewPath')
     (Read-Method $path 'public void Clear')
     (Read-Method $path 'private bool PositionsChanged')

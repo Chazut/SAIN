@@ -14,6 +14,7 @@ public class SearchPathFinder : BotSubClass<SearchClass>
     }
 
     public bool FinishedPeeking { get; set; }
+    internal bool WaitingForPath { get; private set; }
 
     public SearchPathFinder(SearchClass searchClass)
         : base(searchClass) { }
@@ -71,6 +72,12 @@ public class SearchPathFinder : BotSubClass<SearchClass>
         }
 
         EnemyPlace targetPlace = TargetPlace;
+        WaitingForPath = !enemy.Path.TryUseSearchPath(targetPlace.Position);
+        if (WaitingForPath)
+        {
+            return;
+        }
+
         if (targetPlace.DistanceToBot <= ARRIVE_DISTANCE && enemy.Path.PathCornerCount <= 2)
         {
             enemy.KnownPlaces.SetPlaceAsSearched(targetPlace);
@@ -108,6 +115,7 @@ public class SearchPathFinder : BotSubClass<SearchClass>
     {
         TargetPlace = null;
         FinishedPeeking = false;
+        WaitingForPath = false;
     }
 
     public bool CheckEnemyPath(Enemy enemy, out string failReason)
@@ -123,6 +131,12 @@ public class SearchPathFinder : BotSubClass<SearchClass>
         if (path == null || path.status == NavMeshPathStatus.PathInvalid)
         {
             failReason = "path Invalid";
+            return false;
+        }
+
+        if (!enemy.Path.TryUseSearchPath(lastKnownPlace.Position))
+        {
+            failReason = "path pending";
             return false;
         }
 
