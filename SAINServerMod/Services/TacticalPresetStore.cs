@@ -99,14 +99,21 @@ public sealed class TacticalPresetStore(string path, Func<string>? presetTactics
         };
     }
 
-    public TacticalLibrary Read()
+    // Writers always publish a new library. Keep this snapshot while resolving the
+    // active SAIN preset so reading a custom file never holds the tactics lock.
+    private TacticalLibrary Snapshot()
     {
         lock (_gate)
         {
-            var copy = Copy(Load());
-            copy.Active = ActiveName(copy);
-            return copy;
+            return Load();
         }
+    }
+
+    public TacticalLibrary Read()
+    {
+        var copy = Copy(Snapshot());
+        copy.Active = ActiveName(copy);
+        return copy;
     }
 
     public TacticalProfile Active()
@@ -116,12 +123,9 @@ public sealed class TacticalPresetStore(string path, Func<string>? presetTactics
 
     public TacticalProfile Active(out bool humanOpponentsOnly)
     {
-        lock (_gate)
-        {
-            var current = Load();
-            humanOpponentsOnly = current.HumanOpponentsOnly;
-            return Select(current, ActiveName(current));
-        }
+        var current = Snapshot();
+        humanOpponentsOnly = current.HumanOpponentsOnly;
+        return Select(current, ActiveName(current));
     }
 
     public void SetHumanOpponentsOnly(bool enabled, long revision)
@@ -213,11 +217,12 @@ public sealed class TacticalPresetStore(string path, Func<string>? presetTactics
     /// <summary>Turning it off keeps the tactics that were in use.</summary>
     public void SetMatchPreset(bool enabled, long revision)
     {
+        string? keep = enabled ? null : ActiveName(Snapshot());
         Change(
             revision,
             state =>
             {
-                state.Active = ActiveName(state);
+                state.Active = keep ?? state.Active;
                 state.MatchPreset = enabled;
             }
         );

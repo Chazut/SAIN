@@ -1,4 +1,3 @@
-using System.Text.Json;
 using SAIN.Preset.Shared.Enums;
 using SAIN.Preset.Shared.Tactics;
 using SAINServerMod.Generators;
@@ -45,35 +44,18 @@ public sealed class TacticalPresetService
 
     private static string PresetTactics(SainServerConfigService server, PresetService customs, PresetGenerationService generation)
     {
-        string name = server.Config.ForcedPresetName;
+        string? name = server.Config.ForcedPresetName;
         if (string.IsNullOrWhiteSpace(name))
         {
             return TacticsFor(SAINDifficulty.hard);
         }
 
         // Same order as everywhere else: a custom preset goes before a built-in one with its name.
-        string? custom = customs.GetCustomAsync(name).GetAwaiter().GetResult();
-        if (string.IsNullOrWhiteSpace(custom))
-        {
-            return TacticsFor(
-                generation.Presets.FirstOrDefault(p => p.Info.Name == name)?.Info.BaseSAINDifficulty ?? SAINDifficulty.hard
-            );
-        }
-
-        try
-        {
-            using var preset = JsonDocument.Parse(custom);
-            return
-                preset.RootElement.TryGetProperty("Info", out var info)
-                && info.TryGetProperty("BaseSAINDifficulty", out var made)
-                && Enum.TryParse(made.ToString(), out SAINDifficulty difficulty)
-                ? TacticsFor(difficulty)
-                : TacticsFor(SAINDifficulty.hard);
-        }
-        catch (JsonException)
-        {
-            return TacticsFor(SAINDifficulty.hard);
-        }
+        return TacticsFor(
+            customs.CustomDifficulty(name)
+            ?? generation.Presets.FirstOrDefault(p => p.Info.Name == name)?.Info.BaseSAINDifficulty
+            ?? SAINDifficulty.hard
+        );
     }
 
     public TacticalLibrary Read()

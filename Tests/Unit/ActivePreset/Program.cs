@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Components;
 using SAIN.Preset.Shared.Enums;
 using SAIN.Preset.Shared.GlobalSettings;
 using SAIN.Preset.Shared.Preset;
@@ -61,8 +62,20 @@ try
     Check(tactics.Active().Name == "Hard", "Custom copy of Default");
     active.Info.BaseSAINDifficulty = SAIN.Preset.Shared.Enums.SAINDifficulty.easy;
     await customs.SaveCustomAsync(name, SAINJsonUtil.Serialize(active));
-    Check(tactics.Active().Name == "Easy", "Custom copy of Baby Bots");
+    // The full-size preset must render on Blazor's dispatcher without blocking the
+    // configuration request. Bound the wait from outside the dispatcher itself.
+    var dispatcher = Dispatcher.CreateDefault();
+    var read = Task.Run(() => dispatcher.InvokeAsync(() => tactics.Read()));
+    var config = Task.Run(() => tactics.Active().Name);
+    await Task.WhenAll(read, config).WaitAsync(TimeSpan.FromSeconds(10));
+    var library = await read;
+    Check(library.MatchPreset && library.Active == "Easy" && await config == "Easy", "Custom copy of Baby Bots");
+    await Task.Run(() => dispatcher.InvokeAsync(() => tactics.SetMatchPreset(false, library.Revision)))
+        .WaitAsync(TimeSpan.FromSeconds(10));
     await customs.SaveCustomAsync(name, json);
+    Check(tactics.Active().Name == "Easy", "Turning off matching keeps the last custom difficulty");
+    tactics.SetMatchPreset(true, tactics.Read().Revision);
+    Check(tactics.Active().Name == "Hard", "Re-enabling matching reads the updated file");
     tactics.Activate("Off", tactics.Read().Revision);
     var current = GlobalSettingsClass.Instance;
     var custom = await api.GetActivePresetAsync() ?? throw new Exception("Custom unavailable");
