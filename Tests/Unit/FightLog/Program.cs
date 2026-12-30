@@ -22,11 +22,10 @@ try
     a.Distance = 42f;
     a.Seen = 10f;
     FightLog.Shot(a, 11.5f, 40f, true);
-    FightLog.Hit(a, 11.6f, 1);
-    FightLog.Hit(a, 11.6f, 3); // the same shell's other pellet
+    FightLog.Hit(a, 11.6f, 1, 1, 40f);
+    FightLog.Hit(a, 11.6f, 3, 1, 35f); // the same shell's other pellet
     FightLog.Shot(a, 12f, 40f, false);
-    FightLog.Hit(a, 12.1f, 0);
-    log.Death("player-secret-id", "bot-secret-id", 12.1f, true);
+    log.Death("player-secret-id", "bot-secret-id", 12.1f, 0, 2, 90f); // the killing bullet, the game never reports it as a hit first
     Check(a.ShotAfter == 1.5f && a.Shots == 2 && a.Blind == 1 && a.Hits == 2 && a.Parts[0] == 1 && a.Parts[1] == 1 && a.Parts[3] == 1, "counts");
     Check(a.Result == "killed, headshot" && a.End == 12.1f, "kill");
     Check(FightLog.Current(a, 12.2f) == null, "a finished fight is over");
@@ -39,15 +38,25 @@ try
     b.Seen = 22f;
     Check(b.ShotAfter == -1f, "a shot before the sighting is no reaction");
     Check(FightLog.Current(b, 39f) == b && FightLog.Current(b, 41f) == null, "20 s of nothing ends it");
-    log.Death("other", "player-secret-id", 25f, false);
+    log.Death("other", "player-secret-id", 25f, 1, 1, 50f);
     Check(b.Result == "bot was killed", "bot killed by its enemy");
+
+    // Bled out: the death carries the last hit again. And a hit reported before the death counts once.
+    var bled = log.Open("fifth", "v", 27f)!;
+    FightLog.Hit(bled, 27f, 5, 7, 30f);
+    log.Death("v", "fifth", 35f, 5, 7, 30f);
+    Check(bled.Hits == 1 && bled.Parts[4] == 1 && bled.Result == "killed", "bleeding out isn't another hit");
+    var twice = log.Open("sixth", "w", 27f)!;
+    FightLog.Hit(twice, 28f, 1, 8, 60f);
+    log.Death("w", "sixth", 28f, 1, 8, 60f);
+    Check(twice.Hits == 1 && twice.Parts[1] == 1, "the killing bullet counts once");
 
     // Someone else's kill, and a death long after the fight.
     var c = log.Open("third", "x", 30f)!;
-    log.Death("x", "fourth", 31f, false);
+    log.Death("x", "fourth", 31f, 1, 1, 50f);
     Check(c.Result == "enemy died to someone else", "someone else's kill");
     var d = log.Open("third", "y", 40f)!;
-    log.Death("third", "z", 400f, false);
+    log.Death("third", "z", 400f, 1, 1, 50f);
     Check(d.Result == "lost" && d.End == 40f, "an old fight stays lost");
 
     // The log is bounded.
@@ -66,7 +75,7 @@ try
     Check(GC.GetAllocatedBytesForCurrentThread() == before, "a frame allocates");
     Check(clock.Elapsed.TotalMilliseconds / 1_000_000 < 0.001, "a frame takes over a microsecond");
     FightLog.Shot(b, 26f, 15f, true);
-    FightLog.Hit(b, 26f, 2);
+    FightLog.Hit(b, 26f, 2, 3, 20f);
     Check(GC.GetAllocatedBytesForCurrentThread() == before, "a shot allocates");
 
     // The zip: readable, and nothing in it that points at a person.

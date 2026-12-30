@@ -114,7 +114,7 @@ public partial class EnemyEvents
         if (damageSource.ProfileId == Enemy.Bot.ProfileId)
         {
             RecordSeenImpact(part);
-            SAIN.Components.GameWorldComponent.Instance?.FightRecorder?.Hit(Enemy, part);
+            SAIN.Components.GameWorldComponent.Instance?.FightRecorder?.Hit(Enemy, part, damage.FireIndex, damage.Damage);
             OnEnemyShot?.Invoke(Enemy);
         }
     }

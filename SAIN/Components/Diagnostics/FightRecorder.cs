@@ -123,19 +123,19 @@ internal sealed class FightRecorder
         }
     }
 
-    internal void Hit(Enemy enemy, EBodyPart part)
+    internal void Hit(Enemy enemy, EBodyPart part, int fire, float damage)
     {
         if (!_failed && FightLog.Current(enemy.LoggedFight, Time.time - _start) is { } fight)
         {
-            FightLog.Hit(fight, Time.time - _start, (int)part);
+            FightLog.Hit(fight, Time.time - _start, (int)part, fire, damage);
         }
     }
 
-    internal void Death(string victim, string? killer, EBodyPart part)
+    internal void Death(string victim, string? killer, EBodyPart part, int fire, float damage)
     {
         if (!_failed)
         {
-            _log.Death(victim, killer, Time.time - _start, part == EBodyPart.Head);
+            _log.Death(victim, killer, Time.time - _start, (int)part, fire, damage);
         }
     }
 

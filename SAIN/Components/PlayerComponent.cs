@@ -429,7 +429,7 @@ public class PlayerComponent : MonoBehaviour, IDisposable, ISPlayer
 
     private void RecordTacticalDeath(Player victim, IPlayer aggressor, DamageInfo damage, EBodyPart part)
     {
-        _fearWorld?.FightRecorder?.Death(ProfileId, aggressor?.ProfileId, part);
+        _fearWorld?.FightRecorder?.Death(ProfileId, aggressor?.ProfileId, part, damage.FireIndex, damage.Damage);
         if (
             _deathRecorded
             || _fearWorld == null

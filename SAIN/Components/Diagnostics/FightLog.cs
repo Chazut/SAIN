@@ -36,6 +36,8 @@ internal sealed class BotFight
     public int Blind;
     public int Hits;
     public float LastHit = -1f;
+    internal int LastFire = -1;
+    internal float LastDamage = -1f;
     public readonly int[] Parts = new int[5];
     public float Last;
     public string Result = "";
@@ -120,8 +122,11 @@ internal sealed class FightLog
     }
 
     /// <param name="part">The game's body part number: head, chest, stomach, two arms, two legs.</param>
-    internal static void Hit(BotFight fight, float now, int part)
+    /// <param name="fire">The game's number of the shot. With the damage it tells one hit from the next.</param>
+    internal static void Hit(BotFight fight, float now, int part, int fire, float damage)
     {
+        fight.LastFire = fire;
+        fight.LastDamage = damage;
         // Pellets of one shell, or one bullet through a leg into the other, land in the same frame: that's one shot that hit.
         if (fight.LastHit != now)
         {
@@ -144,7 +149,7 @@ internal sealed class FightLog
         }
     }
 
-    internal void Death(string victim, string? killer, float now, bool head)
+    internal void Death(string victim, string? killer, float now, int part, int fire, float damage)
     {
         for (int i = Fights.Count - 1; i >= 0; i--)
         {
@@ -167,7 +172,12 @@ internal sealed class FightLog
             }
             else if (fight.BotId == killer)
             {
-                fight.Result = head ? "killed, headshot" : "killed";
+                fight.Result = part == 0 ? "killed, headshot" : "killed";
+                // The game reports the death before the hit that caused it. When somebody bleeds out it hands over the last hit again, and that one is counted.
+                if (fight.LastFire != fire || Math.Abs(fight.LastDamage - damage) > 0.01f)
+                {
+                    Hit(fight, now, part, fire, damage);
+                }
             }
             else
             {
