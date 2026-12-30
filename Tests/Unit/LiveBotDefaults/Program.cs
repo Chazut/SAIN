@@ -42,13 +42,10 @@ foreach (var property in typeof(DifficultyCategories).GetProperties().Where(p =>
 SettingsCopier.CopyValues(categories, new SAINSettingsClass(), SettingsCopier.ShouldCopyDefault, unmatched);
 Check(unmatched.Count == 0, $"SPT has no {string.Join(", ", unmatched)}");
 
-var generation = new PresetGenerationService(new BotTable { Types = [], Base = null!, Core = null! }, null!, null!, null!, null!, null!);
-var presets = generation.GenerateDefaults();
-
 // The game's newer list goes on top of the bot files, for the right type and difficulty only, and never for PMCs.
-BotPreset Entry(string role, bool use = true) => new()
+BotPreset Entry(string role, bool use = true, string difficulty = "normal", double spread = .085) => new()
 {
-    UseThis = use, Role = role, BotDifficulty = "normal", ScatteringPerMeter = .085, MaxAimingUpgradeByTime = .85, FirstContactAddSec = .75, CoefIfMove = 1.3,
+    UseThis = use, Role = role, BotDifficulty = difficulty, ScatteringPerMeter = spread, MaxAimingUpgradeByTime = .85, FirstContactAddSec = .75, CoefIfMove = 1.3,
 };
 float Spread(ESainWildSpawnType type, ESainBotDifficulty difficulty, params BotPreset[] list)
 {
@@ -61,6 +58,48 @@ Check(Spread(ESainWildSpawnType.followerSanitar, ESainBotDifficulty.normal, Entr
 Check(Spread(ESainWildSpawnType.followerSanitar, ESainBotDifficulty.hard, Entry("followerSanitar")) == .02f, "Only its own difficulty");
 Check(Spread(ESainWildSpawnType.followerSanitar, ESainBotDifficulty.normal, Entry("followerSanitar", false)) == .02f, "Switched off entry");
 Check(Spread(ESainWildSpawnType.pmcBEAR, ESainBotDifficulty.normal, Entry("pmcBEAR")) == .02f, "PMCs keep the bot files' aim");
+
+// Exercise the generator with different easy and normal inputs in both game tables.
+static DifficultyCategories WithHitChance(float chance)
+{
+    var settings = Activator.CreateInstance<DifficultyCategories>();
+    settings.Aiming = new() { DamageToDiscardAim0100 = chance };
+    return settings;
+}
+var bots = new BotTable { Types = [], Base = null!, Core = null! };
+var botFile = new BotType { BotDifficulty = new() { ["easy"] = WithHitChance(5), ["normal"] = WithHitChance(16) } };
+bots.Types["pmcbear"] = botFile;
+bots.Types["assault"] = botFile;
+#if SPT5
+var overlay = new List<BotPreset>();
+foreach (string role in new[] { "pmcBotBlackDiv", "bossWedge", "followerWedgeLab" })
+{
+    bots.Types[role.ToLowerInvariant()] = botFile;
+    overlay.Add(Entry(role, difficulty: "easy", spread: .045));
+    overlay.Add(Entry(role));
+}
+var game = new GlobalTable
+{
+    BotPresets = overlay, Configuration = null!, LocationInfection = [], BotWeaponScatterings = [],
+    ItemPresets = [], InventoryTarcoinMigrationProdAllowedAids = [],
+};
+#else
+GlobalTable game = null!;
+#endif
+var generation = new PresetGenerationService(bots, game, null!, null!, new SPTarkov.Server.Core.Utils.Cloners.FastCloner(), null!);
+var presets = generation.GenerateDefaults();
+var baseline = presets.Single(p => p.Info.BaseSAINDifficulty == SAINDifficulty.hard);
+Near(baseline.BotSettings[ESainWildSpawnType.pmcBEAR].Settings[ESainBotDifficulty.easy].Aiming.DAMAGE_TO_DISCARD_AIM_0_100, 16, "PMCs use normal bot data on easy");
+Near(baseline.BotSettings[ESainWildSpawnType.assault].Settings[ESainBotDifficulty.easy].Aiming.DAMAGE_TO_DISCARD_AIM_0_100, 5, "Scavs keep easy bot data");
+#if SPT5
+Near(baseline.BotSettings[ESainWildSpawnType.followerWedgeLab].Settings[ESainBotDifficulty.easy].Core.ScatteringPerMeter, .085f, "Wedge guards use normal bot_presets on easy");
+#endif
+var custom = generation.Generate(SAINDifficulty.hard, "Custom", "").ToBundle();
+custom.BotSettings[ESainWildSpawnType.pmcBEAR].Settings[ESainBotDifficulty.easy].Aiming.DAMAGE_TO_DISCARD_AIM_0_100 = 42;
+var saved = generation.ComposeCustom(custom).BotSettings[ESainWildSpawnType.pmcBEAR].Settings;
+Near(saved[ESainBotDifficulty.easy].Aiming.DAMAGE_TO_DISCARD_AIM_0_100, 42, "Custom easy edits survive");
+Near(saved[ESainBotDifficulty.normal].Aiming.DAMAGE_TO_DISCARD_AIM_0_100, 16, "Editing easy leaves normal alone");
+
 foreach (var preset in presets)
 {
     bool quick = preset.Info.BaseSAINDifficulty is SAINDifficulty.veryhard or SAINDifficulty.deathwish;

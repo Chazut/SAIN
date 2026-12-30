@@ -2,6 +2,7 @@ using SAIN.Preset.Shared.BotSettings;
 using SAIN.Preset.Shared.BotSettings.SAINSettings;
 using SAIN.Preset.Shared.Enums;
 using SAIN.Preset.Shared.GlobalSettings;
+using SAIN.Preset.Shared.Helpers;
 using SAIN.Preset.Shared.Models.WS;
 using SAIN.Preset.Shared.Preset;
 using SAIN.ServerInterop;
@@ -132,14 +133,18 @@ public sealed class PresetGenerationService(
 
             foreach (KeyValuePair<ESainBotDifficulty, SAINSettingsClass> pair in group.Settings)
             {
-                var defaults = GetDefaults(botType, pair.Key);
+                // Use the same source for both game tables. Keep independent settings for later custom edits.
+                var sourceDifficulty = pair.Key == ESainBotDifficulty.easy && botType.WildSpawnType.IsEasySameAsNormal()
+                    ? ESainBotDifficulty.normal
+                    : pair.Key;
+                var defaults = GetDefaults(botType, sourceDifficulty);
 
                 if (defaults != null)
                 {
                     SettingsCopier.CopyValues(defaults, pair.Value, SettingsCopier.ShouldCopyDefault, _uncopied);
                 }
 
-                BotPresetValues.Apply(globalTable?.BotPresets, botType.WildSpawnType, pair.Key, pair.Value);
+                BotPresetValues.Apply(globalTable?.BotPresets, botType.WildSpawnType, sourceDifficulty, pair.Value);
             }
 
             result[botType.WildSpawnType] = group;
