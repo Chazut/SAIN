@@ -51,11 +51,11 @@ jobs:
           flags=(--verify-tag --draft)
           if [[ "$version" == *-* ]]; then flags+=(--prerelease); fi
 
-          gh release create "$GITHUB_REF_NAME" "${flags[@]}" \
-            --title "SAIN $version for SPT 4.1 and 5.0" \
-            --notes-file - \
-            "$RUNNER_TEMP/packages/SAIN.$version-SPT-4.1.zip" \
-            "$RUNNER_TEMP/packages/SAIN.$version-SPT-5.0.zip" <<'NOTES'
+          # The notes for a version go in .github/release-notes/<tag>.md. Without that file the draft gets the short text below.
+          notes="$GITHUB_WORKSPACE/.github/release-notes/$GITHUB_REF_NAME.md"
+          if [[ ! -f "$notes" ]]; then
+            notes="$RUNNER_TEMP/notes.md"
+            cat > "$notes" <<'NOTES'
           <!-- compat: SPT 4.1, SPT 5.0 -->
 
           Choose the ZIP for your SPT version. Both builds include Combat Tactics.
@@ -66,3 +66,10 @@ jobs:
           Close the game and server, remove standalone COMET and extract the matching ZIP into your SPT folder.
           If you use Fika, update all clients and the headless host to the same build.
           NOTES
+          fi
+
+          gh release create "$GITHUB_REF_NAME" "${flags[@]}" \
+            --title "SAIN $version for SPT 4.1 and 5.0" \
+            --notes-file "$notes" \
+            "$RUNNER_TEMP/packages/SAIN.$version-SPT-4.1.zip" \
+            "$RUNNER_TEMP/packages/SAIN.$version-SPT-5.0.zip"
