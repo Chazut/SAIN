@@ -86,6 +86,7 @@ namespace UnityEngine
     public static class Physics
     {
         public static bool Roof,
+            Shade,
             Wall;
         public static int Lines;
 
@@ -95,7 +96,7 @@ namespace UnityEngine
             float distance,
             int mask,
             QueryTriggerInteraction trigger
-        ) => Roof;
+        ) => Roof || (Shade && direction != Vector3.up);
 
         public static bool Linecast(
             Vector3 from,
@@ -141,6 +142,11 @@ public class TOD_Sky
     public static TOD_Sky? Instance;
     public bool Initialized = true;
     public Vector3 SunDirection;
+}
+
+public static class TODSkyProvider
+{
+    public static TOD_Sky? Instance;
 }
 
 public static class LayersMaskController

@@ -85,32 +85,15 @@ public class UpdateLightEnablePatch : ModulePatch
                 }
             }
 #endif
+        }
 
-            if (__instance.IsEnable)
+        // A bot with its light on sees at least this far in the dark.
+        if (__instance.IsEnable)
+        {
+            var flashlight = flashedBot.PlayerComponent?.Flashlight;
+            if (flashlight != null && (flashlight.WhiteLight || (__instance._owner.NightVision.UsingNow && flashlight.IRLight)))
             {
-                var gameworld = GameWorldComponent.Instance;
-                if (gameworld == null)
-                {
-#if DEBUG
-                    Logger.LogError($"GameWorldComponent is null, cannot check if bot has flashlight on!");
-#endif
-                    return false;
-                }
-
-                PlayerComponent playerComponent = gameworld.PlayerTracker.GetPlayerComponent(__instance._owner.ProfileId);
-                if (playerComponent == null)
-                {
-#if DEBUG
-                    Logger.LogError($"Player Component is null, cannot check if bot has flashlight on!");
-#endif
-                    return false;
-                }
-
-                if (playerComponent.Flashlight.WhiteLight || (__instance._owner.NightVision.UsingNow && playerComponent.Flashlight.IRLight))
-                {
-                    float min = __instance._owner.Settings.FileSettings.Look.VISIBLE_DISNACE_WITH_LIGHT;
-                    __result = Mathf.Clamp(curLightDist, min, float.MaxValue);
-                }
+                __result = Mathf.Max(curLightDist, __instance._owner.Settings.FileSettings.Look.VISIBLE_DISNACE_WITH_LIGHT);
             }
         }
 

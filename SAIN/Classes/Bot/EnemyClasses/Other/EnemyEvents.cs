@@ -58,6 +58,12 @@ public partial class EnemyEvents
     public void LastKnownUpdated(EnemyPlace place, float currentTime)
     {
         OnPositionUpdated?.Invoke(Enemy, place);
+#if SPT5
+        if (Enemy.FarGivenUp)
+        {
+            return;
+        }
+#endif
         OnEnemyKnownChanged.CheckToggle(true, currentTime);
     }
 
@@ -108,6 +114,7 @@ public partial class EnemyEvents
         if (damageSource.ProfileId == Enemy.Bot.ProfileId)
         {
             RecordSeenImpact(part);
+            SAIN.Components.GameWorldComponent.Instance?.FightRecorder?.Hit(Enemy, part);
             OnEnemyShot?.Invoke(Enemy);
         }
     }

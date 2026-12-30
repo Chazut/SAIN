@@ -83,7 +83,8 @@ foreach (var difficulty in new[] { SAINDifficulty.veryhard, SAINDifficulty.death
 {
     var tuned = GlobalSettingsClass.CreateDetached();
     difficulty.ApplyTuning(tuned, NewGroups());
-    if (tuned.Shoot.BOT_RECOIL_COEF != .55f || tuned.Shoot.BOT_RECOIL_DECAY_COEF != .3f)
+    float recoil = difficulty == SAINDifficulty.veryhard ? .55f : .15f;
+    if (tuned.Shoot.BOT_RECOIL_COEF != recoil || tuned.Shoot.BOT_RECOIL_DECAY_COEF != .3f)
         throw new Exception($"Unexpected recoil tuning for {difficulty}");
 }
 var generated = NewGroups();

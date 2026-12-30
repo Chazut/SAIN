@@ -64,7 +64,7 @@ internal static class EnumValues
             return type.IsInfected() || System.Array.IndexOf(AlwaysVanilla, type) >= 0;
         }
 
-        // The game gives these roles brains SAIN registers no layers on, so SAIN must never take them over.
+        // Roles SAIN must never take over. Most have brains SAIN registers no layers on.
         public static WildSpawnType[] AlwaysVanilla =
         [
             WildSpawnType.marksman,
@@ -75,6 +75,14 @@ internal static class EnumValues
             WildSpawnType.ravangeZryachiyEvent,
             WildSpawnType.sectactPriestEvent,
             WildSpawnType.shooterBTR,
+#if SPT5
+            // On the server's strict exclusion list. The first two do share a brain name with a SAIN type (Scavs and Rogues).
+            // Without this they lose their vanilla fight layers, get none of SAIN's and never shoot.
+            WildSpawnType.assaultTutorial,
+            WildSpawnType.vsRFFight,
+            WildSpawnType.civilian,
+            WildSpawnType.infectedScreamer,
+#endif
         ];
 
         // Every role the game puts on the Assault or CursAssault brain, plus assaultGroup on the PMC brain.

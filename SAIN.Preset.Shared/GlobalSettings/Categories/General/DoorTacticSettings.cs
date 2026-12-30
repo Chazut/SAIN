@@ -152,23 +152,23 @@ public class DoorTacticSettings : SAINSettingsBase<DoorTacticSettings>, ISAINSet
     public bool EmergencyInterruptions = true;
 
     [Description("Maximum age in seconds of a sound that can still interrupt the doorway action.")]
-    [DataMember, Name("Recent door sound age (seconds)"), MinMax(.1f, 2f, .1f)]
+    [DataMember, Name("Recent door sound age (seconds)"), MinMax(.1f, 2f, 10f)]
     public float EmergencySoundAge = 1.2f;
 
     [Description("Maximum distance in metres from the door at which a recent sound can interrupt the tactic.")]
-    [DataMember, Name("Recent sound distance from the door (meters)"), MinMax(1f, 10f, .5f)]
+    [DataMember, Name("Recent sound distance from the door (meters)"), MinMax(1f, 10f, 2f)]
     public float EmergencySoundDoorDistance = 7f;
 
     [Description("Maximum route length in metres the bot will accept when recovering from a door interruption.")]
-    [DataMember, Name("Maximum door recovery path length (meters)"), MinMax(1f, 8f, .5f)]
+    [DataMember, Name("Maximum door recovery path length (meters)"), MinMax(1f, 8f, 2f)]
     public float EmergencyMaxPath = 5f;
 
     [Description("Maximum seconds the interruption can take before the bot gives up the recovery action.")]
-    [DataMember, Name("Maximum door interruption duration (seconds)"), MinMax(.5f, 5f, .1f)]
+    [DataMember, Name("Maximum door interruption duration (seconds)"), MinMax(.5f, 5f, 10f)]
     public float EmergencyDuration = 3f;
 
     [Description("Seconds the bot waits to settle after a doorway interruption.")]
-    [DataMember, Name("Door interruption stabilization (seconds)"), MinMax(0f, 1f, .1f)]
+    [DataMember, Name("Door interruption stabilization (seconds)"), MinMax(0f, 1f, 10f)]
     public float EmergencyStabilization = .5f;
 
     [DataMember]
@@ -187,13 +187,13 @@ public class DoorTacticSettings : SAINSettingsBase<DoorTacticSettings>, ISAINSet
     [DataMember]
     [Name("Door interruption sound age")]
     [Description("How many seconds a personal sound observation can interrupt a door tactic.")]
-    [MinMax(0.1f, 5f, 0.1f)]
+    [MinMax(0.1f, 5f, 10f)]
     public float ThirdPartySoundAge = 3f;
 
     [DataMember]
     [Name("Close gunfire observation age")]
     [Description("How many seconds a nearby gunshot can interrupt a door tactic, even on the room side.")]
-    [MinMax(0.1f, 5f, 0.1f)]
+    [MinMax(0.1f, 5f, 10f)]
     public float CloseGunfireAge = 2f;
 
     [DataMember]
@@ -380,7 +380,7 @@ public class DoorTacticSettings : SAINSettingsBase<DoorTacticSettings>, ISAINSet
     [Description("Farthest the bot can shift, in metres, to see past the door frame.")]
     [DataMember]
     [Name("Maximum observation adjustment")]
-    [MinMax(0.3f, 4f, 0.1f)]
+    [MinMax(0.3f, 4f, 10f)]
     public float HoldStepToOpenAngleMax = 2.4f;
 
     [DataMember]

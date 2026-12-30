@@ -1,5 +1,6 @@
 using SAIN.Components;
 using SAIN.Preset.Shared;
+using SAIN.Preset.Shared.Enums;
 using SAIN.Preset.Shared.GlobalSettings.Categories;
 
 namespace SAIN.Extensions;
@@ -20,7 +21,11 @@ public static class LocationSettingsExtensions
             return locationSettings;
         }
 
-        Logger.LogError($"No settings for {gameworld.Location.Location}");
+        // A map without settings of its own plays with none. LocationClass has already said so once.
+        if (gameworld.Location.Location is not (ELocation.None or ELocation.Town))
+        {
+            Logger.LogError($"No settings for {gameworld.Location.Location}");
+        }
 
         return null;
     }

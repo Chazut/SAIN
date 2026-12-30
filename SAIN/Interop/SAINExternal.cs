@@ -266,7 +266,7 @@ public static partial class SAINExternal
             return true;
         }
 
-        if (enemy.TimeSinceSeen < TimeSinceSeenThreshold)
+        if (enemy.Seen && enemy.TimeSinceSeen < TimeSinceSeenThreshold)
         {
             reason = ECombatReason.EnemySeenRecently;
             return true;
@@ -285,7 +285,7 @@ public static partial class SAINExternal
             return true;
         }
 
-        if (memory.UnderFireTime + TimeSinceUnderFireThreshold < Time.time)
+        if (memory.UnderFireTime + TimeSinceUnderFireThreshold > Time.time)
         {
             reason = ECombatReason.UnderFireRecently;
             return true;

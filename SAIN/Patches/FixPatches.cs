@@ -199,10 +199,12 @@ internal class FightShallReloadFixPatch : ModulePatch
 #if SPT5
 // SPT 5.0: vanilla BotReload.MaxBulletCount reads ShootController.Item.GetCurrentMagazine().MaxCount with no null check,
 // so it throws a native NRE while the magazine is out (mid-reload, dropped). It has 8 native callers (vanilla layers,
-// targeting, FightShallReload), and the NRE unwound through SAIN's world tick. With no magazine, answer 0, as vanilla
-// itself does with no weapon in hand.
+// targeting, FightShallReload), and the NRE unwound through SAIN's world tick. With no magazine, answer a normal
+// magazine size: vanilla patrol only reloads when BulletCount / MaxBulletCount is below 0.6, and with 0 it never is.
 internal class MaxBulletCountNoMagazinePatch : ModulePatch
 {
+    private const int USUAL_MAGAZINE_SIZE = 30;
+
     protected override MethodBase GetTargetMethod()
     {
         return AccessTools.PropertyGetter(typeof(BotReload), nameof(BotReload.MaxBulletCount));
@@ -214,7 +216,7 @@ internal class MaxBulletCountNoMagazinePatch : ModulePatch
         var item = __instance.ShootController?.Item;
         if (item != null && item.ReloadMode != Weapon.EReloadMode.OnlyBarrel && item.GetCurrentMagazine() == null)
         {
-            __result = 0;
+            __result = USUAL_MAGAZINE_SIZE;
             return false;
         }
         return true;

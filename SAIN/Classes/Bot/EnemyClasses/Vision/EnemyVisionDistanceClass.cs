@@ -1,6 +1,7 @@
 ﻿using EFT;
 using SAIN.Components;
 using UnityEngine;
+using SAIN.Helpers;
 
 namespace SAIN.SAINComponent.Classes.EnemyClasses;
 
@@ -16,7 +17,11 @@ public class EnemyVisionDistanceClass : EnemyBase
             if (_nextCalcTime < Time.time)
             {
                 _nextCalcTime = Time.time + _calcFreq;
-                _visionDist = CalcVisionDistance();
+                _visionDist = CombatModifiers.LimitExtraSight(
+                    CalcVisionDistance(),
+                    BotOwner.LookSensor.VisibleDist,
+                    EnemyVisionClass.AIVisionRangeLimit(Enemy)
+                );
             }
 
             return _visionDist;
@@ -119,13 +124,7 @@ public class EnemyVisionDistanceClass : EnemyBase
             return 1f;
         }
 
-        float num = maxAngle - minAngle;
-        float num2 = angleToEnemy - minAngle;
-        float ratio = 1f - num2 / num;
-        float min = 0.25f;
-        float max = 1.5f;
-        float result = Mathf.InverseLerp(min, max, ratio);
-        return result;
+        return CombatModifiers.PeripheralVision(angleToEnemy, minAngle, maxAngle);
     }
 
     private float CalcGearStealthMod()

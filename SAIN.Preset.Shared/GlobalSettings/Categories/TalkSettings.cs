@@ -35,7 +35,7 @@ public class TalkSettings : SAINSettingsBase<TalkSettings>, ISAINSettings
     [Category("Peaceful Talk")]
     [Name("Talkative Goons")]
     [Description("When at peace, The Goons will talk to each other and be noisy. Revealing their location.")]
-    public bool TalkativeGoons = false;
+    public bool TalkativeGoons = true;
 #if SPT5
 
     // SPT 5.0 (game 1.3.5): Black Division operators and raiders. Their squad leaders and guards are bosses and
@@ -46,6 +46,27 @@ public class TalkSettings : SAINSettingsBase<TalkSettings>, ISAINSettings
     [Description("When at peace, Black Division operators and raiders will talk to each other and be noisy. Revealing their location. Their squad leaders and guards follow Talkative Bosses.")]
     public bool TalkativeBlackDivision = true;
 #endif
+
+    [DataMember]
+    [Category("Spotting an Enemy")]
+    [Name("Scav Shout Chance")]
+    [Description("How often scavs shout when they first see an enemy. Half this chance when they find one again after losing them.")]
+    [Percentage]
+    public float ContactShoutChanceScavs = 70f;
+
+    [DataMember]
+    [Category("Spotting an Enemy")]
+    [Name("Raider, Rogue, Boss and Guard Shout Chance")]
+    [Description("The same for everybody who isn't a scav or a PMC: raiders, rogues, bosses, guards, the Goons, Black Division. Cultists stay quiet.")]
+    [Percentage]
+    public float ContactShoutChanceOthers = 45f;
+
+    [DataMember]
+    [Category("Spotting an Enemy")]
+    [Name("PMC Shout Chance")]
+    [Description("The same for PMCs and player scavs. Low, because real players rarely shout.")]
+    [Percentage]
+    public float ContactShoutChancePMCs = 5f;
 
     [DataMember]
     [Name("Human Response Chance")]

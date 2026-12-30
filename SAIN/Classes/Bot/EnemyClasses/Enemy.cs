@@ -156,6 +156,9 @@ public class Enemy : BotBase, ISPlayer
 
     public event Action OnEnemyDisposed;
 
+    /// <summary>This pair's line in the debug zip, see FightRecorder.</summary>
+    internal SAIN.Components.BotFight LoggedFight;
+
     public string EnemyName { get; }
     internal bool IsScavMarksman { get; }
 
@@ -331,6 +334,12 @@ public class Enemy : BotBase, ISPlayer
     public float TimeSinceSeen
     {
         get { return Vision.TimeSinceSeen; }
+    }
+
+    // TimeSinceSeen is -1 for an enemy this bot never saw. This counts from its last known position then.
+    public float TimeSinceSeenOrKnown
+    {
+        get { return Seen ? TimeSinceSeen : TimeSinceLastKnownUpdated; }
     }
 
     public float TimeSinceHeard
@@ -736,6 +745,13 @@ public class Enemy : BotBase, ISPlayer
     }
 
     private EnemyKnownChecker KnownChecker { get; }
+
+#if SPT5
+    internal bool FarGivenUp
+    {
+        get { return KnownChecker?.FarGivenUp == true; }
+    }
+#endif
 
     internal bool DeferredPost
     {

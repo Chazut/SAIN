@@ -24,4 +24,29 @@ public static class WildSpawnTypeExtensions
     {
         return type.IsBoss() || type.IsFollower();
     }
+
+    /// <summary>PMCs, Black Division, Wedge and RUAF: the game gives them the same aim and sight on easy as on normal, so SAIN does too.</summary>
+    public static bool IsEasySameAsNormal(this ESainWildSpawnType type)
+    {
+        switch (type)
+        {
+            case ESainWildSpawnType.pmcBEAR:
+            case ESainWildSpawnType.pmcUSEC:
+#if SPT5
+            case ESainWildSpawnType.blackDivision:
+            case ESainWildSpawnType.pmcBotBlackDiv:
+            case ESainWildSpawnType.pmcBotBlackDivSeason:
+            case ESainWildSpawnType.bossBullyBlackDiv:
+            case ESainWildSpawnType.followerBullyBlackDiv:
+            case ESainWildSpawnType.bossWedge:
+            case ESainWildSpawnType.bossWedgeLab:
+            case ESainWildSpawnType.followerWedgeLab:
+            case ESainWildSpawnType.vsRF:
+            case ESainWildSpawnType.vsRFSniper:
+            case ESainWildSpawnType.sentry:
+#endif
+                return true;
+        }
+        return false;
+    }
 }

@@ -8,6 +8,7 @@ namespace UnityEngine
     public record struct Vector3(float x, float y, float z)
     {
         public static Vector3 forward => new(0,0,1);
+        public static Vector3 zero => default;
         public float sqrMagnitude => x*x + y*y + z*z;
         public float magnitude => MathF.Sqrt(sqrMagnitude);
         public Vector3 normalized => this * (1f / magnitude);
@@ -97,20 +98,4 @@ namespace SAIN.SAINComponent.Classes.Decision
     }
     internal static class TacticalRoleScope { public static bool Supports(Scene b,Enemy e) => b.Allowed; }
     internal static class TacticalIntegration { public static bool Allows(Scene b) => b.Allowed; }
-}
-
-namespace SAIN.Classes
-{
-    internal static class PlayerMovementController
-    {
-        internal static class Util
-        {
-            // A distinct offset makes an accidental fallback to the ordinary aim path observable.
-            internal static Vector3 CalculateBallisticOffset(Vector3 muzzle, Vector3 target, Vector3 velocity, float speed)
-            {
-                float time = (target - muzzle).magnitude / speed;
-                return velocity * time + new Vector3(0, 4.905f * time * time, 0);
-            }
-        }
-    }
 }

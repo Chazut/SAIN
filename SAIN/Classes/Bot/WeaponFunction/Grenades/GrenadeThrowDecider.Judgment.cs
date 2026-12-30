@@ -71,6 +71,11 @@ public partial class GrenadeThrowDecider
         }
 
         float chance = GlobalSettings.General.GrenadeJudgmentChance;
+        if (chance <= 0f)
+        {
+            return false;
+        }
+
         if (now - _anchoredSince > 6f)
         {
             chance += difficulty.CampBonus;

@@ -85,4 +85,12 @@ public class VanillaBotSettings : SAINSettingsBase<VanillaBotSettings>, ISAINSet
     [Name("Vanilla Special Bots")]
     [Description("REQUIRES RESTART OF GAME. Obdolbs (crazy) Scavs and Santa will have vanilla behavior.")]
     public bool VanillaSpecialBots = false;
+
+    [DataMember]
+    [Name("Headshot Protection from Vanilla Bots")]
+    [Description(
+        "The game cancels some hits on you from certain bots: headshots, and shots right after they sprint. "
+            + "On: bots SAIN doesn't control, like sniper Scavs, keep that rule. Off: every hit counts. Hits from SAIN bots always count."
+    )]
+    public bool VanillaBotsKeepMissRule = true;
 }

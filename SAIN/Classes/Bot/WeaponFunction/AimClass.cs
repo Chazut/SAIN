@@ -54,6 +54,24 @@ public class AimClass : BotComponentClassBase, IBotClass
         }
     }
 
+    /// <summary>
+    /// The game's aim error plus the extra one for an enemy who isn't looking. Rolled once per aim, so the gun doesn't shake.
+    /// </summary>
+    internal Vector3 AimError(Vector3 gameError)
+    {
+        if (gameError != _lastGameError)
+        {
+            _lastGameError = gameError;
+            float extra = SAINNotLooking.GetSpreadIncrease(Bot.GoalEnemy);
+            _unseenError = extra > 0f ? UnityEngine.Random.insideUnitSphere * extra : Vector3.zero;
+        }
+
+        return gameError + _unseenError;
+    }
+
+    private Vector3 _lastGameError;
+    private Vector3 _unseenError;
+
     public override void ManualUpdate()
     {
         checkCanAim();
@@ -87,12 +105,12 @@ public class AimClass : BotComponentClassBase, IBotClass
             return false;
         }
 
+        Vector3 targetVelocity = _targetMotion.Velocity(enemy, enemy.EnemyPosition, enemy.EnemyPlayer.Velocity, Time.time);
         Vector3 aimPoint = ContactAimPoint.Calculate(
             bot.Transform.WeaponData.FirePort,
             shootPoint,
-            enemy.EnemyPlayer.Velocity,
-            weaponInfo.BulletSpeed,
-            preparedOpening
+            targetVelocity,
+            weaponInfo.BulletSpeed
         );
 
         var smoother = enemy.PositionSmoother;
@@ -105,7 +123,7 @@ public class AimClass : BotComponentClassBase, IBotClass
         }
 
         // Feed desired aim point to the smoother to account for enemy movement.
-        smoother.Update(aimPoint, enemy.EnemyPlayer.Velocity, Time.deltaTime);
+        smoother.Update(aimPoint, targetVelocity, Time.deltaTime);
 
         // Input the final aim point to EFT's bot aim system.
 #if SPT5
@@ -150,6 +168,7 @@ public class AimClass : BotComponentClassBase, IBotClass
     }
 
     private Enemy _lastAimEnemy;
+    private TargetMotion _targetMotion;
 
     private void checkCanAim()
     {

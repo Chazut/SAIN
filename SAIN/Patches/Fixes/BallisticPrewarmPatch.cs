@@ -3,6 +3,7 @@ using System.Reflection;
 using Comfort.Common;
 using RaidWorld = EFT.GameWorld;
 using EFT.Ballistics;
+using EFT.InventoryLogic;
 using HarmonyLib;
 using SPTushonka.Reflection.Patching;
 
@@ -31,6 +32,17 @@ internal sealed class BallisticPrewarmPatch : ModulePatch
         {
             Singleton<RaidWorld>.Create(owner);
             __state = owner;
+        }
+    }
+
+    // The raid's shot handler reads the caliber of the finished shot, and the dummy round has none.
+    [PatchPostfix]
+    internal static void NameCaliber(Shot __result)
+    {
+        var round = __result?.Ammo?.Template?.TryCast<AmmoTemplate>();
+        if (round != null && string.IsNullOrEmpty(round.Caliber))
+        {
+            round.Caliber = "Caliber556x45NATO";
         }
     }
 

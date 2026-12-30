@@ -297,6 +297,22 @@ public class PlayerComponent : MonoBehaviour, IDisposable, ISPlayer
         OnBulletFlyBy?.Invoke(Source, Bullet);
     }
 
+    // How close the bullet passed this player's head; negative when unknown. Only set while the event runs.
+    internal float FlyByMissDistance = -1f;
+
+    internal void RegisterFlyBy(PlayerComponent Source, Shot Bullet, float MissDistance)
+    {
+        FlyByMissDistance = MissDistance;
+        try
+        {
+            RegisterFlyBy(Source, Bullet);
+        }
+        finally
+        {
+            FlyByMissDistance = -1f;
+        }
+    }
+
     internal float LastRecoveryShot = float.NegativeInfinity;
 
     public void OnMakingShot(IWeapon Weapon, Vector3 Force)
@@ -318,6 +334,11 @@ public class PlayerComponent : MonoBehaviour, IDisposable, ISPlayer
                         ? shooter.Decision?.CurrentCombatDecision.ToString()
                         : null;
                 journal.Record(shooter, "combat", "shot", target: target?.EnemyProfileId ?? "", action: action);
+            }
+
+            if (BotComponent is { } logged)
+            {
+                GameWorldComponent.Instance?.FightRecorder?.Shot(logged);
             }
 
             BotComponent?.ContactMotion?.Shot();
@@ -408,6 +429,7 @@ public class PlayerComponent : MonoBehaviour, IDisposable, ISPlayer
 
     private void RecordTacticalDeath(Player victim, IPlayer aggressor, DamageInfo damage, EBodyPart part)
     {
+        _fearWorld?.FightRecorder?.Death(ProfileId, aggressor?.ProfileId, part);
         if (
             _deathRecorded
             || _fearWorld == null

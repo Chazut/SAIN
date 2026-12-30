@@ -116,7 +116,12 @@ public static class PredictiveLookSmoothing
             );
         }
 
-        return BotFrameTiming.Blend(config.SmoothingFactor * convergenceMultiplier, deltaTime);
+        float factor = BotFrameTiming.Blend(config.SmoothingFactor * convergenceMultiplier, deltaTime);
+
+        // The turn speed cap. Without it a bot with a finished aim (smoothing 1) faced anything behind it in one frame.
+        float mostThisFrame = config.MaxAngularVelocity * deltaTime;
+        float turn = angularDifference * factor;
+        return turn > mostThisFrame ? factor * (mostThisFrame / turn) : factor;
     }
 
     private static Vector3 SmoothTowardsTarget(Vector3 current, Vector3 target, float smoothingFactor, SmoothTurnConfig config)

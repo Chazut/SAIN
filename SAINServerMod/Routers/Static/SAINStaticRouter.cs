@@ -1,3 +1,4 @@
+using SAIN.Preset.Shared.Models;
 using SAINServerMod.Callbacks;
 using SAINServerMod.Models.Requests;
 using SAINServerMod.Services;
@@ -14,6 +15,7 @@ public sealed class SAINStaticRouter(
     JsonUtil jsonUtil,
     SAINCallbacks callbacks,
     TacticalStartupReports startupReports,
+    DebugZipStore debugZips,
     SaveServer saveServer
 )
     : StaticRouter(
@@ -27,6 +29,13 @@ public sealed class SAINStaticRouter(
                         && startupReports.Receive(sessionID.ToString(), info, DateTime.UtcNow)
                             ? $"{{\"ok\":true,\"launch\":\"{info.Launch:N}\"}}"
                             : "{\"ok\":false}"
+                    )
+            ),
+            new RouteAction<DebugZipRequest>(
+                DebugZips.Route,
+                (url, info, sessionID, output, cancellationToken) =>
+                    ValueTask.FromResult(
+                        saveServer.GetProfiles().ContainsKey(sessionID) && debugZips.Receive(info) ? "{\"ok\":true}" : "{\"ok\":false}"
                     )
             ),
             new StreamedRouteAction<EmptyRequestData>(

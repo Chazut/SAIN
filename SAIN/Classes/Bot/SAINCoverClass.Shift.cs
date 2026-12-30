@@ -12,6 +12,7 @@ public partial class SAINCoverClass
     private object _shiftEnemy;
     private int _shiftFrame;
 
+    // Not only for Combat Tactics: seeking cover clears the cover in use, so without this no bot can shift from it.
     private bool CanHandOffShift
     {
         get
@@ -19,8 +20,7 @@ public partial class SAINCoverClass
             return Bot.BotActive
                 && !Bot.IsDead
                 && !Bot.GameEnding
-                && TacticalRoleScope.AllowsCustomRole(Bot)
-                && TacticalIntegration.Allows(Bot);
+                && TacticalIntegration.HasNativeAuthority(Bot);
         }
     }
 

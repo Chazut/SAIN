@@ -48,8 +48,8 @@ public sealed class PersonalityDictionary : Dictionary<EPersonality, Personality
             return result;
         }
 
-        result = setBossPersonality(infoClass.Profile.WildSpawnType);
-        if (result != EPersonality.Normal)
+        // Normal is a choice for a boss too, not "roll the dice".
+        if (GlobalSettingsClass.Instance.Mind.PERS_BOSSES.TryGetValue(infoClass.Profile.WildSpawnType.ToESain(), out result))
         {
             settings = this[result];
             return result;
@@ -121,16 +121,6 @@ public sealed class PersonalityDictionary : Dictionary<EPersonality, Personality
         return EPersonality.Normal;
     }
 
-    private EPersonality setBossPersonality(WildSpawnType wildSpawnType)
-    {
-        if (GlobalSettingsClass.Instance.Mind.PERS_BOSSES.TryGetValue(wildSpawnType.ToESain(), out EPersonality bossPersonality))
-        {
-            return bossPersonality;
-        }
-
-        return EPersonality.Normal;
-    }
-
     private bool canBotBePersonality(SAINBotInfoClass infoClass, EPersonality personality)
     {
         if (!this.TryGetValue(personality, out var settings))
@@ -144,7 +134,7 @@ public sealed class PersonalityDictionary : Dictionary<EPersonality, Personality
             return false;
         }
 
-        if (checkRandomAssignment(settings))
+        if (checkRandomAssignment(infoClass, personality, settings))
         {
             return true;
         }
@@ -161,8 +151,18 @@ public sealed class PersonalityDictionary : Dictionary<EPersonality, Personality
         return false;
     }
 
-    private bool checkRandomAssignment(PersonalitySettingsClass settings)
+    private bool checkRandomAssignment(SAINBotInfoClass infoClass, EPersonality personality, PersonalitySettingsClass settings)
     {
+        // Rat and Coward leave trained soldiers out of their list on purpose. The other lists only say who can earn the
+        // personality (Chad lists PMCs only), so a random roll may still give those to any bot.
+        if (
+            personality is EPersonality.Rat or EPersonality.Coward
+            && !settings.Assignment.AllowedTypes.Contains(infoClass.Profile.WildSpawnType.ToESain())
+        )
+        {
+            return false;
+        }
+
         return settings.Assignment.CanBeRandomlyAssigned && EFTMath.RandomBool(settings.Assignment.RandomlyAssignedChance);
     }
 
@@ -180,8 +180,9 @@ public sealed class PersonalityDictionary : Dictionary<EPersonality, Personality
     {
         var assignment = settings.Assignment;
         powerLevel = Mathf.Clamp(powerLevel, 0, 1000);
-        float modifier0to1 =
-            (powerLevel - assignment.PowerLevelScaleStart) / (assignment.PowerLevelScaleEnd - assignment.PowerLevelScaleStart);
+        float modifier0to1 = Mathf.Clamp01(
+            (powerLevel - assignment.PowerLevelScaleStart) / (assignment.PowerLevelScaleEnd - assignment.PowerLevelScaleStart)
+        );
         if (assignment.InverseScale)
         {
             modifier0to1 = 1f - modifier0to1;

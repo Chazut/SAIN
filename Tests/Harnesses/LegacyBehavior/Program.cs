@@ -126,6 +126,7 @@ internal partial class Scene
         scene.FileSettings.Grenade.TimeSinceSeenBeforeThrow = 6;
         Check(scene.CanThrowAtEnemy(enemy, out _), "independent visible setting");
         enemy.IsVisible = false;
+        Check(scene.CanThrowAtEnemy(new Enemy { Seen = false, TimeSinceSeen = -1 }, out _), "an enemy that was only heard has no sight cooldown");
         var cover = scene.PersonalitySettings.Cover;
         cover.CanShiftCoverPosition = true;
         cover.ShiftCoverTimeMultiplier = 1;

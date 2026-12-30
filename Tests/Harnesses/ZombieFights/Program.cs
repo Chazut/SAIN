@@ -64,6 +64,14 @@ Expect(Move(Fight(Zombie(25))) == "stop" && Move(Fight(Zombie(12))) == "stop", "
 Expect(Move(Fight(Zombie(8))) == "back", "give ground up close and never advance");
 Expect(Move(Fight(Zombie(20, false))) == "stop", "wait for one that just went out of sight");
 {
+    var heard = Zombie(20, false, 7);
+    heard.Seen = false;
+    heard.TimeSinceSeen = -1;
+    Expect(Move(Fight(heard)) == "hunt", "walk up to one that was only ever heard");
+    heard.TimeSinceLastKnownUpdated = 5;
+    Expect(Move(Fight(heard)) == "stop", "wait for one that was just heard");
+}
+{
     var hidden = Zombie(20, false);
     hidden.TimeSinceSeen = 7;
     var fight = Fight(hidden);

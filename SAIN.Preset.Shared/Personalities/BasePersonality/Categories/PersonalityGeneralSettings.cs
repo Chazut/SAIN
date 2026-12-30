@@ -73,7 +73,7 @@ public class PersonalityGeneralSettings : SAINSettingsBase<PersonalityGeneralSet
         "The base time, before modifiers, that a personality will stand their ground and shoot or return fire on an enemy if caught out of cover."
     )]
     [Advanced]
-    [MinMax(0, 3f, 10)]
+    [MinMax(0, 3f, 100)]
     public float HoldGroundBaseTime = 1f;
 
     [DataMember]

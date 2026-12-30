@@ -513,6 +513,7 @@ internal static class PersonalityDefaultsExtensions
     {
         allowedTypes.AddAllBotTypes();
         allowedTypes.Remove(ESainWildSpawnType.arenaFighter);
+        allowedTypes.Remove(ESainWildSpawnType.arenaFighterEvent);
         allowedTypes.Remove(ESainWildSpawnType.exUsec);
         allowedTypes.Remove(ESainWildSpawnType.pmcBot);
 #if SPT5

@@ -106,6 +106,8 @@ public class AimHitEffectClass : BotBase
 
     public void GetHit(DamageInfo DamageInfo)
     {
+        // Drop an expired knock first, or this hit is halved and stacked on it.
+        decayAffect();
         float mod = calcDamageMod(DamageInfo);
         Vector3 hitReactionDir;
         if (DAMAGE_USE_HIT_OFFSET_DIR)

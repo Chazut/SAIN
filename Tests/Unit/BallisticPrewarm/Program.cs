@@ -3,6 +3,7 @@ using System.Reflection;
 #if SPT5
 using SAIN.Patches.Fixes;
 using EFT.Ballistics;
+using EFT.InventoryLogic;
 using World = Comfort.Common.Singleton<EFT.GameWorld>;
 
 var owner = new EFT.GameWorld();
@@ -32,6 +33,14 @@ World.TryRelease(owner);
 World.Create(other);
 BallisticPrewarmPatch.End(temporary);
 Assert(World.Instance == other);
+
+var dummy = new Shot { Ammo = new Ammo { Template = new AmmoTemplate() } };
+BallisticPrewarmPatch.NameCaliber(dummy);
+Assert(!string.IsNullOrEmpty(((AmmoTemplate)dummy.Ammo.Template).Caliber));
+var real = new Shot { Ammo = new Ammo { Template = new AmmoTemplate { Caliber = "Caliber9x19PARA" } } };
+BallisticPrewarmPatch.NameCaliber(real);
+Assert(((AmmoTemplate)real.Ammo.Template).Caliber == "Caliber9x19PARA");
+BallisticPrewarmPatch.NameCaliber(null);
 Console.WriteLine("Ballistic prewarm registration and cleanup passed.");
 
 static void Assert(bool condition)
@@ -44,8 +53,19 @@ namespace EFT
     internal sealed class GameWorld;
 }
 
+namespace EFT.InventoryLogic
+{
+    internal class ItemTemplate
+    {
+        public T TryCast<T>() where T : class => this as T;
+    }
+    internal sealed class AmmoTemplate : ItemTemplate { public string Caliber; }
+    internal sealed class Ammo { public ItemTemplate Template; }
+}
+
 namespace EFT.Ballistics
 {
+    internal sealed class Shot { public Ammo Ammo; }
     internal sealed class BallisticCalculatorPrewarmer(GameWorld world)
     {
         public T GetComponent<T>() where T : class => world as T;
@@ -72,6 +92,7 @@ namespace SPTushonka.Reflection.Patching
 {
     internal abstract class ModulePatch { protected abstract MethodBase GetTargetMethod(); }
     internal sealed class PatchPrefixAttribute : Attribute;
+    internal sealed class PatchPostfixAttribute : Attribute;
     internal sealed class PatchFinalizerAttribute : Attribute;
 }
 

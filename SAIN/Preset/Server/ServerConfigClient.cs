@@ -28,6 +28,14 @@ public static class ServerConfigClient
     public static TacticalProfile Tactics { get; private set; }
 #endif
     public static bool HumanOpponentsOnly { get; private set; }
+    public static bool SaveDebugZips { get; private set; } = true;
+
+    /// <summary>This player's SPT profile name, null until they made a character.</summary>
+#if SPT5
+    public static string? ProfileName { get; private set; }
+#else
+    public static string ProfileName { get; private set; }
+#endif
 
     public static bool ForcedActive
     {
@@ -66,6 +74,8 @@ public static class ServerConfigClient
                 EditingAllowed = config.EditingAllowed;
                 Tactics = config.Tactics;
                 HumanOpponentsOnly = config.HumanOpponentsOnly;
+                SaveDebugZips = config.SaveDebugZips;
+                ProfileName = string.IsNullOrEmpty(config.ProfileName) ? null : config.ProfileName;
                 Logger.LogInfo($"[SAIN] Server config: forced='{ForcedPresetName}', editingAllowed={EditingAllowed}");
             }
         }
@@ -82,11 +92,15 @@ public static class ServerConfigClient
         public bool EditingAllowed { get; set; } = true;
         public TacticalProfile? Tactics { get; set; }
         public bool HumanOpponentsOnly { get; set; }
+        public bool SaveDebugZips { get; set; } = true;
+        public string? ProfileName { get; set; }
 #else
         public string ForcedPresetName;
         public bool EditingAllowed = true;
         public TacticalProfile Tactics;
         public bool HumanOpponentsOnly;
+        public bool SaveDebugZips = true;
+        public string ProfileName;
 #endif
     }
 }

@@ -71,7 +71,8 @@ public class SquadDecisionClass : BotBase
             return true;
         }
 
-        if (shallPushSuppressedEnemy(myEnemy))
+        bool squadPush = Bot.Info.FileSettings.Mind.SquadPush;
+        if (squadPush && shallPushSuppressedEnemy(myEnemy))
         {
             Decision = ESquadDecision.PushSuppressedEnemy;
             return true;
@@ -79,13 +80,19 @@ public class SquadDecisionClass : BotBase
 
         if (myEnemy != null)
         {
-            if (myEnemy.IsVisible || myEnemy.TimeSinceSeen < SquadDecision_MyEnemySeenRecentTime)
+            if (myEnemy.IsVisible || myEnemy.Seen && myEnemy.TimeSinceSeen < SquadDecision_MyEnemySeenRecentTime)
+            {
+                return false;
+            }
+
+            // These tactics are often run on an enemy that was only heard, and a squad order would break them off halfway
+            if (!myEnemy.Seen && RunningTactic)
             {
                 return false;
             }
         }
 
-        if (Bot.Squad.LeaderComponent != null && shallGroupSearch())
+        if (squadPush && Bot.Squad.LeaderComponent != null && shallGroupSearch())
         {
             Decision = ESquadDecision.GroupSearch;
             return true;
@@ -213,7 +220,7 @@ public class SquadDecisionClass : BotBase
             return false;
         }
 
-        if (member.Decision.CurrentCombatDecision != ECombatDecision.Retreat)
+        if (member.Decision.CurrentCombatDecision != ECombatDecision.Retreat && !CanCoverBusyMember(member))
         {
             return false;
         }
@@ -227,6 +234,28 @@ public class SquadDecisionClass : BotBase
         }
 
         return memberDistance <= SquadDecision_SuppressFriendlyDistStart && ammo >= 0.5f;
+    }
+
+    private bool RunningTactic
+    {
+        get { return Bot.Decision.CurrentCombatDecision is ECombatDecision.DoorTactic or ECombatDecision.SquadTactic; }
+    }
+
+    // A reload or a heal is a self decision, and the combat decision next to it is SeekCover
+    private bool CanCoverBusyMember(BotComponent member)
+    {
+        if (member.Decision.CurrentSelfDecision is not (ESelfActionType.Reload or ESelfActionType.FirstAid or ESelfActionType.Surgery))
+        {
+            return false;
+        }
+
+        if (BotOwner.Memory.IsUnderFire || Bot.Decision.SelfActionDecisions.WantsFirstAid || RunningTactic)
+        {
+            return false;
+        }
+
+        // Without a recent sighting or shot the bot would walk at the enemy and never fire
+        return Bot.Info.PersonalitySettings.General.TARGET_SUPPRESS_TOGGLE && Bot.Suppression.CanSuppressEnemy(Bot.GoalEnemy);
     }
 
     private bool shallGroupSearch(BotComponent member)

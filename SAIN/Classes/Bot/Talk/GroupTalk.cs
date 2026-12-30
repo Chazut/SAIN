@@ -18,14 +18,11 @@ public class GroupTalk : BotBase
 {
     private BotHearingClass _talkSource;
     private Squad _subscribedSquad;
-    public float RANDOM_TALK_INTERVAL_MIN = 30f;
-    public float RANDOM_TALK_INTERVAL_MAX = 120f;
     public float FRIEND_DISTANCE_INTERVAL = 1f;
 
     public GroupTalk(BotComponent bot)
         : base(bot)
     {
-        _nextRandomTalkTime = Time.time + 15f;
     }
 
     public bool FriendIsClose
@@ -112,27 +109,11 @@ public class GroupTalk : BotBase
                     return;
                 }
 
-                if (ShallReportNeedHelp(botEnemy))
-                {
-                    return;
-                }
-
-                randomTalk();
+                ShallReportNeedHelp(botEnemy);
             }
         }
     }
 
-    private void randomTalk()
-    {
-        if (_nextRandomTalkTime < Time.time && BotOwner.Memory.IsPeace && Bot.Talk.EnemyTalk.ShallBeChatty())
-        {
-            float delay = UnityEngine.Random.Range(RANDOM_TALK_INTERVAL_MIN, RANDOM_TALK_INTERVAL_MAX);
-            _nextRandomTalkTime = Time.time + delay;
-            Bot.Talk.Say(EPhraseTrigger.MumblePhrase, null);
-        }
-    }
-
-    private float _nextRandomTalkTime;
 
     private void OnDecisionMade(ECombatDecision solo, ESquadDecision squad, ESelfActionType self, Enemy enemy, BotComponent me)
     {
@@ -949,7 +930,7 @@ public class GroupTalk : BotBase
             return;
         }
 
-        if (Bot.HasEnemy && Bot.GoalEnemy.TimeSinceSeen < 120f)
+        if (Bot.HasEnemy && Bot.GoalEnemy.Seen && Bot.GoalEnemy.TimeSinceSeen < 120f)
         {
             return;
         }

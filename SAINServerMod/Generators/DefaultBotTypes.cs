@@ -96,7 +96,7 @@ public static class DefaultBotTypes
             new("RUAF Sentry", ESainWildSpawnType.sentry, 0.66f, "Other", "Russian Armed Forces soldiers on guard posts, alone in the Shoreline gate towers (role sentry)"),
             // Default strength (2026-12-06) from a stat score of each role's hard-difficulty game settings and HP against PMCs,
             // scaled so the Goons sit at 1.0: Wedge, his guards and the Scourge 1.2; Black Division leader, guards and
-            // raiders and operators 1.0 (the 4.1 Black Division mod used 1.0 for all its roles); RUAF 0.85. Their gear (class 5 armor, high-pen ammo) is on top.
+            // raiders and operators 1.0 (the 4.1 Black Division mod used 1.0 for all its roles); RUAF 1.0 (0.85 left them hitting half as often as without SAIN). Their gear (class 5 armor, high-pen ammo) is on top.
             new("Black Division", ESainWildSpawnType.blackDivision, 1f, "Other", "Black Division operators, in squads on Terminal (role blackDivision)"),
             // pmcBotBlackDivSeason (seasonal raiders) and bossWedgeLab (Wedge on Labs) have no entry of their own: the client
             // gives them the Black Division Raider and Wedge settings (see ToESain), so each shows once in the editor.
@@ -107,8 +107,8 @@ public static class DefaultBotTypes
                 "Other",
                 "Black Division raiders on Icebreaker and Labs (roles pmcBotBlackDiv, pmcBotBlackDivSeason)"
             ),
-            new("RUAF Soldier", ESainWildSpawnType.vsRF, 0.85f, "Other", "Russian Armed Forces soldiers, in squads on Terminal (role vsRF)"),
-            new("RUAF Sniper", ESainWildSpawnType.vsRFSniper, 0.85f, "Other", "Russian Armed Forces snipers on rooftops, Terminal (role vsRFSniper)"),
+            new("RUAF Soldier", ESainWildSpawnType.vsRF, 1f, "Other", "Russian Armed Forces soldiers, in squads on Terminal (role vsRF)"),
+            new("RUAF Sniper", ESainWildSpawnType.vsRFSniper, 1f, "Other", "Russian Armed Forces snipers on rooftops, Terminal (role vsRFSniper)"),
             new("Wedge", ESainWildSpawnType.bossWedge, 1.2f, "Bosses", "Black Division boss on Icebreaker and Labs (roles bossWedge, bossWedgeLab)"),
             new("Wedge Guard", ESainWildSpawnType.followerWedgeLab, 1.2f, "Followers", "Wedge's Black Division guards on Labs (role followerWedgeLab)"),
             new(

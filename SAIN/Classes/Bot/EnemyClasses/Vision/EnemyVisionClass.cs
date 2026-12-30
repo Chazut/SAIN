@@ -1,3 +1,4 @@
+using SAIN.Components;
 using SAIN.Preset.Shared.Enums;
 using SAIN.Preset.Shared.GlobalSettings;
 using UnityEngine;
@@ -159,6 +160,10 @@ public class EnemyVisionClass(EnemyData enemyData) : EnemyBase(enemyData, enemyD
             TimeLastSeen = currentTime;
             Enemy.UpdateCurrentEnemyPos(EnemyTransform.Position, currentTime);
             Bot.EnemyController.ObserveVisibleOpponent(Enemy);
+            if (!wasVisible)
+            {
+                GameWorldComponent.Instance?.FightRecorder?.Seen(Enemy, currentTime);
+            }
         }
 
         if (!IsVisible)

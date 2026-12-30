@@ -47,12 +47,17 @@ public class GrenadeCollisionPatch2 : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
     {
+#if SPT5
+        // SPT 5.0: Grenade has its own copy of this and never calls the base method.
+        return AccessTools.Method(typeof(Grenade), nameof(Grenade.OnCollisionHandler));
+#else
         return AccessTools.Method(typeof(Throwable), nameof(Throwable.OnCollisionHandler));
+#endif
     }
 
     [PatchPostfix]
 #if SPT5
-    public static void Patch(Throwable __instance)
+    public static void Patch(Grenade __instance)
     {
         // SPT 5.0: Harmony ___field injection does not work on interop (fields are properties).
         __instance.IgnoreCollisionTrackingTimer = Time.time + 0.35f;
@@ -61,21 +66,6 @@ public class GrenadeCollisionPatch2 : ModulePatch
     {
         ___IgnoreCollisionTrackingTimer = Time.time + 0.35f;
 #endif
-    }
-}
-
-public class TryPlayShootSoundPatch : ModulePatch
-{
-    protected override MethodBase GetTargetMethod()
-    {
-        return AccessTools.Method(typeof(AIData), nameof(AIData.TryPlayShootSound));
-    }
-
-    [PatchPrefix]
-    public static bool PatchPrefix(AIData __instance)
-    {
-        __instance.UseFlare = true;
-        return false;
     }
 }
 

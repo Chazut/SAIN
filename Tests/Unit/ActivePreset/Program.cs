@@ -23,10 +23,10 @@ var server = new SainServerConfigService(helper, store);
 var customs = new PresetService(helper, store, null!);
 var cloner = new SPTarkov.Server.Core.Utils.Cloners.FastCloner();
 var bots = new BotTable { Types = [], Base = null!, Core = null! };
-var generation = new PresetGenerationService(bots, customs, null!, cloner, null!);
+var generation = new PresetGenerationService(bots, null!, customs, null!, cloner, null!);
 var name = $"Snapshot-{Guid.NewGuid():N}";
 var scratch = Directory.CreateTempSubdirectory("SAIN-ActivePreset-");
-var tactics = new TacticalPresetService(new ConfigService(helper, null!) { ModPath = scratch.FullName });
+var tactics = new TacticalPresetService(new ConfigService(helper, null!) { ModPath = scratch.FullName }, server, customs, generation);
 var api = new ActivePresetService(server, customs, generation, tactics, cloner);
 
 try
@@ -35,6 +35,11 @@ try
     var defaults = generation.GenerateDefaults().Single(p => p.Info.Name == "Default");
     server.Config.ForcedPresetName = "Default";
     server.Config.AllowClientEditing = false;
+    foreach (var (preset, level) in new[] { ("Baby Bots", "Easy"), ("Less Difficult", "Normal"), ("Death Wish", "Hard"), ("Default", "Hard") })
+    {
+        server.Config.ForcedPresetName = preset;
+        Check(tactics.Active().Name == level, $"{preset} plays with {level} tactics");
+    }
     var active = await api.GetActivePresetAsync() ?? throw new Exception("Default unavailable");
     var original = SAINJsonUtil.Serialize(defaults.ToBundle());
     Check(!active.Info.IsCustom && !active.Info.CanEditName, "Preserve built-in metadata");
@@ -53,6 +58,11 @@ try
     var json = SAINJsonUtil.Serialize(active);
     await customs.SaveCustomAsync(name, json);
     server.Config.ForcedPresetName = name;
+    Check(tactics.Active().Name == "Hard", "Custom copy of Default");
+    active.Info.BaseSAINDifficulty = SAIN.Preset.Shared.Enums.SAINDifficulty.easy;
+    await customs.SaveCustomAsync(name, SAINJsonUtil.Serialize(active));
+    Check(tactics.Active().Name == "Easy", "Custom copy of Baby Bots");
+    await customs.SaveCustomAsync(name, json);
     tactics.Activate("Off", tactics.Read().Revision);
     var current = GlobalSettingsClass.Instance;
     var custom = await api.GetActivePresetAsync() ?? throw new Exception("Custom unavailable");

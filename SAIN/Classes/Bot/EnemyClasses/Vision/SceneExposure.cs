@@ -13,6 +13,7 @@ internal sealed class SceneExposure
 {
     private const float CacheSeconds = 0.35f;
     private const float MoveThresholdSquared = 1.5f * 1.5f;
+    private const float BrightLevel = 0.6f;
 
     private sealed class Reading
     {
@@ -40,6 +41,7 @@ internal sealed class SceneExposure
         }
     }
 
+#if !SPT5
     private static readonly Vector3[] _probeDirections =
     {
         Vector3.up,
@@ -50,6 +52,7 @@ internal sealed class SceneExposure
         Vector3.right,
     };
     private readonly Color[] _probeColors = new Color[_probeDirections.Length];
+#endif
     private ConditionalWeakTable<Player, Reading> _targets = new();
     private readonly Queue<Reading> _pendingAi = new();
     private int _lastAiFrame = -1;
@@ -225,6 +228,12 @@ internal sealed class SceneExposure
     private float Measure(Vector3 eye)
     {
         float level = -1f;
+#if SPT5
+        bool unlitByDay = false;
+#endif
+#if !SPT5
+        // SPT 5.0 can't read baked light probes: the game build doesn't have those Unity calls, and they throw.
+        // It goes by the sun and the lamps below.
         var probes = LightmapSettings.lightProbes;
         if (probes != null && probes.count > 0)
         {
@@ -239,8 +248,15 @@ internal sealed class SceneExposure
             level = Mathf.Clamp01(sum / _probeColors.Length);
         }
 
+#endif
+#if SPT5
+        // 1.3.5 maps have a new sky object, TOD_Sky.Instance is always empty.
+        var sky = TODSkyProvider.Instance;
+        if (sky != null)
+#else
         var sky = TOD_Sky.Instance;
         if (sky != null && sky.Initialized)
+#endif
         {
             var sun = sky.SunDirection;
             if (sun.sqrMagnitude > 0.5f)
@@ -249,11 +265,26 @@ internal sealed class SceneExposure
                 bool inSun =
                     day > 0f
                     && !Physics.Raycast(eye, sun, 1500f, LayersMaskController.HighPolyWithTerrainMask, QueryTriggerInteraction.Ignore);
+#if SPT5
+                bool openShade =
+                    day > 0f
+                    && !inSun
+                    && !Physics.Raycast(
+                        eye,
+                        Vector3.up,
+                        1500f,
+                        LayersMaskController.HighPolyWithTerrainMask,
+                        QueryTriggerInteraction.Ignore
+                    );
+                level = day * (inSun ? 1f : openShade ? 0.45f : 0.12f);
+                unlitByDay = day >= BrightLevel && !inSun && !openShade;
+#else
                 level = Mathf.Max(level, inSun ? day : 0.12f * day);
+#endif
             }
         }
 
-        if (level >= 0.6f)
+        if (level >= BrightLevel)
         {
             return level;
         }
@@ -320,12 +351,20 @@ internal sealed class SceneExposure
             }
 
             level = Mathf.Clamp01(level + contribution);
-            if (level >= 0.6f)
+            if (level >= BrightLevel)
             {
                 break;
             }
         }
 
+#if SPT5
+        // Without the light probes nothing tells a daylit room from a dark cellar.
+        if (unlitByDay && level < BrightLevel)
+        {
+            return -1f;
+        }
+
+#endif
         return float.IsNaN(level) || float.IsInfinity(level) ? -1f : level;
     }
 

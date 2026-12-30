@@ -31,6 +31,8 @@ namespace SAIN.SAINComponent.Classes.EnemyClasses
         public bool IsZombie, IsVisible, Armed;
         public Vector3? LastKnownPosition = new(0, 0, 0);
         public float KnownDistance, RealDistance, TimeSinceSeen, TimeSinceLastKnownUpdated;
+        public bool Seen = true;
+        public float TimeSinceSeenOrKnown => Seen ? TimeSinceSeen : TimeSinceLastKnownUpdated;
         public StatusDouble Status = new();
         public PathDouble Path = new();
         public bool IsShooter() => Armed && !IsZombie;

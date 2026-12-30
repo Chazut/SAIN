@@ -28,7 +28,9 @@
 
         <MudPaper Elevation="0" Class="spt-panel pa-4 mb-4">
             <MudText Typo="Typo.h6">Tactical difficulty</MudText>
-            <MudText Typo="Typo.body2" Class="spt-muted">Choose a profile to apply it to all players at the game menu. Your SAIN preset stays selected.</MudText>
+            <MudText Typo="Typo.body2" Class="spt-muted">Applies to all players at the game menu. Your SAIN preset stays selected.</MudText>
+            <MudSwitch T="bool" Value="@library.MatchPreset" ValueChanged="SetMatchPreset" Color="Color.Primary" Label="Match the SAIN preset" />
+            <MudText Typo="Typo.body2" Class="spt-muted">Baby Bots gets Easy, Less Difficult gets Normal, the rest get Hard. Pick a profile below to use that one with every preset.</MudText>
             <div class="tactics-profiles">
                 @foreach (var name in BuiltIns)
                 {
@@ -319,12 +321,26 @@
         catch (Exception ex) { Notice(ex.Message, true); }
     }
 
+    private async Task SetMatchPreset(bool enabled)
+    {
+        if (dirty) { Notice("Save or discard your edits before switching profiles.", true); return; }
+        try
+        {
+            Service.SetMatchPreset(enabled, library.Revision);
+            library = Service.Read();
+            Open(library.Active);
+            await Sync.BroadcastPresetChanged(library.Active, EPresetSyncChange.TacticsChanged);
+            Notice(enabled ? "Combat tactics now follow the SAIN preset." : $"{library.Active} tactics stay on with every SAIN preset.");
+        }
+        catch (Exception ex) { Notice(ex.Message, true); }
+    }
+
     private async Task Choose(string name)
     {
         if (dirty) { Notice("Save or discard your edits before switching profiles.", true); return; }
         try
         {
-            if (name != library.Active)
+            if (name != library.Active || library.MatchPreset)
             {
                 Service.Activate(name, library.Revision);
                 library = Service.Read();

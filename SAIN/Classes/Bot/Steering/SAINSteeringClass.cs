@@ -2,6 +2,7 @@
 using SAIN.Components;
 using SAIN.Components.PlayerComponentSpace;
 using SAIN.Models.Enums;
+using SAIN.Preset.Shared.Enums;
 using SAIN.SAINComponent.Classes.EnemyClasses;
 using UnityEngine;
 
@@ -76,6 +77,10 @@ public class SAINSteeringClass : BotComponentClassBase
                 LookToLastHitPos();
                 return true;
 
+            case ESteerPriority.EnemyLastKnownLong when HurtAndWaiting(enemy) && _randomLook.TryGlance(out var glance):
+                LookToPoint(glance);
+                return true;
+
             case ESteerPriority.EnemyLastKnownLong:
             case ESteerPriority.EnemyLastKnown:
                 if (!LookToLastKnownEnemyPosition(enemy))
@@ -96,6 +101,19 @@ public class SAINSteeringClass : BotComponentClassBase
             default:
                 return false;
         }
+    }
+
+    // A hurt bot without anything to heal with waits in cover for a long time. It used to stare at one spot all that time.
+    private bool HurtAndWaiting(Enemy enemy)
+    {
+        return enemy != null
+            && Bot.Decision.CurrentCombatDecision == ECombatDecision.SeekCover
+            && Bot.Decision.CurrentSelfDecision == ESelfActionType.None
+            && Bot.Memory.Health.HealthStatus != ETagStatus.Healthy
+            && Bot.Cover.CoverInUse != null
+            && !Bot.Mover.Moving
+            && !Bot.Suppression.IsSuppressed
+            && enemy.TimeSinceLastKnownUpdated > 8f;
     }
 
     public bool LookToLastKnownEnemyPosition(Enemy enemy)

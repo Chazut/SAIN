@@ -52,4 +52,43 @@ Check(Push(),"another contact cannot inherit the wait");
 waiting.SafePass=contact;
 waiting.CurrentCombatDecision=ECombatDecision.Retreat;
 Check(Push(),"a separate withdrawal does not acquire let-pass priority");
+
+// A squadmate that reloads or heals gets covering fire
+ESquadDecision Order(Action<BotComponent,BotComponent> change=null)
+{
+    var team=new Squad();
+    var mate=new BotComponent("mate",team) { CurrentCombatDecision=ECombatDecision.SeekCover,CurrentSelfDecision=ESelfActionType.Reload };
+    var helper=new BotComponent("helper",team);
+    team.LeaderComponent=mate; team.Members["mate"]=mate; team.Members["helper"]=helper;
+    mate.GoalEnemy=helper.GoalEnemy=new() { Seen=true,TimeSinceSeen=11,SuppressionTarget=new() };
+    mate.CanRushEnemyReloadHeal=helper.CanRushEnemyReloadHeal=false;
+    change?.Invoke(helper,mate);
+    new SquadDecisionClass(helper).GetDecision(out var decision,helper.GoalEnemy);
+    return decision;
+}
+Check(Order()==ESquadDecision.Suppress,"cover a reload");
+Check(Order((_,m)=>m.CurrentSelfDecision=ESelfActionType.FirstAid)==ESquadDecision.Suppress,"cover first aid");
+Check(Order((_,m)=>m.CurrentSelfDecision=ESelfActionType.Surgery)==ESquadDecision.Suppress,"cover surgery");
+Check(Order((_,m)=>m.CurrentSelfDecision=ESelfActionType.None)==ESquadDecision.None,"a mate in cover with free hands needs none");
+Check(Order((_,m)=>{ m.CurrentSelfDecision=ESelfActionType.None; m.CurrentCombatDecision=ECombatDecision.Retreat; })==ESquadDecision.Suppress,"a retreat is still covered");
+Check(Order((h,_)=>h.IsUnderFire=true)==ESquadDecision.None,"a helper under fire looks after himself");
+Check(Order((h,_)=>h.WantsFirstAid=true)==ESquadDecision.None,"a wounded helper heals first");
+Check(Order((h,_)=>h.CurrentCombatDecision=ECombatDecision.DoorTactic)==ESquadDecision.None,"a helper on a door stays on it");
+Check(Order((h,_)=>h.MaySuppress=false)==ESquadDecision.None,"no order the helper cannot fire on");
+Check(Order((h,_)=>h.TARGET_SUPPRESS_TOGGLE=false)==ESquadDecision.None,"suppression switched off");
+Check(Order((h,_)=>h.GoalEnemy.SuppressionTarget=null)==ESquadDecision.None,"no line to the enemy");
+Check(Order((h,_)=>h.AmmoRatio=.4f)==ESquadDecision.None,"too few rounds");
+Check(Order((_,m)=>{ m.HasEarPiece=true; m.Position=new(31); })==ESquadDecision.None
+    && Order((h,m)=>{ h.HasEarPiece=true; m.Position=new(31); })==ESquadDecision.None
+    && Order((h,m)=>{ h.HasEarPiece=true; m.Position=new(29); })==ESquadDecision.Suppress,"only a mate close by");
+
+// An enemy that was only heard was not seen recently, so the squad can act on it
+void OnlyHeard(BotComponent h,BotComponent m)
+{
+    h.GoalEnemy.Seen=false; h.GoalEnemy.TimeSinceSeen=-1;
+    m.CurrentSelfDecision=ESelfActionType.None; m.CurrentCombatDecision=ECombatDecision.Search;
+}
+Check(Order(OnlyHeard)==ESquadDecision.GroupSearch,"join the search for an enemy that was only heard");
+Check(Order((h,m)=>{ OnlyHeard(h,m); h.GoalEnemy.Seen=true; h.GoalEnemy.TimeSinceSeen=9; })==ESquadDecision.None,"a recent sighting keeps the bot on its own plan");
+Check(Order((h,m)=>{ OnlyHeard(h,m); h.CurrentCombatDecision=ECombatDecision.DoorTactic; })==ESquadDecision.None,"a door tactic on that enemy is not broken off");
 Console.WriteLine($"{checks} squad priority, cached assault, roster, authority and personality checks passed.");

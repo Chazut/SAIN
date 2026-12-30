@@ -77,6 +77,7 @@ public class LocationClass : GameWorldBase, IGameWorldClass
                 break;
 
             case "factory4_day":
+            case "factory_event":
                 Location = ELocation.Factory;
                 break;
 
@@ -89,6 +90,8 @@ public class LocationClass : GameWorldBase, IGameWorldClass
                 break;
 
             case "laboratory":
+            case "laboratory_dark":
+            case "laboratory_event":
                 Location = ELocation.Labs;
                 break;
 
@@ -101,6 +104,7 @@ public class LocationClass : GameWorldBase, IGameWorldClass
                 break;
 
             case "sandbox":
+            case "sandbox_start":
                 Location = ELocation.GroundZero;
                 break;
 

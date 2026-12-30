@@ -1,6 +1,8 @@
 using EFT;
 using SAIN.Components;
+using SAIN.Extensions;
 using SAIN.Helpers;
+using SAIN.Preset.Shared.Helpers;
 using UnityEngine;
 
 namespace SAIN.SAINComponent.Classes.Info;
@@ -58,7 +60,7 @@ public class BotProfile : BotBase
         switch (difficulty)
         {
             case BotDifficulty.easy:
-                modifier *= 0.5f;
+                modifier *= WildSpawnType.ToESain().IsEasySameAsNormal() ? 1.0f : 0.5f;
                 break;
 
             case BotDifficulty.normal:

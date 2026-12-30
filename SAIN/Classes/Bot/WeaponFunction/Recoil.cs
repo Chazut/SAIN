@@ -133,7 +133,7 @@ public class Recoil(BotComponent sain) : BotBase(sain)
         float addRecoil = SAINPlugin.LoadedPreset.GlobalSettings.Shoot.BOT_RECOIL_ADD;
         float recoilMod = calcRecoilMod();
         float recoilTotal = weapon.RecoilTotal;
-        float recoilNum = calcRecoilNum(recoilTotal) + addRecoil;
+        float recoilNum = Mathf.Max(0f, calcRecoilNum(recoilTotal) + addRecoil);
         float calcdRecoil = recoilNum * recoilMod;
 
         _currentRecoilVertAngle = RecoilImpulse.Sample(calcdRecoil, Random.value);

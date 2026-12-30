@@ -66,7 +66,7 @@ namespace SAIN.Components {
         public SAIN.SAINComponent.Classes.SAINCoverClass Cover;
         public BotComponent(){Cover=new(this);}
         public object CurrentAction;public Enemy GoalEnemy=new();public ECombatDecision CurrentCombatDecision; public ESelfActionType CurrentSelfDecision;
-        public bool BotActive=true,IsDead=false,GameEnding=false,Allowed=true,Supported=true;
+        public bool BotActive=true,IsDead=false,GameEnding=false,Allowed=true,Supported=true,Authority=true;
         public BotComponent BotOwner=>this;public BotComponent Medical=>this;public BotComponent Memory=>this;
         public BotComponent Player=>this; public BotComponent DoorOpener=>this;
         public BotComponent Medecine=>this; public BotComponent FirstAid=>this; public BotComponent AfterContact=>this;
@@ -91,8 +91,8 @@ namespace SAIN.Components {
     }
 }
 namespace SAIN.SAINComponent.Classes {
-    internal static class TacticalIntegration {internal static bool Allows(BotComponent b)=>b.Allowed;}
-    internal static class TacticalRoleScope { internal static bool Supports(BotComponent b)=>b.Supported; internal static bool AllowsCustomRole(BotComponent b)=>true; internal static bool OwnsNativeCorrections(BotComponent b)=>Supports(b)&&b.Allowed; }
+    internal static class TacticalIntegration {internal static bool Allows(BotComponent b)=>b.Allowed; internal static bool HasNativeAuthority(BotComponent b)=>b.Authority;}
+    internal static class TacticalRoleScope { internal static bool Supports(BotComponent b)=>b.Supported; internal static bool AllowsCustomRole(BotComponent b)=>true; internal static bool OwnsNativeCorrections(BotComponent b)=>Supports(b)&&b.Authority; }
     internal static class LayersMaskController {public const int HighPolyWithTerrainMask=5, Foliage=4;}
     internal class SAINPlugin {public static SAINPlugin LoadedPreset=new();public SAINPlugin GlobalSettings=>this;public SAINPlugin General=>this;public bool LeaveSpottedCover=true;}
     public partial class SAINCoverClass {

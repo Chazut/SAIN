@@ -350,7 +350,7 @@ public partial class SAINBotSuppressClass : BotComponentClassBase
             && distance - exit.distance > OWN_FOLIAGE_MAX_DEPTH;
     }
 
-    private bool CanSuppressEnemy(Enemy Enemy)
+    internal bool CanSuppressEnemy(Enemy Enemy)
     {
         float cap = Disciplined ? 3f : float.PositiveInfinity;
         if (Enemy.Seen && Enemy.TimeSinceSeen <= Mathf.Min(cap, TimeSinceSeenToSuppress))
@@ -489,7 +489,7 @@ public partial class SAINBotSuppressClass : BotComponentClassBase
         }
 
         LastSuppressByEnemy = enemy;
-        float resistedAmount = calcResistance(scaledSupNum, resistance);
+        float resistedAmount = CombatModifiers.Resist(scaledSupNum, resistance);
         clampAndUpdateSuppression(resistedAmount);
     }
 
@@ -639,26 +639,16 @@ public partial class SAINBotSuppressClass : BotComponentClassBase
     {
         float multiplier = Mathf.Clamp(GlobalSettingsClass.Instance.Mind.SUPP_STRENGTH_MULTI, 0.01f, 100f);
         return new TemporaryStatModifiers(
-            (config.PrecisionSpeedCoef * multiplier).Round100(),
-            (config.AccuracySpeedCoef * multiplier).Round100(),
-            (config.GainSightCoef * multiplier).Round100(),
-            (config.ScatteringCoef * multiplier).Round100(),
-            (config.ScatteringCoef * multiplier).Round100(),
+            CombatModifiers.SuppressionCoef(config.PrecisionSpeedCoef, multiplier).Round100(),
+            CombatModifiers.SuppressionCoef(config.AccuracySpeedCoef, multiplier).Round100(),
+            CombatModifiers.SuppressionCoef(config.GainSightCoef, multiplier).Round100(),
+            CombatModifiers.SuppressionCoef(config.ScatteringCoef, multiplier).Round100(),
+            CombatModifiers.SuppressionCoef(config.ScatteringCoef, multiplier).Round100(),
             config.VisibleDistCoef,
             config.HearingDistCoef
         );
     }
 
-    private static float calcResistance(float value, float resistance)
-    {
-        if (value == 1f)
-        {
-            return 1f;
-        }
-
-        resistance = Mathf.Clamp01(resistance);
-        return Mathf.Lerp(value, 0f, resistance);
-    }
 
     private void EnemyRemoved(string profileId, Enemy enemy)
     {

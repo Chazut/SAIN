@@ -39,8 +39,8 @@ public class ElevationVisionSettings : SAINSettingsBase<ElevationVisionSettings>
     [DataMember]
     [Name("Low Elevation Vision Modifier")]
     [Description(
-        "Bots will see sprinting players this much slower when the enemy's altitude is lower than the bot when the vision angle difference is equal or greater than LowElevationMaxAngle. "
-            + "Higher is slower speed, so 0.85 would result in bots taking 15% shorter to spot an enemy"
+        "How long bots take to spot an enemy below them, once the enemy is LowElevationMaxAngle or more below their line of sight. "
+            + "Lower is faster: 0.75 means they need 25% less time, 1 means no difference."
     )]
     [MinMax(0.01f, 1f, 100f)]
     public float LowElevationVisionModifier = 0.75f;

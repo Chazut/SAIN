@@ -57,7 +57,7 @@ internal static class ServerRoundTrip
         }
 
         // Exercise the HTTP callbacks and client serializers without starting a game or writing to the installation.
-        var routes = new SAINCallbacks(new JsonUtil([]), null!, generation, null!, null!, null!, server, tactics, null!);
+        var routes = new SAINCallbacks(new JsonUtil([]), null!, generation, null!, null!, null!, server, tactics, null!, null);
         server.Config.ForcedPresetName = "Default";
         server.Config.AllowClientEditing = false;
         server.Config.EditAllowlist.Add("editor");

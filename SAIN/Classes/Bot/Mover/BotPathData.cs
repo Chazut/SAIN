@@ -572,11 +572,17 @@ public partial class BotPathDataManual(BotComponent bot, IBotPathFinder pathFind
                 }
                 else if (timeSinceNoMove > movement.BOT_NOMOVE_TRYJUMP_TIME)
                 {
-                    Bot.Mover.TryJump();
+                    if (movement.JUMP_TOGGLE && Bot.Info.FileSettings.Move.JUMP_TOGGLE)
+                    {
+                        Bot.Mover.TryJump();
+                    }
                 }
                 else if (canTryVault && timeSinceNoMove > movement.BOT_NOMOVE_TRYVAULT_TIME)
                 {
-                    Bot.Mover.TryVault();
+                    if (movement.VAULT_UNSTUCK_TOGGLE && Bot.Info.FileSettings.Move.VAULT_UNSTUCK_TOGGLE)
+                    {
+                        Bot.Mover.TryVault();
+                    }
                 }
             }
         }

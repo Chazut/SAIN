@@ -9,10 +9,13 @@ public sealed class TacticalLibrary
     public long Revision { get; set; }
     public bool HumanOpponentsOnly { get; set; }
     public string Active { get; set; } = "Hard";
+
+    /// <summary>The tactics follow the SAIN preset's difficulty. On until somebody picks tactics on the page.</summary>
+    public bool MatchPreset { get; set; }
     public List<TacticalProfile> Profiles { get; set; } = [];
 }
 
-public sealed class TacticalPresetStore(string path)
+public sealed class TacticalPresetStore(string path, Func<string>? presetTactics = null)
 {
     private readonly object _gate = new();
     private static readonly JsonSerializerOptions _json = new() { WriteIndented = true };
@@ -36,7 +39,7 @@ public sealed class TacticalPresetStore(string path)
 
         if (!File.Exists(path))
         {
-            return _cached = new TacticalLibrary();
+            return _cached = new TacticalLibrary { MatchPreset = presetTactics != null };
         }
 
         using var input = File.OpenRead(path);
@@ -78,6 +81,11 @@ public sealed class TacticalPresetStore(string path)
         return _cached = state;
     }
 
+    private string ActiveName(TacticalLibrary data)
+    {
+        return data.MatchPreset && presetTactics != null ? presetTactics() : data.Active;
+    }
+
     private static TacticalLibrary Copy(TacticalLibrary current)
     {
         return new()
@@ -85,6 +93,7 @@ public sealed class TacticalPresetStore(string path)
             Version = current.Version,
             Revision = current.Revision,
             Active = current.Active,
+            MatchPreset = current.MatchPreset,
             HumanOpponentsOnly = current.HumanOpponentsOnly,
             Profiles = current.Profiles.Select(p => p.Copy()).ToList(),
         };
@@ -94,7 +103,9 @@ public sealed class TacticalPresetStore(string path)
     {
         lock (_gate)
         {
-            return Copy(Load());
+            var copy = Copy(Load());
+            copy.Active = ActiveName(copy);
+            return copy;
         }
     }
 
@@ -109,7 +120,7 @@ public sealed class TacticalPresetStore(string path)
         {
             var current = Load();
             humanOpponentsOnly = current.HumanOpponentsOnly;
-            return Select(current, current.Active);
+            return Select(current, ActiveName(current));
         }
     }
 
@@ -189,7 +200,27 @@ public sealed class TacticalPresetStore(string path)
 
     public void Activate(string name, long revision)
     {
-        Change(revision, state => state.Active = Select(state, name).Name);
+        Change(
+            revision,
+            state =>
+            {
+                state.Active = Select(state, name).Name;
+                state.MatchPreset = false;
+            }
+        );
+    }
+
+    /// <summary>Turning it off keeps the tactics that were in use.</summary>
+    public void SetMatchPreset(bool enabled, long revision)
+    {
+        Change(
+            revision,
+            state =>
+            {
+                state.Active = ActiveName(state);
+                state.MatchPreset = enabled;
+            }
+        );
     }
 
     private void Change(long revision, Action<TacticalLibrary> edit)

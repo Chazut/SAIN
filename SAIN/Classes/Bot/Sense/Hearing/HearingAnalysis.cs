@@ -32,7 +32,7 @@ public class HearingAnalysis(HearingSensor hearingSensor) : BotSubClass<HearingS
 
             if (sound.Sound.UseGaitRange)
             {
-                return movement.GaitBasedRange && DetectGaitSound(sound);
+                return movement.GaitBasedRange && !ShallLimitAI(sound) && DetectGaitSound(sound);
             }
         }
 
@@ -55,6 +55,8 @@ public class HearingAnalysis(HearingSensor hearingSensor) : BotSubClass<HearingS
         float ConditionModifier = CalcConditionMod(sound.SoundType);
         float OcclusionModifier = CalcOcclusionMod(sound.Enemy, sound.SoundType);
         float FinalModifier = Mathf.Clamp(
+            // CurrentHearingSense (in CalcConditionMod) has this modifier in it already, so every hearing setting works squared:
+            // 0.65 hears 0.42 as far. Every preset is tuned around that, so taking one out means retuning them all.
             1.0f * EnvironmentModifier * ConditionModifier * OcclusionModifier * Bot.Info.Difficulty.HearingDistanceModifier,
             _settings.HEAR_MODIFIER_MIN_CLAMP,
             _settings.HEAR_MODIFIER_MAX_CLAMP
@@ -119,6 +121,8 @@ public class HearingAnalysis(HearingSensor hearingSensor) : BotSubClass<HearingS
         float occlusion = sound.Enemy.InLineOfSight ? 1f : .8f;
         float range =
             sound.Sound.BaseRangeWithVolume
+            * ListenerHearing()
+            * Bot.Info.Difficulty.HearingDistanceModifier
             * environment
             * occlusion
             * FootstepAudibility.Listener(
@@ -275,17 +279,14 @@ public class HearingAnalysis(HearingSensor hearingSensor) : BotSubClass<HearingS
         return result;
     }
 
+    private float ListenerHearing()
+    {
+        return (BotOwner?.Settings?.Current?.CurrentHearingSense ?? 1f) * Bot.Info.FileSettings.Core.HearingDistanceMulti;
+    }
+
     private float CalcConditionMod(SAINSoundType SoundType)
     {
-        float modifier = 1f;
-        float? currentHearSense = BotOwner?.Settings?.Current?.CurrentHearingSense;
-
-        if (currentHearSense != null)
-        {
-            modifier *= currentHearSense.Value;
-        }
-
-        modifier *= Bot.Info.FileSettings.Core.HearingDistanceMulti;
+        float modifier = ListenerHearing();
 
         if (SoundType != SAINSoundType.Shot)
         {

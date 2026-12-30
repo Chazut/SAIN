@@ -216,7 +216,7 @@ public partial class GrenadeThrowDecider : BotSubClass<BotGrenadeManager>, IBotD
                 return false;
             }
         }
-        else if (enemy.TimeSinceSeen < Bot.Info.FileSettings.Grenade.TimeSinceSeenBeforeThrow)
+        else if (enemy.Seen && enemy.TimeSinceSeen < Bot.Info.FileSettings.Grenade.TimeSinceSeenBeforeThrow)
         {
             reason = "enemySeenRecent";
             return false;

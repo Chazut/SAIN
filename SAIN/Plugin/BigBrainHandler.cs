@@ -561,17 +561,25 @@ public static class BigBrainHandler
             bool useVanillaLayers
         )
         {
-            if (useVanillaLayers)
-            {
-                BrainManager.RemoveLayers(SAINLayerNames, brainNames, roles);
-                BrainManager.RestoreLayers([.. layerNames, "Exfiltration"], brainNames, roles);
-            }
-            else
+            if (!useVanillaLayers)
             {
                 CheckExtractEnabled(layerNames);
+            }
 
-                BrainManager.RestoreLayers(SAINLayerNames, brainNames, roles);
-                BrainManager.RemoveLayers(layerNames, brainNames, roles);
+            // One brain at a time: BigBrain skips the whole request when an older rule already covers any one of the brains for any of the roles.
+            foreach (string brainName in brainNames)
+            {
+                List<string> brain = [brainName];
+                if (useVanillaLayers)
+                {
+                    BrainManager.RemoveLayers(SAINLayerNames, brain, roles);
+                    BrainManager.RestoreLayers([.. layerNames, "Exfiltration"], brain, roles);
+                }
+                else
+                {
+                    BrainManager.RestoreLayers(SAINLayerNames, brain, roles);
+                    BrainManager.RemoveLayers(layerNames, brain, roles);
+                }
             }
         }
 

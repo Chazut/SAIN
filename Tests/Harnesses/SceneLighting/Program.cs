@@ -17,12 +17,24 @@ float Scene(params Light[] lights)
     sampler.RefreshFixtures(Time.time);
     return sampler.Read(target, Vector3.up, Time.time, false);
 }
-TOD_Sky.Instance = null;
+void Sky(TOD_Sky? sky)
+{
+#if SPT5
+    TODSkyProvider.Instance = sky;
+#else
+    TOD_Sky.Instance = sky;
+#endif
+}
+Sky(null);
 Check(Scene() < 0, "missing signals defer to native");
 Near(ExposureResponse.Multiplier(float.NaN, 50), 1, "invalid exposure defers to native");
 LightmapSettings.lightProbes = new LightProbes();
 LightProbes.Intensity = 0.4f;
+#if SPT5
+Check(Scene() < 0, "SPT 5.0 has no light probes to read, so they are left alone");
+#else
 Near(Scene(), .4f, "baked illumination");
+#endif
 LightmapSettings.lightProbes = null;
 fixture.transform.position = new Vector3(1, 1, 0);
 Physics.Wall = true;
@@ -76,9 +88,27 @@ Check(
     ExposureResponse.Check(10, 20, false, true, 15, 15, 15, false, false) == ExposureReason.Sample,
     "future timestamps do not grant memory"
 );
-TOD_Sky.Instance = new() { SunDirection = Vector3.up };
+Sky(new TOD_Sky { SunDirection = Vector3.up });
 Physics.Roof = true;
 UnityEngine.Object.Scene = [];
+#if SPT5
+Check(Scene() < 0, "SPT 5.0 can't tell a daylit room from a cellar, so it is left alone");
+Physics.Roof = false;
+Near(Scene(), 1, "full sun");
+Physics.Shade = true;
+Sky(new TOD_Sky { SunDirection = new Vector3(.8f, .6f, 0) });
+Near(Scene(), .45f, "shade under the open sky is not dark");
+Physics.Wall = true;
+Near(Scene(fixture), .45f, "a lamp out of view doesn't make daylight dark");
+Physics.Wall = false;
+Physics.Shade = false;
+Physics.Roof = true;
+Sky(new TOD_Sky { SunDirection = Vector3.down });
+Near(Scene(), 0, "night without lamps stays dark");
+Sky(new TOD_Sky { SunDirection = Vector3.up });
+#else
+Near(Scene(), .12f, "shade by day without light probes");
+#endif
 foreach (bool nvg in new[]{ false, true })
 foreach (bool lamp in new[]{ false, true })
 foreach (float hitAge in new[]{ 8f, 8.01f })
@@ -91,5 +121,7 @@ foreach (float seenAge in new[]{ 10f, 10.01f })
 }
 Check(ExposureResponse.Multiplier(0,6)==1 && System.Math.Abs(ExposureResponse.Multiplier(0,30)-1.35f)<.00001
     && ExposureResponse.Multiplier(0,31)==ExposureResponse.Multiplier(0,30), "Six to thirty metres, capped at 1.35");
+// By night every sample has a reading, on both game versions.
+Sky(new TOD_Sky { SunDirection = Vector3.down });
 SamplingChecks.RunCrowdedScene(Check);
 Console.WriteLine($"Scene lighting: {checks} checks passed.");

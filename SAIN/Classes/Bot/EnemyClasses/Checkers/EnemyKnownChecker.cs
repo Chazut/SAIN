@@ -37,12 +37,15 @@ public partial class EnemyKnownChecker(EnemyData enemyData)
 
         _searchWatchUsed = monitor;
         bool released = LastSearchRelease != null && Enemy.Events.OnEnemyKnownChanged.Value;
-        SetEnemyKnown(enemyKnown && LastSearchRelease == null, currentTime);
+        _knownLastTick = enemyKnown && LastSearchRelease == null;
+        SetEnemyKnown(_knownLastTick, currentTime);
         if (released)
         {
             Enemy.Bot.Search.Decider.ReportTacticalSearch(Enemy, LastSearchRelease, 0f, 0f);
         }
     }
+
+    private bool _knownLastTick;
 
     public void Dispose(BotComponent bot)
     {
@@ -55,6 +58,7 @@ public partial class EnemyKnownChecker(EnemyData enemyData)
         {
             ClearSearchWatch();
             _searchWatchUsed = false;
+            _knownLastTick = false;
             SetEnemyKnown(false, Time.time);
         }
     }
@@ -87,7 +91,11 @@ public partial class EnemyKnownChecker(EnemyData enemyData)
 
 #if SPT5
         // SPT 5.0 [own change 2026-12-17, not upstream]: let go of a far enemy that never comes closer (see FarAndNotClosing)
-        if (!watching && !searching && FarAndNotClosing(currentTime))
+        if (watching || (searching && BotIsSearchingForMe()))
+        {
+            FarGivenUp = false;
+        }
+        else if (FarAndNotClosing(currentTime))
         {
             return false;
         }
@@ -119,19 +127,21 @@ public partial class EnemyKnownChecker(EnemyData enemyData)
     // Seeing it again, it closing in or it shooting at the bot restarts the timer. Bots searching for it are left alone.
     private const float FAR_ENEMY_DISTANCE = 100f;
     private const float FAR_ENEMY_GIVE_UP_SEC = 60f;
-    private float _lastNearOrThreat = -1f;
+    private FarEnemyGiveUp _farGiveUp = new();
+
+    // While this is set, new information about the enemy must not make it known: the next tick would only drop it again.
+    // Letting go clears the enemy's places, so it has to outlast the ticks without one.
+    internal bool FarGivenUp { get; private set; }
 
     private bool FarAndNotClosing(float currentTime)
     {
-        if (_lastNearOrThreat < 0f
-            || Enemy.RealDistance <= FAR_ENEMY_DISTANCE
-            || Enemy.IsVisible
-            || Enemy.Status.ShotAtMeRecently)
-        {
-            _lastNearOrThreat = currentTime;
-            return false;
-        }
-        return currentTime - _lastNearOrThreat > FAR_ENEMY_GIVE_UP_SEC;
+        return FarGivenUp = _farGiveUp.ShallGiveUp(
+            currentTime,
+            _knownLastTick,
+            Enemy.KnownPlaces.TimeLastKnownUpdated,
+            Enemy.RealDistance <= FAR_ENEMY_DISTANCE || Enemy.IsVisible || Enemy.Status.ShotAtMeRecently,
+            FAR_ENEMY_GIVE_UP_SEC
+        );
     }
 
 #endif

@@ -26,7 +26,7 @@ internal class FightZombiesAction(BotOwner bot) : BotAction(bot, "Fight Zombies"
         }
 
         // A zombie that stays out of sight is not coming. The bot walks up until it can see it.
-        if (!enemy.IsVisible && enemy.TimeSinceSeen > HUNT_UNSEEN_TIME)
+        if (!enemy.IsVisible && enemy.TimeSinceSeenOrKnown > HUNT_UNSEEN_TIME)
         {
             if (enemy.LastKnownPosition == null || IsAheadOfSquad(enemy.LastKnownPosition.Value))
             {

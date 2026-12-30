@@ -66,7 +66,7 @@
 /* ---- Server settings: fill the width with a responsive two-column grid ---- */
 .sain-settings-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr));
     gap: 16px;
     align-items: start;
 }
@@ -635,6 +635,32 @@
     color: #d4d4d8;
     margin: 6px 0;
     line-height: 1.5;
+}
+
+.sain-release-steps {
+    list-style: decimal;
+}
+
+.sain-release-table {
+    margin: 8px 0;
+    overflow-x: auto;
+}
+
+.sain-release-table table {
+    border-collapse: collapse;
+    color: #d4d4d8;
+}
+
+.sain-release-table th,
+.sain-release-table td {
+    padding: 6px 12px;
+    border: 1px solid var(--spt-border, #27272a);
+    text-align: left;
+    vertical-align: top;
+}
+
+.sain-release-table th {
+    color: #f8fafc;
 }
 
 .sain-release-empty {

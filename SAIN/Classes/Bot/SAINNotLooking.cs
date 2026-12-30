@@ -1,5 +1,6 @@
 using EFT;
 using SAIN.Preset.Shared.GlobalSettings.Categories.Look;
+using SAIN.SAINComponent.Classes.EnemyClasses;
 using UnityEngine;
 
 namespace SAIN.SAINComponent.Classes;
@@ -11,9 +12,19 @@ public static class SAINNotLooking
         get { return SAINPlugin.LoadedPreset.GlobalSettings.Look; }
     }
 
-    public static float GetSpreadIncrease(IPlayer person, BotOwner botOwner)
+    /// <summary>
+    /// Extra spread in meters while the enemy looks away, for the first seconds a bot has them in sight.
+    /// </summary>
+    public static float GetSpreadIncrease(Enemy enemy)
     {
-        if (Settings.NotLooking.NotLookingToggle && CheckIfPlayerNotLooking(person, botOwner))
+        if (
+            Settings.NotLooking.NotLookingToggle
+            && enemy != null
+            && !enemy.IsAI
+            && enemy.IsVisible
+            && Time.time - enemy.Vision.VisibleStartTime <= Settings.NotLooking.NotLookingTimeLimit
+            && LooksAway(enemy.EnemyPlayer, enemy.BotOwner)
+        )
         {
             return Settings.NotLooking.NotLookingAccuracyAmount;
         }
@@ -23,7 +34,7 @@ public static class SAINNotLooking
 
     public static float GetVisionSpeedDecrease(EnemyInfo enemyInfo)
     {
-        if (CheckIfPlayerNotLooking(enemyInfo))
+        if (Settings.NotLooking.NotLookingToggle && CheckIfPlayerNotLooking(enemyInfo))
         {
             return Settings.NotLooking.NotLookingVisionSpeedModifier;
         }
@@ -31,19 +42,10 @@ public static class SAINNotLooking
         return 1f;
     }
 
-    private static bool CheckIfPlayerNotLooking(IPlayer player, BotOwner botOwner)
+    private static bool LooksAway(IPlayer player, BotOwner botOwner)
     {
-        if (player == null || botOwner == null)
-        {
-            return false;
-        }
-
-        if (botOwner.EnemiesController.EnemyInfos.TryGetValue(player, out EnemyInfo enemyInfo))
-        {
-            return CheckIfPlayerNotLooking(enemyInfo);
-        }
-
-        return false;
+        Vector3 botDir = botOwner.Position - player.Position;
+        return Vector3.Angle(botDir, player.LookDirection) >= Settings.NotLooking.NotLookingAngle;
     }
 
     private static bool CheckIfPlayerNotLooking(EnemyInfo enemyInfo)
@@ -65,12 +67,7 @@ public static class SAINNotLooking
             || !enemyInfo.IsVisible
         )
         {
-            Vector3 lookDir = player.LookDirection.normalized;
-            Vector3 playerPos = player.Position;
-            Vector3 botPos = enemyInfo.Owner.Position;
-            Vector3 botDir = (botPos - playerPos).normalized;
-            float angle = Vector3.Angle(botDir, lookDir);
-            return angle >= Settings.NotLooking.NotLookingAngle;
+            return LooksAway(player, enemyInfo.Owner);
         }
 
         return false;

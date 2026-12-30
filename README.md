@@ -79,8 +79,11 @@ Press **F6** or open **SAIN > Presets** in the SPT server's web interface. Both 
 | Give the whole raid a tougher baseline | Try **I Like Pain** or **Death Wish**. |
 | Keep your preferred aim settings but see fewer tactical pushes | Keep your SAIN preset and lower the difficulty under **Combat tactics**. |
 | Keep vanilla behavior for a particular group | Search for **Vanilla** in the preset editor, choose the group and restart the game. |
+| Make every headshot count, even from bots SAIN doesn't control | Turn off **Headshot Protection from Vanilla Bots**. The game cancels headshots on you from Sniper Scavs, and SAIN leaves that alone by default. Hits from SAIN bots always count. |
 
 For a first raid, try **Default** and change one setting at a time. Editing a built-in tactical profile creates a personal copy. Save it and select it under **Custom profiles**. You can also import your old COMET profile as a draft.
+
+Does a bot feel wrong? SAIN saves a small debug zip after each raid, [here's how to send it](docs/Debug-zip.md).
 
 [Preset and Combat Tactics guide](docs/Tactical-presets.md) · [Changes to older settings](docs/Legacy-settings.md)
 

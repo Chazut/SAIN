@@ -22,6 +22,7 @@ namespace SAINServerMod.Generators;
 [Injectable(InjectionType.Singleton, TypePriority = OnLoadOrder.PostLoad + 5)]
 public sealed class PresetGenerationService(
     BotTable botTable,
+    GlobalTable globalTable,
     PresetService presetService,
     SAINPresetWebSocketHandler webSocket,
     ICloner cloner,
@@ -30,6 +31,10 @@ public sealed class PresetGenerationService(
 {
     // Modded bot types registered through the interop
     private readonly List<BotTypeInfo> _registered = [];
+
+    // [CopyValue] settings the server had no value for under any name
+    private readonly HashSet<string> _uncopied = [];
+
     private static readonly ESainBotDifficulty[] _difficulties =
     [
         ESainBotDifficulty.easy,
@@ -60,6 +65,12 @@ public sealed class PresetGenerationService(
         {
             GenerateDefaults();
             logger.Success($"[SAIN] Generated {Presets.Count} default presets");
+            if (_uncopied.Count > 0)
+            {
+                logger.Warning(
+                    $"[SAIN] No usable server value for {string.Join(", ", _uncopied.Order())}. These use SAIN's own defaults for every bot."
+                );
+            }
         }
         catch (Exception ex)
         {
@@ -125,8 +136,10 @@ public sealed class PresetGenerationService(
 
                 if (defaults != null)
                 {
-                    SettingsCopier.CopyValues(defaults, pair.Value, SettingsCopier.ShouldCopyDefault);
+                    SettingsCopier.CopyValues(defaults, pair.Value, SettingsCopier.ShouldCopyDefault, _uncopied);
                 }
+
+                BotPresetValues.Apply(globalTable?.BotPresets, botType.WildSpawnType, pair.Key, pair.Value);
             }
 
             result[botType.WildSpawnType] = group;

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../SAIN/Helpers/CombatModifiers.cs" />
+    <Compile Include="../../../SAIN/Classes/Bot/EnemyClasses/Checkers/FarEnemyGiveUp.cs" />
+    <Compile Include="../../../SAIN/Classes/Bot/Medical/AimHitEffectClass.cs" />
+  </ItemGroup>
+</Project>

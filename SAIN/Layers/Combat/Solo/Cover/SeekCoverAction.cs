@@ -29,7 +29,7 @@ internal class SeekCoverAction(BotOwner bot) : BotAction(bot, nameof(SeekCoverAc
 
         if (Bot.Cover.CoverInUse == null)
         {
-            if (!Bot.Mover.Running && !Bot.Mover.ActivePath?.Crawling != true)
+            if (!Bot.Mover.Running && Bot.Mover.ActivePath?.Crawling != true)
             {
                 Bot.Mover.Pose.SetPoseToCover(enemy);
             }
@@ -146,12 +146,12 @@ internal class SeekCoverAction(BotOwner bot) : BotAction(bot, nameof(SeekCoverAc
     private bool checkLeanIntoObject(LeanSetting lean)
     {
         Vector3 headPos = Bot.Transform.EyePosition;
-        Vector3 rayEnd = lean == LeanSetting.Right ? Bot.Transform.Right() : Bot.Transform.Left();
+        Vector3 leanDirection = lean == LeanSetting.Right ? Bot.Transform.Right() : Bot.Transform.Left();
         switch (lean)
         {
             case LeanSetting.Right:
             case LeanSetting.Left:
-                return Vector.Raycast(headPos, rayEnd * RAYCAST_LEAN_HITOBJECT_DIST, LayersMaskController.HighPolyWithTerrainMask);
+                return Vector.Raycast(headPos, headPos + leanDirection * RAYCAST_LEAN_HITOBJECT_DIST, LayersMaskController.HighPolyWithTerrainMask);
 
             default:
                 return false;

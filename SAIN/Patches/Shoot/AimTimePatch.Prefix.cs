@@ -21,7 +21,7 @@ public partial class AimTimePatch
             return true;
         }
 
-        __result = CalculateAim(bot, dist, ang, __instance._lastFrameMove, __instance._aimingOnWay, __instance._nextAimingDelay);
+        __result = CalculateAim(bot, dist, ang, __instance._lastFrameMove, __instance.IsPanic, __instance._nextAimingDelay);
 
         // We skip EFT's CalcTimeShoot, which consumes this delay once and records the final aim time.
         __instance._nextAimingDelay = 0f;

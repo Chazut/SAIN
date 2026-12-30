@@ -186,6 +186,24 @@ Require("BotComponent","ReleaseTacticalActions","EnemyDecisionClass.ResetTactica
 Require("EnemyDecisionClass","ResetTacticalState","HiddenCombatMovement.Reset");
 Require("SelfActionDecisionClass","ChooseCombatCare","EnemyHearing.HeardNearbyFootstep");
 Require("EnemyDecisionClass","TryExecuteTactic","EnemyDecisionClass.shallThrowGrenade","EnemyDecisionClass.shallShiftCover","EnemyDecisionClass.shallSearch");
+IEnumerable<Instruction> Body(string type, string method) => module.GetTypes().Single(t => t.Name == type).Methods.Single(m => m.Name == method).Body.Instructions;
+// On purpose: the hearing settings count twice (also in the hearing sense), as in 4.5.1. Every preset is tuned around it.
+if (!module.GetTypes().Where(t => t.Name == "HearingAnalysis").SelectMany(t => t.Methods).Where(m => m.HasBody)
+    .SelectMany(m => m.Body.Instructions).Any(i => i.Operand is MethodReference { Name: "get_HearingDistanceModifier" }))
+    missing.Add("HearingAnalysis lost the second use of the hearing settings");
+// A ray to a bare direction ends at the middle of the map.
+if (!Body("SeekCoverAction", "checkLeanIntoObject").Any(i => i.Operand is MethodReference { Name: "op_Addition" }))
+    missing.Add("The lean check must cast from the head, not to a world position made of a direction");
+if (!module.GetTypes().Where(t => t.Name == "AimTimePatch").SelectMany(t => t.Methods).Where(m => m.HasBody)
+    .SelectMany(m => m.Body.Instructions).Any(i => i.Operand is MemberReference { Name: "TIME_COEF_IF_MOVE" or "get_TIME_COEF_IF_MOVE" }))
+    missing.Add("Aim time while moving must use the aim time setting, not the scatter one");
+Require("SAINNotLooking", "GetVisionSpeedDecrease", "SAINNotLooking.CheckIfPlayerNotLooking");
+if (!Body("SAINNotLooking", "GetVisionSpeedDecrease").Any(i => i.Operand is MemberReference { Name: "NotLookingToggle" }))
+    missing.Add("Slower sight on targets that look away must follow its switch");
+if (!module.GetTypes().Where(t => t.Name.StartsWith("<TrackBullet>")).SelectMany(t => t.Methods).Where(m => m.HasBody)
+    .SelectMany(m => m.Body.Instructions).Any(i => i.Operand is MethodReference { Name: "EndOfStretch" }))
+    missing.Add("A bullet's last stretch must end where it hit");
+checkedCalls += 5;
 // One native tick source must apply recoil decay. A second call site would change the rate.
 var recoilType = module.Types.Single(t => t.Name == "Recoil");
 var impulse = recoilType.Methods.Single(m => m.Name == "calculateRecoil").Body.Instructions;

@@ -25,6 +25,7 @@ public class SearchPathFinder : BotSubClass<SearchClass>
 
     public void UpdateSearchDestination(Enemy enemy)
     {
+        CheckNewerPlace(enemy);
         if (!SearchedTargetPosition)
         {
             checkFinishedSearch(enemy);
@@ -34,6 +35,19 @@ public class SearchPathFinder : BotSubClass<SearchClass>
         {
             _nextCheckPosTime = Time.time + 4f;
         }
+    }
+
+    // A new sound or sighting moves a running search there, it doesn't end it
+    private void CheckNewerPlace(Enemy enemy)
+    {
+        EnemyPlace lastKnown = enemy.KnownPlaces.LastKnownPlace;
+        if (lastKnown == null || lastKnown == TargetPlace || lastKnown.HasArrivedPersonal || lastKnown.HasArrivedSquad)
+        {
+            return;
+        }
+
+        TargetPlace = lastKnown;
+        FinishedPeeking = false;
     }
 
     private void checkFinishedSearch(Enemy enemy)
@@ -57,12 +71,6 @@ public class SearchPathFinder : BotSubClass<SearchClass>
         }
 
         EnemyPlace targetPlace = TargetPlace;
-        if (targetPlace == null || targetPlace != lastKnown)
-        {
-            Reset();
-            return;
-        }
-
         if (targetPlace.DistanceToBot <= ARRIVE_DISTANCE && enemy.Path.PathCornerCount <= 2)
         {
             enemy.KnownPlaces.SetPlaceAsSearched(targetPlace);

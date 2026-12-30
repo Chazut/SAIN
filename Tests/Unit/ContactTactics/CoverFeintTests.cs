@@ -338,6 +338,7 @@ internal static class CoverFeintTests
         Check(CoverFeintPolicy.MateEngaging("A", "A", true, 30)
             && CoverFeintPolicy.MateEngaging("A", "A", false, 4.999)
             && !CoverFeintPolicy.MateEngaging("A", "A", false, 5)
+            && !CoverFeintPolicy.MateEngaging("A", "A", false, -1)
             && !CoverFeintPolicy.MateEngaging("A", "B", true, 0),
             "only squadmates on the same target qualify, including brief sight loss");
         Check(

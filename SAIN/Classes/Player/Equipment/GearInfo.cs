@@ -51,7 +51,7 @@ public class GearInfo
         WaitForSeconds wait = new(GEAR_UPDATE_FREQ);
         while (true)
         {
-            HasEarPiece = GetItem(EquipmentSlot.Earpiece) != null;
+            HasEarPiece = GetItem(EquipmentSlot.Earpiece) != null || HelmetHasHeadset(GetItem(EquipmentSlot.Headwear));
 
             yield return null;
 
@@ -130,6 +130,36 @@ public class GearInfo
         return _equipment.GetSlot(slot).ContainedItem;
     }
 
+    /// <summary>
+    /// Some headsets clip onto the helmet (Ops-Core RAC, Team Wendy ComTac) and leave the earpiece slot empty.
+    /// </summary>
+    private bool HelmetHasHeadset(Item helmet)
+    {
+        if (helmet == null)
+        {
+            return false;
+        }
+
+        _helmetItems.Clear();
+#if SPT5
+        helmet.GetAllItemsNonAlloc<Item>(_helmetItems);
+#else
+        helmet.GetAllItemsNonAlloc(_helmetItems);
+#endif
+        bool found = false;
+        for (int i = 0; i < _helmetItems.Count && !found; i++)
+        {
+#if SPT5
+            found = _helmetItems[i]?.TryCast<Headphones>() != null;
+#else
+            found = _helmetItems[i] is Headphones;
+#endif
+        }
+
+        _helmetItems.Clear();
+        return found;
+    }
+
     private int findMaxAC(Item item)
     {
         if (item == null)
@@ -162,8 +192,10 @@ public class GearInfo
     // SPT 5.0: IL2CPP list, filled in place by the game.
     private readonly Il2CppSystem.Collections.Generic.List<FaceShieldComponent> _faceShieldComponents = new();
     private readonly Il2CppSystem.Collections.Generic.List<ArmorComponent> _armorList = new();
+    private readonly Il2CppSystem.Collections.Generic.List<Item> _helmetItems = new();
 #else
     private readonly List<FaceShieldComponent> _faceShieldComponents = new();
     private readonly List<ArmorComponent> _armorList = new();
+    private readonly List<Item> _helmetItems = new();
 #endif
 }

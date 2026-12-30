@@ -256,7 +256,7 @@ public partial class BotComponent : BotComponentBase, ISPlayer
                     {
                         var preset = SAINPlugin.LoadedPreset;
                         _nextSpawnPresetCheck = currentTime + 2f;
-                        if (preset != null && Info.FileSettings != null && TacticalRoleScope.OwnsNativeCorrections(this))
+                        if (preset != null && Info.FileSettings != null)
                         {
                             Talk.EnemyTalk.ApplyCurrentPreset(preset);
                             Grenade.GrenadeThrowDecider.ApplyCurrentPreset(preset);
