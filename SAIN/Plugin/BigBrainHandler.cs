@@ -207,6 +207,10 @@ public static class BigBrainHandler
             ToggleVanillaLayersForAllBots();
             // A restore for a whole category also drops the modded exclusions that share its brains.
             ForEachModdedBotType((_, brains, layers, roles) => ToggleVanillaLayers(brains, layers, roles, false));
+#if SPT5
+            // Two different sets of grouped rules can have exactly the same count.
+            VanillaLayerPruner.InvalidateCache();
+#endif
         }
 
         /// <summary>
@@ -561,25 +565,23 @@ public static class BigBrainHandler
             bool useVanillaLayers
         )
         {
-            if (!useVanillaLayers)
+            if (useVanillaLayers)
+            {
+                layerNames.Add("Exfiltration");
+            }
+            else
             {
                 CheckExtractEnabled(layerNames);
             }
 
-            // One brain at a time: BigBrain skips the whole request when an older rule already covers any one of the brains for any of the roles.
-            foreach (string brainName in brainNames)
+            foreach (string layer in SAINLayerNames)
             {
-                List<string> brain = [brainName];
-                if (useVanillaLayers)
-                {
-                    BrainManager.RemoveLayers(SAINLayerNames, brain, roles);
-                    BrainManager.RestoreLayers([.. layerNames, "Exfiltration"], brain, roles);
-                }
-                else
-                {
-                    BrainManager.RestoreLayers(SAINLayerNames, brain, roles);
-                    BrainManager.RemoveLayers(layerNames, brain, roles);
-                }
+                BrainLayerRules.SetExcluded(layer, brainNames, roles, useVanillaLayers);
+            }
+
+            foreach (string layer in layerNames)
+            {
+                BrainLayerRules.SetExcluded(layer, brainNames, roles, !useVanillaLayers);
             }
         }
 
