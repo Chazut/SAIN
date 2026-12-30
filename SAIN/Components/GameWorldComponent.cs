@@ -25,6 +25,7 @@ public class GameWorldComponent : MonoBehaviour
     private readonly RaidCpuCapture _cpuCapture = new();
     private RaidTimings _timings;
     internal FightRecorder FightRecorder { get; private set; }
+    internal int? LastTickFrame { get; set; }
 
     public TacticalRaidJournal TacticalJournal { get; } = new();
 #if SPT5
@@ -212,7 +213,6 @@ public class GameWorldComponent : MonoBehaviour
     {
         RaidTimings.Sync(ref _timings, Logger.DebugEnabled, TacticalJournal.Raid);
         using var world = RaidTimings.Measure(RaidPhase.World);
-        FightRecorder?.Frame();
         TacticalJournal.UpdateLocation(GameWorld?.LocationId, TacticalJournal.LocalProfile ?? GameWorld?.MainPlayer?.ProfileId);
         _cpuCapture.Tick(SAINPlugin.LoadedPreset?.GlobalSettings.General.CaptureTacticalCpu == true, TacticalJournal.Raid);
         float currentTime = Time.time;
