@@ -69,7 +69,8 @@ namespace EFT
     public sealed class BifacialTransform { }
     public sealed class BodyPartCollider
     {
-        public EBodyPartColliderType BodyPartColliderType;
+        public int TypeReads;
+        public EBodyPartColliderType BodyPartColliderType { get { TypeReads++; return EBodyPartColliderType.Head; } }
         public UnityEngine.Collider Collider=new();
         public int TransformReads;
         public UnityEngine.Transform transform { get { TransformReads++; return Collider.transform; } }

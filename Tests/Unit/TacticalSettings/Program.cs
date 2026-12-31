@@ -111,7 +111,10 @@ bot.Info.Profile.IsPlayerScav = true;
 settings.TacticsForAiPlayerScavs = true;
 Expect(TacticalRoleScope.Supports(bot, human) && !TacticalRoleScope.Supports(bot, ai), "AI player scav is an eligible actor");
 settings.TacticsForAiPlayerScavs = false;
+int beforeActor = bot.Player.Reads;
+int beforeTarget = human.Reads;
 Expect(!TacticalRoleScope.Supports(bot, human), "opponent filter respects actor exclusions");
+Expect(bot.Player.Reads == beforeActor && human.Reads == beforeTarget, "excluded role avoids native actor and target reads");
 bot.Info.Profile.WildSpawnType = WildSpawnType.pmcUSEC;
 bot.EnemyController.GoalEnemy = null;
 Expect(!TacticalRoleScope.Supports(bot), "lost contact");
@@ -155,7 +158,12 @@ namespace SAIN.Components
     public class BotProfile { public WildSpawnType WildSpawnType; public bool IsPlayerScav; }
     public class EnemyController { public bool ActiveHumanEnemy; public Contact GoalEnemy; }
     public class Contact { public EFT.IPlayer EnemyPlayer; }
-    public class Player : EFT.IPlayer { public bool IsAI { get; set; } = true; }
+    public class Player : EFT.IPlayer
+    {
+        private bool _isAI = true;
+        public int Reads { get; private set; }
+        public bool IsAI { get { Reads++; return _isAI; } set => _isAI = value; }
+    }
 }
 namespace SAIN
 {

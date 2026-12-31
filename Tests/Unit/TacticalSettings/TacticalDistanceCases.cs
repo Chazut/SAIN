@@ -19,7 +19,9 @@ internal static class TacticalDistanceCases
         }
         check(!TacticalRoleScope.Supports(bot), "unknown distance does not grant AI combat tactics");
         Sample(650f, 149.99f);
+        int reads = ai.Reads;
         check(TacticalRoleScope.Supports(bot) && bot.AILimit.CurrentAILimit == AILimitSetting.None, "nearest of two humans within Far");
+        check(ai.Reads == reads, "unrestricted nearby targets need no native AI check");
         int searches = tracker.Searches;
         for (int i = 0; i < 10; ++i)
         {

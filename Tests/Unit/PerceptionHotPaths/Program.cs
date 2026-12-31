@@ -167,7 +167,10 @@ for (int sweep = 0; sweep < 3; sweep++)
         throw new Exception("Standalone raycast changed Unity's per-observer target");
     UnityEngine.Random.Draws = 0;
     samples.Clear();
+    body.TypeReads = 0;
     var actual = sensors.Select(sensor => sensor.GetRaycast(samples).CastPoint).ToArray();
+    if (body.TypeReads != 1)
+        throw new Exception("Read each collider type once per sweep, including on the next sweep");
     if (!actual.SequenceEqual(expected) || samples.Count != 1 || UnityEngine.Random.Draws != 3)
         throw new Exception("Synchronous raycast capture changed the random draws or target positions");
 #if SPT5
@@ -188,6 +191,16 @@ for (int sweep = 0; sweep < 3; sweep++)
 #endif
 }
 Console.WriteLine("Passed 96 vision comparisons, 3 moving-target sweeps, 4 cover queries and 4 cover order comparisons.");
+
+var movingHit = new RaycastResult();
+movingHit.Update(body.transform.position, body, default, 10f);
+body.TransformReads = 0;
+var replacement = body.Collider.transform = new Transform { position = Vector3.up };
+if (movingHit.GetSuccessPoint() != replacement.position || body.TransformReads != 1)
+    throw new Exception("A live hit should read the current transform exactly once");
+body.Collider.transform = null;
+if (movingHit.GetSuccessPoint() != null || body.TransformReads != 2)
+    throw new Exception("A removed transform must not reuse the previous position");
 
 var controller = new BotManagerComponent();
 var observer = new BotComponent();

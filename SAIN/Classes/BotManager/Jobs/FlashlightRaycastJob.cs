@@ -173,7 +173,17 @@ public class FlashlightRaycastJob : SainJobTemplate, IDisposable
                     if (Enemy?.EnemyPlayerComponent?.IsActive == true)
                     {
                         FlashLightClass EnemyLight = Enemy.EnemyPlayerComponent.Flashlight;
+                        if (!EnemyLight.DeviceActive || !(Enemy.RealDistance <= 125f))
+                        {
+                            continue;
+                        }
+
                         var points = corrected ? EnemyLight.LightDetection.BeamPoints : EnemyLight.LightDetection.LightPoints;
+                        if (points.Count == 0)
+                        {
+                            continue;
+                        }
+
                         bool seesBeam = corrected
                             ? LightDetectionClass.VisibleToObserver(
                                 EnemyLight.WhiteLight,
@@ -182,7 +192,7 @@ public class FlashlightRaycastJob : SainJobTemplate, IDisposable
                                 points.Count
                             )
                             : Bot.PlayerComponent.Flashlight.LightDetection.CheckIsBeamVisible(EnemyLight);
-                        if (EnemyLight.DeviceActive && seesBeam && Enemy.RealDistance <= 125f)
+                        if (seesBeam)
                         {
                             RaycastJobs.Add(
                                 new RaycastJob(
@@ -210,9 +220,9 @@ public class FlashlightRaycastJob : SainJobTemplate, IDisposable
             if (GameWorldComponent.TryGetPlayerComponent(Job.Owner, out PlayerComponent Player))
             {
                 bool VisiblePoint = false;
-                foreach (RaycastHit Hit in Hits)
+                for (int j = 0; j < Hits.Length; j++)
                 {
-                    if (Hit.collider == null)
+                    if (Hits[j].collider == null)
                     {
                         VisiblePoint = true;
                         break;
