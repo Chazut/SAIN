@@ -9,6 +9,7 @@
     <Compile Include="../../../SAIN/Components/ActiveRaidOwner.cs" />
     <Compile Include="../../../SAIN/Plugin/RaidBotEligibility.cs" />
     <Compile Include="../../../SAIN/Patches/GameWorld/DisposeGameWorldPatch.cs" />
+    <Compile Include="../../../SAIN/Patches/GameWorld/WorldTickPatch.cs" />
     <Compile Include="../../../SAIN/Classes/BotManager/BotSpawnController.cs" />
   </ItemGroup>
   <Import Project="../../Shared/InteropHarness.props" />

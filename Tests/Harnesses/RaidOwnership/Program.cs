@@ -30,6 +30,34 @@ oldGame.Component = newGame.Component;
 DisposeGameWorldPatch.Prefix(oldGame);
 Require(newGame.Component.Calls == 0, "teardown accepted a mismatched world");
 DisposeGameWorldPatch.Prefix(new EFT.GameWorld());
+WorldTickPatch.Patch(oldGame, 1f);
+GameWorldComponent.Instance = newGame.Component;
+WorldTickPatch.Patch(oldGame, 1f);
+Require(newGame.Component.Ticks == 0 && newGame.Component.FightRecorder.Frames == 0, "a foreign world consumed the raid frame");
+#if SPT5
+newGame.Pointer = 17;
+WorldTickPatch.Patch(new EFT.GameWorld { Pointer = 17 }, 0.02f);
+#else
+WorldTickPatch.Patch(newGame, 0.02f);
+#endif
+WorldTickPatch.Patch(newGame, 1f);
+Require(newGame.Component.Ticks == 1 && newGame.Component.LastDelta == 0.02f, "expected just the first Update callback");
+UnityEngine.Time.frameCount++;
+SAIN.ModDetection.ProjectFikaLoaded = true;
+SAIN.ModDetection.FikaInterop.Client = true;
+WorldTickPatch.Patch(newGame, 1f);
+SAIN.ModDetection.FikaInterop.Client = false;
+WorldTickPatch.Patch(newGame, 0.03f);
+SAIN.ModDetection.ProjectFikaLoaded = false;
+Require(newGame.Component.Ticks == 2 && newGame.Component.LastDelta == 0.03f, "only the Fika host can tick the raid");
+Require(newGame.Component.FightRecorder.Frames == 2, "recorded a duplicate frame");
+var physics = new EFT.GameWorld { UpdateQueue = EUpdateQueue.FixedUpdate };
+var physicsOwner = new GameWorldComponent { GameWorld = physics };
+GameWorldComponent.Instance = physicsOwner;
+WorldTickPatch.Patch(physics, 0.02f);
+WorldTickPatch.Patch(physics, 0.02f);
+Require(physicsOwner.Ticks == 2 && physicsOwner.FightRecorder.Frames == 1, "preserve both physics steps and count one frame in the new raid");
+GameWorldComponent.Instance = null;
 #if SPT5
 GameWorldComponent.Instance = newGame.Component;
 DisposeGameWorldPatch.Postfix();
@@ -146,9 +174,15 @@ namespace EFT
         public Action<IPlayer> CaptureRemoval() => OnIPlayerDeadOrUnspawn;
         public void Die() => OnIPlayerDeadOrUnspawn?.Invoke(this);
     }
+    public enum EUpdateQueue { Update, FixedUpdate }
     public class GameWorld
+#if SPT5
+        : Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase
+#endif
     {
         public GameWorldComponent Component;
+        public EUpdateQueue UpdateQueue;
+        public void DoWorldTick(float dt) { }
         public void Dispose() { }
         public bool TryGetComponent<T>(out T component) where T : class
         {
@@ -201,11 +235,19 @@ namespace SAIN.Components.PlayerComponentSpace
 namespace SAIN.Components
 {
     using SAIN.Components.PlayerComponentSpace;
+    public class FightRecorder
+    {
+        public int Frames;
+        public void Frame() => Frames++;
+    }
     public class GameWorldComponent
     {
-#if SPT5
         public static GameWorldComponent Instance;
-#endif
+        public int? LastTickFrame;
+        public FightRecorder FightRecorder = new();
+        public int Ticks;
+        public float LastDelta;
+        public void WorldTick(float dt) { Ticks++; LastDelta = dt; }
         public EFT.GameWorld GameWorld;
         public int Calls;
         public void DestroyComponent() => Calls++;
@@ -238,6 +280,22 @@ namespace SAIN.Components
         public static void LogError(object msg) => Errors.Add(msg);
     }
 }
+namespace UnityEngine
+{
+    public static class Time { public static int frameCount; }
+}
+namespace SAIN
+{
+    internal static class ModDetection
+    {
+        public static bool ProjectFikaLoaded;
+        public static class FikaInterop
+        {
+            public static bool Client;
+            public static bool IsClient() => Client;
+        }
+    }
+}
 #if SPT5
 namespace SAIN
 {
@@ -263,9 +321,7 @@ namespace SPT.Reflection.Patching
 {
     public abstract class ModulePatch { protected abstract System.Reflection.MethodBase GetTargetMethod(); }
     public class PatchPrefixAttribute : Attribute { }
-#if SPT5
     public class PatchPostfixAttribute : Attribute { }
-#endif
 }
 namespace HarmonyLib
 {

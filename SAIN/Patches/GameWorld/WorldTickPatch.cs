@@ -10,7 +10,7 @@ using SPT.Reflection.Patching;
 namespace SAIN.Patches.GameWorld;
 
 /// <summary>
-/// This patch makes sure that whenever a new world tick happens, it is also sent to SAIN's <see cref="GameWorldComponent">GameWorldComponent</see>
+/// Routes ticks only to the SAIN component owned by the calling game world.
 /// </summary>
 public class WorldTickPatch : ModulePatch
 {
@@ -20,18 +20,41 @@ public class WorldTickPatch : ModulePatch
     }
 
     [PatchPostfix]
-    public static void Patch(float dt)
+    public static void Patch(EFT.GameWorld __instance, float dt)
     {
         if (ModDetection.ProjectFikaLoaded && ModDetection.FikaInterop.IsClient())
         {
             return;
         }
 
-        var gameWorldComponent = GameWorldComponent.Instance;
-
-        if (gameWorldComponent != null)
+        var component = GameWorldComponent.Instance;
+        if (component == null)
         {
-            gameWorldComponent.WorldTick(dt);
+            return;
         }
+
+        // A hideout or a previous raid can still have a live Unity tick listener.
+#if SPT5
+        if (!GameIdentity.Same(component.GameWorld, __instance))
+#else
+        if (!ReferenceEquals(component.GameWorld, __instance))
+#endif
+        {
+            return;
+        }
+
+        int frame = UnityEngine.Time.frameCount;
+        if (component.LastTickFrame != frame)
+        {
+            component.LastTickFrame = frame;
+            component.FightRecorder?.Frame();
+        }
+        else if (__instance.UpdateQueue == EFT.EUpdateQueue.Update)
+        {
+            // Physics may need multiple FixedUpdate steps within one rendered frame.
+            return;
+        }
+
+        component.WorldTick(dt);
     }
 }
