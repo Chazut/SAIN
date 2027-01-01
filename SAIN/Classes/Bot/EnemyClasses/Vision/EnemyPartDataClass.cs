@@ -37,9 +37,10 @@ public class EnemyPartDataClass
 
         foreach (BodyPartCollider collider in colliders)
         {
-            if (!_colliderDictionary.ContainsKey(collider.BodyPartColliderType))
+            var colliderType = collider.BodyPartColliderType;
+            if (!_colliderDictionary.ContainsKey(colliderType))
             {
-                _colliderDictionary.Add(collider.BodyPartColliderType, collider);
+                _colliderDictionary.Add(colliderType, collider);
             }
         }
     }
@@ -194,7 +195,7 @@ public class EnemyPartDataClass
         {
             CastPoint = sample.ClosestPoint(),
             PartType = BodyPart,
-            ColliderType = collider.BodyPartColliderType,
+            ColliderType = sample.ColliderType,
         };
     }
 
@@ -219,12 +220,14 @@ public class EnemyPartDataClass
 
     internal readonly struct ColliderSample
     {
+        internal readonly EBodyPartColliderType ColliderType;
         private readonly Collider collider;
         private readonly Vector3 _position;
         private readonly float size;
 
         internal ColliderSample(BodyPartCollider bodyPart)
         {
+            ColliderType = bodyPart.BodyPartColliderType;
             collider = bodyPart.Collider;
             _position = bodyPart.transform.position;
             var bounds = collider == null ? default : collider.bounds.size;

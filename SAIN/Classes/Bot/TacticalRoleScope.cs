@@ -17,9 +17,9 @@ internal static class TacticalRoleScope
             return opponent?.IsAI == false;
         }
 
-        return opponent?.IsAI != true
-            || !SAINPlugin.LoadedPreset.GlobalSettings.General.AILimit.LimitAIvsAIGlobal
-            || bot.AILimit?.IsNearHuman == true;
+        return bot?.AILimit?.IsNearHuman == true
+            || opponent?.IsAI != true
+            || !SAINPlugin.LoadedPreset.GlobalSettings.General.AILimit.LimitAIvsAIGlobal;
     }
 
     // SAIN caches both SPT player-scav naming conventions in BotProfile.IsPlayerScav.
@@ -43,24 +43,23 @@ internal static class TacticalRoleScope
     private static bool MatchesRole(BotComponent bot, bool allowOtherRoles, IPlayer opponent)
     {
         var profile = bot?.Info?.Profile;
-        if (profile == null || bot.Player?.IsAI != true || !TacticalIntegration.Enabled)
+        if (profile == null || !TacticalIntegration.Enabled)
         {
             return false;
         }
 
         var settings = SAINPlugin.LoadedPreset.GlobalSettings.General;
-        // BotComponent.GoalEnemy checks native corrections, which consult this same scope.
-        // Read the controller's selected contact directly. Per-contact sensors supply their own opponent.
-        if (!AllowsOpponent(bot, opponent ?? bot.EnemyController?.GoalEnemy?.EnemyPlayer))
-        {
-            return false;
-        }
-
-        return profile.WildSpawnType switch
+        bool eligible = profile.WildSpawnType switch
         {
             WildSpawnType.pmcUSEC or WildSpawnType.pmcBEAR => settings.TacticsForPmcs,
             WildSpawnType.assault when profile.IsPlayerScav => settings.TacticsForAiPlayerScavs,
             _ => allowOtherRoles,
         };
+
+        // Check the managed role before querying either native player. BotComponent.GoalEnemy
+        // calls back into this scope, so read the controller's contact directly.
+        return eligible
+            && bot.Player?.IsAI == true
+            && AllowsOpponent(bot, opponent ?? bot.EnemyController?.GoalEnemy?.EnemyPlayer);
     }
 }

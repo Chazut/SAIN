@@ -14,12 +14,14 @@ public class EnemyVisionDistanceClass : EnemyBase
     {
         get
         {
-            if (_nextCalcTime < Time.time)
+            float now = Time.time;
+            if (_nextCalcTime < now)
             {
-                _nextCalcTime = Time.time + _calcFreq;
+                _nextCalcTime = now + _calcFreq;
+                float defaultVisDist = BotOwner.LookSensor.VisibleDist;
                 _visionDist = CombatModifiers.LimitExtraSight(
-                    CalcVisionDistance(),
-                    BotOwner.LookSensor.VisibleDist,
+                    CalcVisionDistance(defaultVisDist),
+                    defaultVisDist,
                     EnemyVisionClass.AIVisionRangeLimit(Enemy)
                 );
             }
@@ -42,7 +44,7 @@ public class EnemyVisionDistanceClass : EnemyBase
         return false;
     }
 
-    private float CalcVisionDistance()
+    private float CalcVisionDistance(float defaultVisDist)
     {
         if (IsEnemyAlwaysInVisibleDistance())
         {
@@ -63,7 +65,6 @@ public class EnemyVisionDistanceClass : EnemyBase
         float underFire = shotAtMe ? 1.5f : 1f;
         float finalModifier = (moveMod * angleMod * flareMod * positionalFlareMod * underFire) / gearMod;
 
-        float defaultVisDist = BotOwner.LookSensor.VisibleDist;
         float result = (defaultVisDist * finalModifier) - defaultVisDist;
 
         // if (EnemyPlayer.IsYourPlayer &&

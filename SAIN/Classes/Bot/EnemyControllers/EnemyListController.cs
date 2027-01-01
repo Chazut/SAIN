@@ -213,21 +213,24 @@ public class EnemyListController : BotSubClass<SAINEnemyController>, IBotClass
 
     public bool IsBotInBotsGroup(BotOwner botOwner)
     {
-        int count = BotOwner.BotsGroup.MembersCount;
+        var group = BotOwner.BotsGroup;
+        int count = group.MembersCount;
+        string candidateId = null;
         for (int i = 0; i < count; i++)
         {
 #if SPT5
             // SPT 5.0: Member() returns an IBotOwner interop proxy; TryCast gets the BotOwner.
-            var member = BotOwner.BotsGroup.Member(i)?.TryCast<BotOwner>();
+            var member = group.Member(i)?.TryCast<BotOwner>();
 #else
-            var member = BotOwner.BotsGroup.Member(i);
+            var member = group.Member(i);
 #endif
             if (member == null)
             {
                 continue;
             }
 
-            if (member.ProfileId == botOwner.ProfileId)
+            candidateId ??= botOwner.ProfileId;
+            if (member.ProfileId == candidateId)
             {
                 return true;
             }
@@ -250,7 +253,8 @@ public class EnemyListController : BotSubClass<SAINEnemyController>, IBotClass
             return null;
         }
 
-        if (enemyPlayer.ProfileId == Bot.ProfileId)
+        string profileId = enemyPlayer.ProfileId;
+        if (profileId == Bot.ProfileId)
         {
             //string debugString = $"Cannot add enemy that matches this bot: ";
             //debugString = findSourceDebug(debugString);
@@ -274,14 +278,20 @@ public class EnemyListController : BotSubClass<SAINEnemyController>, IBotClass
             }
         }
 
-        PlayerComponent enemyPlayerComponent = getEnemyPlayerComponent(enemyPlayer);
+        PlayerComponent enemyPlayerComponent = GameWorldComponent.Instance.PlayerTracker.GetPlayerComponent(profileId);
         if (enemyPlayerComponent == null)
         {
-            //Logger.LogWarning("Cannot add enemy with null Player Component.");
-            return null;
+            enemyPlayerComponent = recoverEnemyPlayerComponent(enemyPlayer);
+            if (enemyPlayerComponent == null)
+            {
+                return null;
+            }
+
+            // Removing and recreating an enemy can invoke external callbacks.
+            profileId = enemyPlayer.ProfileId;
         }
 
-        if (Enemies.TryGetValue(enemyPlayer.ProfileId, out Enemy sainEnemy))
+        if (Enemies.TryGetValue(profileId, out Enemy sainEnemy))
         {
             return sainEnemy;
         }
@@ -296,28 +306,16 @@ public class EnemyListController : BotSubClass<SAINEnemyController>, IBotClass
         return createEnemy(enemyPlayerComponent, enemyInfo);
     }
 
-    private PlayerComponent getEnemyPlayerComponent(IPlayer enemyPlayer)
+    private PlayerComponent recoverEnemyPlayerComponent(IPlayer enemyPlayer)
     {
         var playerTracker = GameWorldComponent.Instance.PlayerTracker;
-        PlayerComponent enemyPlayerComponent = playerTracker.GetPlayerComponent(enemyPlayer.ProfileId);
-        if (enemyPlayerComponent == null)
+        if (Enemies.TryGetValue(enemyPlayer.ProfileId, out Enemy oldEnemy))
         {
-            //Logger.LogDebug("Cannot add enemy with null Player Component");
-            if (Enemies.TryGetValue(enemyPlayer.ProfileId, out Enemy oldEnemy))
-            {
-                destroyEnemy(oldEnemy);
-                Enemies.Remove(enemyPlayer.ProfileId);
-                //Logger.LogDebug($"Removed Old Enemy.");
-            }
-
-            enemyPlayerComponent = playerTracker.AddPlayerManual(enemyPlayer);
-            if (enemyPlayerComponent == null)
-            {
-                //Logger.LogError("Failed to recreate component!");
-            }
+            destroyEnemy(oldEnemy);
+            Enemies.Remove(enemyPlayer.ProfileId);
         }
 
-        return enemyPlayerComponent;
+        return playerTracker.AddPlayerManual(enemyPlayer);
     }
 
     private EnemyInfo getEnemyInfo(IPlayer enemyPlayer)
@@ -394,9 +392,10 @@ public class EnemyListController : BotSubClass<SAINEnemyController>, IBotClass
 
     private void compareEnemyLists()
     {
-        if (_nextCompareListsTime < Time.time)
+        float currentTime = Time.time;
+        if (_nextCompareListsTime < currentTime)
         {
-            _nextCompareListsTime = Time.time + COMPARE_ENEMY_LIST_FREQ;
+            _nextCompareListsTime = currentTime + COMPARE_ENEMY_LIST_FREQ;
 
             int enemyCount = Enemies.Count;
             int failedGroupAdds = 0;

@@ -73,9 +73,10 @@ public partial class SAINEnemyController : BotComponentClassBase
 
     public override void ManualUpdate()
     {
-        UpdateEnemies(Bot, UnityEngine.Time.time);
+        float currentTime = UnityEngine.Time.time;
+        UpdateEnemies(Bot, currentTime);
         _listController.ManualUpdate();
-        SampleEncounterAngle(UnityEngine.Time.time);
+        SampleEncounterAngle(currentTime);
         checkDiscrepency();
         base.ManualUpdate();
     }
