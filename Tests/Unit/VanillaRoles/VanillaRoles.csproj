@@ -7,6 +7,8 @@
   <ItemGroup>
     <ProjectReference Include="../../../SAIN.Preset.Shared/SAIN.Preset.Shared.csproj" />
     <Compile Include="../../../SAIN/Helpers/EnumValues.cs" Link="EnumValues.cs" />
+    <Compile Include="../../../SAIN/Extensions/SainEnumMirrorExtensions.cs" Link="SainEnumMirrorExtensions.cs" />
+    <Compile Include="../../../SAIN/Preset/BotSettings/SAINBotSettingsClass.cs" Link="SAINBotSettingsClass.cs" />
     <Compile Include="../../../SAINServerMod/Generators/DefaultBotTypes.cs" Link="DefaultBotTypes.cs" />
   </ItemGroup>
 </Project>
