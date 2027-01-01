@@ -41,13 +41,60 @@ internal static class EnumValues
 
         public static bool IsNormalBoss(WildSpawnType type)
         {
+#if SPT5
+            if (type == Povodyr && SeasonBackportLoaded)
+            {
+                return true;
+            }
+#endif
             return Array.IndexOf(NormalBosses, type) >= 0;
         }
 
         public static bool IsNormalFollower(WildSpawnType type)
         {
+#if SPT5
+            if (type is PovodyrGuard or Phantom or EolFollower && SeasonBackportLoaded)
+            {
+                return true;
+            }
+#endif
             return Array.IndexOf(NormalFollowers, type) >= 0;
         }
+
+#if SPT5
+        // SeasonBackport pre2 registers these roles at runtime, outside the 1.3.5 enum.
+        private const WildSpawnType Povodyr = (WildSpawnType)86;
+        private const WildSpawnType PovodyrGuard = (WildSpawnType)87;
+        private const WildSpawnType Phantom = (WildSpawnType)88;
+        private const WildSpawnType UntarPatrolman = (WildSpawnType)89;
+        private const WildSpawnType UntarSecurity = (WildSpawnType)90;
+        private const WildSpawnType UntarSniper = (WildSpawnType)91;
+        private const WildSpawnType UntarQrf = (WildSpawnType)92;
+        private const WildSpawnType EolFollower = (WildSpawnType)93;
+
+        private static bool SeasonBackportLoaded =>
+            BepInEx.Unity.IL2CPP.IL2CPPChainloader.Instance.Plugins.ContainsKey("com.sptushonka.seasonbackport.client");
+
+        // Only borrow settings. Treating UNTAR snipers as Glukhar followers would also exclude them under Vanilla Followers.
+        internal static WildSpawnType SeasonPresetType(WildSpawnType type)
+        {
+            if ((int)type is < 86 or > 93 || !SeasonBackportLoaded)
+            {
+                return type;
+            }
+
+            return type switch
+            {
+                Povodyr => WildSpawnType.bossGluhar,
+                PovodyrGuard or EolFollower => WildSpawnType.followerGluharSecurity,
+                Phantom => WildSpawnType.followerGluharScout,
+                UntarPatrolman or UntarSecurity => WildSpawnType.exUsec,
+                UntarSniper => WildSpawnType.followerGluharSnipe,
+                UntarQrf => WildSpawnType.pmcBot,
+                _ => type,
+            };
+        }
+#endif
 
         public static bool IsLabyrinthBot(WildSpawnType type)
         {

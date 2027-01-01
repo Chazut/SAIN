@@ -53,8 +53,16 @@ public class SAINBotSettingsClass(SAINPresetClass preset, Dictionary<WildSpawnTy
 #if SPT5
         // Use the same entry for difficulty and behavior, even if an older preset contains a separate alias.
         type = type.PresetType();
-#endif
+        if (SAINSettings.TryGetValue(type, out settings))
+        {
+            return true;
+        }
+
+        var fallback = Helpers.EnumValues.WildSpawn.SeasonPresetType(type);
+        return fallback != type && SAINSettings.TryGetValue(fallback, out settings);
+#else
         return SAINSettings.TryGetValue(type, out settings);
+#endif
     }
 
     public SAINSettingsClass GetSAINSettings(WildSpawnType type, BotDifficulty difficulty)
